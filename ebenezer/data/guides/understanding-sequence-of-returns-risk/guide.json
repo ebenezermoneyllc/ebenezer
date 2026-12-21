@@ -1,0 +1,10 @@
+{
+  "slug": "understanding-sequence-of-returns-risk",
+  "title": "Understanding Sequence of Returns Risk",
+  "track_id": "safe_withdrawals_and_guardrails",
+  "track_title": "Safe Withdrawals & Guardrails",
+  "order": 2,
+  "summary": "I show why the calendar order of market gains and losses matters more than average returns once retirement withdrawals begin, turning identical cumulative returns into a $600,000 wealth gap.",
+  "reading_minutes": 6,
+  "related_tab": "projections"
+}

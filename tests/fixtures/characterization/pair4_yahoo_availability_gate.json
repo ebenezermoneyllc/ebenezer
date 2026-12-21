@@ -1,0 +1,124 @@
+{
+  "pair": "pair4_yahoo_availability_gate",
+  "canonical_expected": {
+    "neither": true,
+    "rate_limited": false,
+    "unreachable": false,
+    "both": false
+  },
+  "total_cases": 11,
+  "agree_count": 11,
+  "disagree_count": 0,
+  "cases": [
+    {
+      "function": "download_ticker_data",
+      "network_call_attempted": {
+        "neither": true,
+        "rate_limited": false,
+        "unreachable": false,
+        "both": false
+      },
+      "agree": true
+    },
+    {
+      "function": "fetch_intraday_session_sparklines",
+      "network_call_attempted": {
+        "neither": true,
+        "rate_limited": false,
+        "unreachable": false,
+        "both": false
+      },
+      "agree": true
+    },
+    {
+      "function": "refresh_intraday_quotes",
+      "network_call_attempted": {
+        "neither": true,
+        "rate_limited": false,
+        "unreachable": false,
+        "both": false
+      },
+      "agree": true
+    },
+    {
+      "function": "schedule_intraday_session_warmup",
+      "network_call_attempted": {
+        "neither": true,
+        "rate_limited": false,
+        "unreachable": false,
+        "both": false
+      },
+      "agree": true
+    },
+    {
+      "function": "fetch_fred_latest_rf_by_month",
+      "network_call_attempted": {
+        "neither": true,
+        "rate_limited": false,
+        "unreachable": false,
+        "both": false
+      },
+      "agree": true
+    },
+    {
+      "function": "try_seed_register_tickers",
+      "network_call_attempted": {
+        "neither": true,
+        "rate_limited": false,
+        "unreachable": false,
+        "both": false
+      },
+      "agree": true
+    },
+    {
+      "function": "ensure_market_data_seeded",
+      "network_call_attempted": {
+        "neither": true,
+        "rate_limited": false,
+        "unreachable": false,
+        "both": false
+      },
+      "agree": true
+    },
+    {
+      "function": "refresh_all_market_data",
+      "network_call_attempted": {
+        "neither": true,
+        "rate_limited": false,
+        "unreachable": false,
+        "both": false
+      },
+      "agree": true
+    },
+    {
+      "function": "backfill_historical_register_prices",
+      "network_call_attempted": {
+        "neither": true,
+        "rate_limited": false,
+        "unreachable": false,
+        "both": false
+      },
+      "agree": true
+    },
+    {
+      "function": "backup_io_import_backup_dict",
+      "network_call_attempted": {
+        "neither": true,
+        "rate_limited": false,
+        "unreachable": false,
+        "both": false
+      },
+      "agree": true
+    },
+    {
+      "function": "scheduler_evaluate_and_run_due_polls",
+      "network_call_attempted": {
+        "neither": true,
+        "rate_limited": false,
+        "unreachable": false,
+        "both": false
+      },
+      "agree": true
+    }
+  ]
+}

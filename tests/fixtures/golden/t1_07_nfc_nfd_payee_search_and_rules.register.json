@@ -1,0 +1,133 @@
+{
+  "scenario_id": "t1_07_nfc_nfd_payee_search_and_rules",
+  "suite": "burndown",
+  "covers": [
+    "T1-07"
+  ],
+  "step_results": [
+    {
+      "step_index": 0,
+      "op": "create_account",
+      "label": "create_account",
+      "account": "Unicode Checking"
+    },
+    {
+      "step_index": 1,
+      "op": "create_transaction",
+      "label": "create_transaction"
+    },
+    {
+      "step_index": 2,
+      "op": "create_transaction",
+      "label": "create_transaction"
+    },
+    {
+      "step_index": 3,
+      "op": "upsert_payee_rule",
+      "label": "upsert_payee_rule"
+    },
+    {
+      "step_index": 4,
+      "op": "search",
+      "label": "NFD query",
+      "total_count": 2,
+      "matched_payees": [
+        "CAFÉ DU MONDE",
+        "CAFÉ DU MONDE"
+      ]
+    },
+    {
+      "step_index": 5,
+      "op": "search",
+      "label": "NFC query",
+      "total_count": 2,
+      "matched_payees": [
+        "CAFÉ DU MONDE",
+        "CAFÉ DU MONDE"
+      ]
+    },
+    {
+      "step_index": 6,
+      "op": "match_payee_rule",
+      "label": "NFD payee",
+      "matched_rule": {
+        "category": "dining",
+        "normalized_payee": "Café du Monde"
+      }
+    },
+    {
+      "step_index": 7,
+      "op": "match_payee_rule",
+      "label": "NFC lower payee",
+      "matched_rule": {
+        "category": "dining",
+        "normalized_payee": "Café du Monde"
+      }
+    }
+  ],
+  "intermediate_snapshots": [],
+  "final_register": {
+    "accounts": [
+      {
+        "name": "Unicode Checking",
+        "account_type": "checking",
+        "owner": "person_1",
+        "is_closed": false,
+        "cash_balance": -20.75,
+        "last_reconciled_date": "",
+        "last_download_ledger_bal": null,
+        "positions": []
+      }
+    ],
+    "rows": [
+      {
+        "row_key": "Unicode Checking#001",
+        "account": "Unicode Checking",
+        "posted_date": "2025-10-10",
+        "payee": "CAFÉ DU MONDE",
+        "amount": -12.5,
+        "tx_type": "cash_out",
+        "category": "dining",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "user_entered",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "754dd508ec255e19acfb2e8889cdc9e776b6c40ea5280addf7a68b93e295a850",
+        "raw_statement_fingerprint": "",
+        "raw_statement_amount": null,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "Unicode Checking#002",
+        "account": "Unicode Checking",
+        "posted_date": "2025-10-11",
+        "payee": "CAFÉ DU MONDE",
+        "amount": -8.25,
+        "tx_type": "cash_out",
+        "category": "dining",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "user_entered",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "65041fc673ae74f6a43731440a77ac3403d2f8d7aac2f28ed777bb6ecac0ade7",
+        "raw_statement_fingerprint": "",
+        "raw_statement_amount": null,
+        "transfer_link": null,
+        "splits": []
+      }
+    ]
+  }
+}

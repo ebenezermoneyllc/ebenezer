@@ -1,0 +1,290 @@
+{
+  "metadata": {
+    "version": "2024.4",
+    "note": "Synthetic test fixture written by hand; no real account data."
+  },
+  "all_items": [
+    {
+      "obj_type": "curr",
+      "id": "USD",
+      "currid": "USD",
+      "type": "c",
+      "dec": "2",
+      "isbase": "y",
+      "rrate": "1.0"
+    },
+    {
+      "obj_type": "curr",
+      "id": "sec_vti",
+      "type": "s",
+      "dec": "4",
+      "ticker": "VTI",
+      "name": "Vanguard Total Stock ETF",
+      "rrate": "0.004"
+    },
+    {
+      "obj_type": "curr",
+      "id": "sec_bnd",
+      "type": "s",
+      "dec": "4",
+      "ticker": "BND",
+      "name": "Vanguard Total Bond ETF",
+      "rrate": "0.0133"
+    },
+    {
+      "obj_type": "acct",
+      "id": "root",
+      "type": "r",
+      "name": "Root",
+      "currid": "USD"
+    },
+    {
+      "obj_type": "acct",
+      "id": "b_chk",
+      "type": "b",
+      "parentid": "root",
+      "name": "Everyday Checking",
+      "currid": "USD",
+      "sbal": "500000"
+    },
+    {
+      "obj_type": "acct",
+      "id": "b_sav",
+      "type": "b",
+      "parentid": "root",
+      "name": "Rainy Day Savings",
+      "currid": "USD",
+      "sbal": "1000000",
+      "apr": "4.25"
+    },
+    {
+      "obj_type": "acct",
+      "id": "b_old",
+      "type": "b",
+      "parentid": "root",
+      "name": "Old Credit Union",
+      "currid": "USD",
+      "sbal": "25000",
+      "is_inactive": "y"
+    },
+    {
+      "obj_type": "acct",
+      "id": "b_hidden",
+      "type": "b",
+      "parentid": "root",
+      "name": "Holiday Fund",
+      "currid": "USD",
+      "sbal": "30000",
+      "hide": "y"
+    },
+    {
+      "obj_type": "acct",
+      "id": "c_card",
+      "type": "c",
+      "parentid": "root",
+      "name": "Rewards Visa",
+      "currid": "USD",
+      "sbal": "0",
+      "apr": "21.99"
+    },
+    {
+      "obj_type": "acct",
+      "id": "v_brok",
+      "type": "v",
+      "parentid": "root",
+      "name": "Taxable Brokerage",
+      "currid": "USD",
+      "sbal": "200000"
+    },
+    {
+      "obj_type": "acct",
+      "id": "v_sub_vti",
+      "type": "s",
+      "parentid": "v_brok",
+      "name": "Vanguard Total Stock ETF",
+      "currid": "sec_vti"
+    },
+    {
+      "obj_type": "acct",
+      "id": "v_sub_bnd",
+      "type": "s",
+      "parentid": "v_brok",
+      "name": "Vanguard Total Bond ETF",
+      "currid": "sec_bnd"
+    },
+    {
+      "obj_type": "acct",
+      "id": "e_food",
+      "type": "e",
+      "parentid": "root",
+      "name": "Food"
+    },
+    {
+      "obj_type": "acct",
+      "id": "e_groc",
+      "type": "e",
+      "parentid": "e_food",
+      "name": "Groceries"
+    },
+    {
+      "obj_type": "acct",
+      "id": "e_house",
+      "type": "e",
+      "parentid": "root",
+      "name": "Household"
+    },
+    {
+      "obj_type": "acct",
+      "id": "e_auto",
+      "type": "e",
+      "parentid": "root",
+      "name": "Auto: Fuel"
+    },
+    {
+      "obj_type": "acct",
+      "id": "i_salary",
+      "type": "i",
+      "parentid": "root",
+      "name": "Salary"
+    },
+    {
+      "obj_type": "acct",
+      "id": "i_div",
+      "type": "i",
+      "parentid": "root",
+      "name": "Dividend Income"
+    },
+    {
+      "obj_type": "acct",
+      "id": "i_int",
+      "type": "i",
+      "parentid": "root",
+      "name": "Interest Income"
+    },
+    {
+      "obj_type": "txn",
+      "id": "tx_pay_1",
+      "acctid": "b_chk",
+      "dt": "20250115",
+      "desc": "Acme Corp Payroll",
+      "0.acctid": "i_salary",
+      "0.pamt": "300000",
+      "0.samt": "-300000"
+    },
+    {
+      "obj_type": "txn",
+      "id": "tx_split_1",
+      "acctid": "b_chk",
+      "dt": "20250120",
+      "desc": "Superstore",
+      "0.acctid": "e_groc",
+      "0.pamt": "-10000",
+      "0.samt": "10000",
+      "0.desc": "Produce",
+      "1.acctid": "e_house",
+      "1.pamt": "-5000",
+      "1.samt": "5000",
+      "1.desc": "Paper goods"
+    },
+    {
+      "obj_type": "txn",
+      "id": "tx_split_xfr",
+      "acctid": "b_chk",
+      "dt": "20250201",
+      "desc": "Card Payment + Fuel",
+      "0.acctid": "c_card",
+      "0.pamt": "-20000",
+      "0.samt": "20000",
+      "0.splittype": "xfr",
+      "1.acctid": "e_auto",
+      "1.pamt": "-4000",
+      "1.samt": "4000"
+    },
+    {
+      "obj_type": "txn",
+      "id": "tx_card_1",
+      "acctid": "c_card",
+      "dt": "20250125",
+      "desc": "Grocery Store",
+      "0.acctid": "e_groc",
+      "0.pamt": "-8240",
+      "0.samt": "8240"
+    },
+    {
+      "obj_type": "txn",
+      "id": "tx_xfr_sav",
+      "acctid": "b_chk",
+      "dt": "20250205",
+      "desc": "Transfer to savings",
+      "0.acctid": "b_sav",
+      "0.pamt": "-50000",
+      "0.samt": "50000",
+      "0.splittype": "xfr"
+    },
+    {
+      "obj_type": "txn",
+      "id": "tx_int_1",
+      "acctid": "b_sav",
+      "dt": "20250228",
+      "desc": "Interest Paid",
+      "0.acctid": "i_int",
+      "0.pamt": "3210",
+      "0.samt": "-3210"
+    },
+    {
+      "obj_type": "txn",
+      "id": "tx_old_close",
+      "acctid": "b_old",
+      "dt": "20250210",
+      "desc": "Close old account",
+      "0.acctid": "b_chk",
+      "0.pamt": "-25000",
+      "0.samt": "25000",
+      "0.splittype": "xfr"
+    },
+    {
+      "obj_type": "txn",
+      "id": "tx_hidden_1",
+      "acctid": "b_hidden",
+      "dt": "20250212",
+      "desc": "Gift shop",
+      "0.acctid": "e_house",
+      "0.pamt": "-2000",
+      "0.samt": "2000"
+    },
+    {
+      "obj_type": "txn",
+      "id": "tx_buy_vti",
+      "acctid": "v_brok",
+      "dt": "20250303",
+      "desc": "Buy VTI",
+      "0.acctid": "v_sub_vti",
+      "0.pamt": "-125000",
+      "0.samt": "50000"
+    },
+    {
+      "obj_type": "txn",
+      "id": "tx_buy_bnd",
+      "acctid": "v_brok",
+      "dt": "20250305",
+      "desc": "Buy BND Funded by Checking",
+      "0.acctid": "v_sub_bnd",
+      "0.pamt": "-75000",
+      "0.samt": "100000",
+      "1.acctid": "b_chk",
+      "1.pamt": "75000",
+      "1.samt": "-75000",
+      "1.splittype": "xfr"
+    },
+    {
+      "obj_type": "txn",
+      "id": "tx_div_vti",
+      "acctid": "v_brok",
+      "dt": "20250325",
+      "desc": "VTI Dividend",
+      "0.acctid": "i_div",
+      "0.pamt": "1850",
+      "0.samt": "-1850"
+    }
+  ]
+}

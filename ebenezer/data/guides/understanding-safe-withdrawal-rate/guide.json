@@ -1,0 +1,10 @@
+{
+  "slug": "understanding-safe-withdrawal-rate",
+  "title": "Understanding Safe Withdrawal Rate (SWR)",
+  "track_id": "safe_withdrawals_and_guardrails",
+  "track_title": "Safe Withdrawals & Guardrails",
+  "order": 1,
+  "summary": "I explain how Safe Withdrawal Rate (SWR) converts your portfolio into inflation-adjusted annual income and why return volatility pulls sustainable withdrawals well below average market returns.",
+  "reading_minutes": 8,
+  "related_tab": "projections"
+}

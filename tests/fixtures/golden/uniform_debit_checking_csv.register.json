@@ -1,0 +1,115 @@
+{
+  "scenario_id": "uniform_debit_checking_csv",
+  "suite": "institutions",
+  "covers": [
+    "T1-03 uniform-negative Debit column"
+  ],
+  "step_results": [
+    {
+      "step_index": 0,
+      "op": "create_account",
+      "label": "create_account",
+      "account": "Uniform Debit Checking"
+    },
+    {
+      "step_index": 1,
+      "op": "import_csv",
+      "label": "import_csv",
+      "imported": 3,
+      "skipped": 0,
+      "matched_transfers": 0,
+      "preamble_rows_skipped": 0,
+      "warnings": [],
+      "errors": []
+    }
+  ],
+  "intermediate_snapshots": [],
+  "final_register": {
+    "accounts": [
+      {
+        "name": "Uniform Debit Checking",
+        "account_type": "checking",
+        "owner": "person_1",
+        "is_closed": false,
+        "cash_balance": 1415.0,
+        "last_reconciled_date": "",
+        "last_download_ledger_bal": null,
+        "positions": []
+      }
+    ],
+    "rows": [
+      {
+        "row_key": "Uniform Debit Checking#001",
+        "account": "Uniform Debit Checking",
+        "posted_date": "2025-03-04",
+        "payee": "ELECTRIC BILL",
+        "amount": -60.0,
+        "tx_type": "cash_out",
+        "category": "utilities",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "988723ec572bcf949be50d70805e94fa782cb27583bfb9e1ced36eff3b33d3fe",
+        "raw_statement_fingerprint": "2d47ce9c77e5007d6fea28d4869b6dbe18dde56f91cac0a2453a1e3ad3dd5c90",
+        "raw_statement_amount": -60.0,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "Uniform Debit Checking#002",
+        "account": "Uniform Debit Checking",
+        "posted_date": "2025-03-05",
+        "payee": "WATER BILL",
+        "amount": -25.0,
+        "tx_type": "cash_out",
+        "category": "utilities",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "a75bb047f9ec835fdda9112fae16971a6637f802a1f539b69d3bb219f7ba9366",
+        "raw_statement_fingerprint": "e73ac3238ca97aed01786d9fcdf82740f1fa9792b2155e02344cca9121161fd4",
+        "raw_statement_amount": -25.0,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "Uniform Debit Checking#003",
+        "account": "Uniform Debit Checking",
+        "posted_date": "2025-03-10",
+        "payee": "PAYROLL",
+        "amount": 1500.0,
+        "tx_type": "cash_in",
+        "category": "salary",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "78625be98d6d38c0bc09b311f7bd31ba0c875f49561fe60d1d076ea1a3da38c1",
+        "raw_statement_fingerprint": "4fc6cf9f1239e0aeddf4ac00ea9509b931a69c63b1a0b9cc10ef51fa7f506828",
+        "raw_statement_amount": 1500.0,
+        "transfer_link": null,
+        "splits": []
+      }
+    ]
+  }
+}

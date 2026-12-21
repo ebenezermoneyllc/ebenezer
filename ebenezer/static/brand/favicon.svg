@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Ebenezer Money">
+  <defs>
+    <linearGradient id="eb-tile-gradient-small" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#006ba2"/>
+      <stop offset="1" stop-color="#0e7490"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="64" height="64" rx="10" fill="url(#eb-tile-gradient-small)"/>
+  <g transform="translate(-2.38 -4.3) scale(1.1)">
+    <path d="M12 42 Q32 33 54 12 L54 54 Q32 47 12 42 Z" fill="#ffffff" fill-opacity="0.36"/>
+    <path d="M12 42 Q32 37 54 22 L54 44 Q32 43 12 42 Z" fill="#ffffff" fill-opacity="0.56"/>
+    <path d="M12 42 Q30.86 39.64 51.5 32.84" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="12" cy="42" r="4.5" fill="#ffffff"/>
+  </g>
+</svg>

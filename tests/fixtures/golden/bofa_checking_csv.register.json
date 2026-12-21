@@ -1,0 +1,126 @@
+{
+  "scenario_id": "bofa_checking_csv",
+  "suite": "institutions",
+  "covers": [
+    "T1-01d"
+  ],
+  "step_results": [
+    {
+      "step_index": 0,
+      "op": "create_account",
+      "label": "create_account",
+      "account": "BofA Advantage Checking"
+    },
+    {
+      "step_index": 1,
+      "op": "import_csv",
+      "label": "import_csv",
+      "imported": 3,
+      "skipped": 0,
+      "matched_transfers": 0,
+      "preamble_rows_skipped": 6,
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "step_index": 2,
+      "op": "import_csv",
+      "label": "re-import",
+      "imported": 0,
+      "skipped": 3,
+      "matched_transfers": 0,
+      "preamble_rows_skipped": 6,
+      "warnings": [],
+      "errors": []
+    }
+  ],
+  "intermediate_snapshots": [],
+  "final_register": {
+    "accounts": [
+      {
+        "name": "BofA Advantage Checking",
+        "account_type": "checking",
+        "owner": "person_1",
+        "is_closed": false,
+        "cash_balance": 1740.0,
+        "last_reconciled_date": "",
+        "last_download_ledger_bal": null,
+        "positions": []
+      }
+    ],
+    "rows": [
+      {
+        "row_key": "BofA Advantage Checking#001",
+        "account": "BofA Advantage Checking",
+        "posted_date": "2025-03-05",
+        "payee": "PAYROLL DIRECT DEP",
+        "amount": 2000.0,
+        "tx_type": "cash_in",
+        "category": "salary",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "fa612c55e4f4f88a0d04870815fc7fbe3df83e06a975fbcd135eb921c3a576db",
+        "raw_statement_fingerprint": "7dd515dfcdfb939ee4d246440c7889eb89cfc72da3437df6202af99a590eb241",
+        "raw_statement_amount": 2000.0,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "BofA Advantage Checking#002",
+        "account": "BofA Advantage Checking",
+        "posted_date": "2025-03-12",
+        "payee": "ELECTRIC CO BILL PAY",
+        "amount": -180.0,
+        "tx_type": "cash_out",
+        "category": "utilities",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "0ba8daa15184695628a48832164670a3d109b5f98094bdc39c4806008e912867",
+        "raw_statement_fingerprint": "2bfda3d165d21a198f6f70fe68855715ca283ff24d762ed793ea490b39817fdd",
+        "raw_statement_amount": -180.0,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "BofA Advantage Checking#003",
+        "account": "BofA Advantage Checking",
+        "posted_date": "2025-03-20",
+        "payee": "ATM WITHDRAWAL",
+        "amount": -80.0,
+        "tx_type": "cash_out",
+        "category": "uncategorized",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "4e9fce2bc84d67421b44f967d59b2ef97abd045990b44dce26518f0adaad2b6b",
+        "raw_statement_fingerprint": "18cd3e553f433284c0df8b44dd6e7d43c91653992edf88d1cc4d995b85ed2143",
+        "raw_statement_amount": -80.0,
+        "transfer_link": null,
+        "splits": []
+      }
+    ]
+  }
+}

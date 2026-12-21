@@ -1,0 +1,170 @@
+{
+  "pair": "pair3_text_key_normalization",
+  "total_cases": 9,
+  "agree_count": 9,
+  "disagree_count": 0,
+  "cases": [
+    {
+      "label": "nfc_accent",
+      "input": "Café Bistro",
+      "outputs": {
+        "sqlite_wc_lower": "café bistro",
+        "normalize_payee_match_pattern": "café bistro",
+        "upsert_match_pattern": "café bistro",
+        "upsert_normalized_payee_lower": "café bistro",
+        "update_match_pattern": "café bistro",
+        "register_search_joined": "café bistro",
+        "js_nfc_lower": "café bistro",
+        "js_search_tokenized": "café bistro",
+        "match_payee_rule_input_matches_nfc": true,
+        "match_payee_rule_pattern_matches_nfc": true,
+        "autocomplete_query_matches_nfc_row": true
+      },
+      "agree": true
+    },
+    {
+      "label": "nfd_accent",
+      "input": "Café Bistro",
+      "outputs": {
+        "sqlite_wc_lower": "café bistro",
+        "normalize_payee_match_pattern": "café bistro",
+        "upsert_match_pattern": "café bistro",
+        "upsert_normalized_payee_lower": "café bistro",
+        "update_match_pattern": "café bistro",
+        "register_search_joined": "café bistro",
+        "js_nfc_lower": "café bistro",
+        "js_search_tokenized": "café bistro",
+        "match_payee_rule_input_matches_nfc": true,
+        "match_payee_rule_pattern_matches_nfc": true,
+        "autocomplete_query_matches_nfc_row": true
+      },
+      "agree": true
+    },
+    {
+      "label": "german_eszett",
+      "input": "GROßMARKT STRAßE",
+      "outputs": {
+        "sqlite_wc_lower": "großmarkt straße",
+        "normalize_payee_match_pattern": "großmarkt straße",
+        "upsert_match_pattern": "großmarkt straße",
+        "upsert_normalized_payee_lower": "großmarkt straße",
+        "update_match_pattern": "großmarkt straße",
+        "register_search_joined": "großmarkt straße",
+        "js_nfc_lower": "großmarkt straße",
+        "js_search_tokenized": "großmarkt straße",
+        "match_payee_rule_input_matches_nfc": true,
+        "match_payee_rule_pattern_matches_nfc": true,
+        "autocomplete_query_matches_nfc_row": true
+      },
+      "agree": true
+    },
+    {
+      "label": "turkish_capital_i_dot",
+      "input": "İSTANBUL MARKET",
+      "outputs": {
+        "sqlite_wc_lower": "i̇stanbul market",
+        "normalize_payee_match_pattern": "i̇stanbul market",
+        "upsert_match_pattern": "i̇stanbul market",
+        "upsert_normalized_payee_lower": "i̇stanbul market",
+        "update_match_pattern": "i̇stanbul market",
+        "register_search_joined": "i̇stanbul market",
+        "js_nfc_lower": "i̇stanbul market",
+        "js_search_tokenized": "i̇stanbul market",
+        "match_payee_rule_input_matches_nfc": true,
+        "match_payee_rule_pattern_matches_nfc": true,
+        "autocomplete_query_matches_nfc_row": true
+      },
+      "agree": true
+    },
+    {
+      "label": "fi_ligature",
+      "input": "ﬁdelityﬁnancial",
+      "outputs": {
+        "sqlite_wc_lower": "ﬁdelityﬁnancial",
+        "normalize_payee_match_pattern": "ﬁdelityﬁnancial",
+        "upsert_match_pattern": "ﬁdelityﬁnancial",
+        "upsert_normalized_payee_lower": "ﬁdelityﬁnancial",
+        "update_match_pattern": "ﬁdelityﬁnancial",
+        "register_search_joined": "ﬁdelityﬁnancial",
+        "js_nfc_lower": "ﬁdelityﬁnancial",
+        "js_search_tokenized": "ﬁdelityﬁnancial",
+        "match_payee_rule_input_matches_nfc": true,
+        "match_payee_rule_pattern_matches_nfc": true,
+        "autocomplete_query_matches_nfc_row": true
+      },
+      "agree": true
+    },
+    {
+      "label": "full_width_latin",
+      "input": "ＶＡＮＧＵＡＲＤ　ＥＴＦ",
+      "outputs": {
+        "sqlite_wc_lower": "ｖａｎｇｕａｒｄ ｅｔｆ",
+        "normalize_payee_match_pattern": "ｖａｎｇｕａｒｄ ｅｔｆ",
+        "upsert_match_pattern": "ｖａｎｇｕａｒｄ ｅｔｆ",
+        "upsert_normalized_payee_lower": "ｖａｎｇｕａｒｄ ｅｔｆ",
+        "update_match_pattern": "ｖａｎｇｕａｒｄ ｅｔｆ",
+        "register_search_joined": "ｖａｎｇｕａｒｄ ｅｔｆ",
+        "js_nfc_lower": "ｖａｎｇｕａｒｄ ｅｔｆ",
+        "js_search_tokenized": "ｖａｎｇｕａｒｄ ｅｔｆ",
+        "match_payee_rule_input_matches_nfc": true,
+        "match_payee_rule_pattern_matches_nfc": true,
+        "autocomplete_query_matches_nfc_row": true
+      },
+      "agree": true
+    },
+    {
+      "label": "nbsp_between_words",
+      "input": "Whole Foods Market",
+      "outputs": {
+        "sqlite_wc_lower": "whole foods market",
+        "normalize_payee_match_pattern": "whole foods market",
+        "upsert_match_pattern": "whole foods market",
+        "upsert_normalized_payee_lower": "whole foods market",
+        "update_match_pattern": "whole foods market",
+        "register_search_joined": "whole foods market",
+        "js_nfc_lower": "whole foods market",
+        "js_search_tokenized": "whole foods market",
+        "match_payee_rule_input_matches_nfc": true,
+        "match_payee_rule_pattern_matches_nfc": true,
+        "autocomplete_query_matches_nfc_row": true
+      },
+      "agree": true
+    },
+    {
+      "label": "tabs_and_newlines",
+      "input": "\tTrader\t\tJoe's\nStore ",
+      "outputs": {
+        "sqlite_wc_lower": "trader joe's store",
+        "normalize_payee_match_pattern": "trader joe's store",
+        "upsert_match_pattern": "trader joe's store",
+        "upsert_normalized_payee_lower": "trader joe's store",
+        "update_match_pattern": "trader joe's store",
+        "register_search_joined": "trader joe's store",
+        "js_nfc_lower": "trader joe's store",
+        "js_search_tokenized": "trader joe's store",
+        "match_payee_rule_input_matches_nfc": true,
+        "match_payee_rule_pattern_matches_nfc": true,
+        "autocomplete_query_matches_nfc_row": true
+      },
+      "agree": true
+    },
+    {
+      "label": "doubled_and_leading_spaces",
+      "input": "  Cafe   du    Monde  ",
+      "outputs": {
+        "sqlite_wc_lower": "cafe du monde",
+        "normalize_payee_match_pattern": "cafe du monde",
+        "upsert_match_pattern": "cafe du monde",
+        "upsert_normalized_payee_lower": "cafe du monde",
+        "update_match_pattern": "cafe du monde",
+        "register_search_joined": "cafe du monde",
+        "js_nfc_lower": "cafe du monde",
+        "js_search_tokenized": "cafe du monde",
+        "match_payee_rule_input_matches_nfc": true,
+        "match_payee_rule_pattern_matches_nfc": true,
+        "autocomplete_query_matches_nfc_row": true
+      },
+      "agree": true
+    }
+  ]
+}

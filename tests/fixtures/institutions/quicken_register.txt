@@ -1,0 +1,22 @@
+Register Report - All Dates
+1/1/2025 through 3/31/2025
+
+	Date	Account	Num	Description	Memo	Category	Action	Security	Symbol	Shares	Price	Clr	Amount
+	1/2/2025	Everyday Checking		Opening Balance		[Everyday Checking]						R	$5,000.00
+	1/2/2025	High Yield Savings		Opening Balance		[High Yield Savings]						R	$10,000.00
+	1/15/2025	Everyday Checking		Acme Corp Payroll		Salary						R	$3,000.00
+	1/20/2025	Everyday Checking	1043	Superstore		--Split--						R	($150.00)
+					Food leg	Food:Groceries							($100.00)
+					Home leg	Household							($50.00)
+	1/25/2025	Everyday Checking		Online Transfer	Save	[High Yield Savings]						R	($1,000.00)
+	1/25/2025	High Yield Savings		Online Transfer	Save	[Everyday Checking]						R	$1,000.00
+	1/28/2025	Everyday Checking		Fund Brokerage		[Quicken Brokerage]						c	($3,000.00)
+	1/28/2025	Quicken Brokerage		Fund Brokerage		[Everyday Checking]	XIn					c	$3,000.00
+	2/3/2025	Quicken Brokerage		Vanguard Total Stock			Buy	Vanguard Total Stock Market ETF	VTI	10	250.00		($2,500.00)
+	2/14/2025	Quicken Brokerage		Vanguard Total Stock		_DivInc	Div	Vanguard Total Stock Market ETF	VTI				$18.50
+	2/28/2025	Quicken Brokerage		Vanguard Total Stock		_DivInc	ReinvDiv	Vanguard Total Stock Market ETF	VTI	0.1	250.00		$25.00
+	2/28/2025	High Yield Savings		Monthly Interest		Interest Inc						R	$32.10
+	3/1/2025	Everyday Checking	1044	City Utilities		Utilities:Water							($55.52)
+	3/5/2025	Everyday Checking		**VOID**Contractor	Cancelled check							R	
+	TOTAL INFLOWS												$21,075.60
+	OVERALL TOTAL												$17,370.08

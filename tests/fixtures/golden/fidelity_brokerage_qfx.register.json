@@ -1,0 +1,183 @@
+{
+  "scenario_id": "fidelity_brokerage_qfx",
+  "suite": "institutions",
+  "covers": [
+    "OFX INVSTMTRS (Fidelity)"
+  ],
+  "step_results": [
+    {
+      "step_index": 0,
+      "op": "create_account",
+      "label": "create_account",
+      "account": "Fidelity Rollover IRA"
+    },
+    {
+      "step_index": 1,
+      "op": "import_ofx",
+      "label": "import_ofx",
+      "imported": 5,
+      "skipped": 0,
+      "matched_transfers": 0,
+      "errors": []
+    },
+    {
+      "step_index": 2,
+      "op": "import_ofx",
+      "label": "re-import",
+      "imported": 0,
+      "skipped": 5,
+      "matched_transfers": 0,
+      "errors": []
+    }
+  ],
+  "intermediate_snapshots": [],
+  "final_register": {
+    "accounts": [
+      {
+        "name": "Fidelity Rollover IRA",
+        "account_type": "traditional",
+        "owner": "person_1",
+        "is_closed": false,
+        "cash_balance": 47.2,
+        "last_reconciled_date": "",
+        "last_download_ledger_bal": 47.2,
+        "positions": [
+          {
+            "ticker": "FXAIX",
+            "shares": 5.02,
+            "cost_basis_total": 1004.1,
+            "avg_cost_per_share": 200.0199
+          },
+          {
+            "ticker": "VTI",
+            "shares": 8.0,
+            "cost_basis_total": 1960.0,
+            "avg_cost_per_share": 245.0
+          }
+        ]
+      }
+    ],
+    "rows": [
+      {
+        "row_key": "Fidelity Rollover IRA#001",
+        "account": "Fidelity Rollover IRA",
+        "posted_date": "2025-01-05",
+        "payee": "CONTRIBUTION CURRENT YEAR",
+        "amount": 3000.0,
+        "tx_type": "cash_in",
+        "category": "housing",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "a467ff9037512ad973d61c3db71daed52ef616b1cf551e4e6994812e91821b44",
+        "raw_statement_fingerprint": "1f516f0cea5f3715e5cddadd591a675cfa87a2cf8f5a64b5ea2961fe7ae56dcb",
+        "raw_statement_amount": 3000.0,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "Fidelity Rollover IRA#002",
+        "account": "Fidelity Rollover IRA",
+        "posted_date": "2025-01-10",
+        "payee": "YOU BOUGHT VTI",
+        "amount": -1960.0,
+        "tx_type": "buy",
+        "category": "investment",
+        "ticker": "VTI",
+        "shares_delta": 8.0,
+        "price_per_share": 245.0,
+        "fee": 0.0,
+        "cost_basis_delta": 1960.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "523969fedb40555cd2825e588856017655577d603a8f5c74a074cc6f352751f3",
+        "raw_statement_fingerprint": "c65580175d4ace057d91286bbaef3311cbf97bb402352812e65021cf17aa4c60",
+        "raw_statement_amount": -1960.0,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "Fidelity Rollover IRA#003",
+        "account": "Fidelity Rollover IRA",
+        "posted_date": "2025-01-15",
+        "payee": "YOU BOUGHT FXAIX",
+        "amount": -1000.0,
+        "tx_type": "buy",
+        "category": "investment",
+        "ticker": "FXAIX",
+        "shares_delta": 5.0,
+        "price_per_share": 200.0,
+        "fee": 0.0,
+        "cost_basis_delta": 1000.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "da32ae97adc1d48dfb805f2dabfc19ba9d6707c1efa7bb09228c9c90d07e251d",
+        "raw_statement_fingerprint": "2a68dd6f80e3d6f8a8ef71583cdbac10ece4e6f58fa7e1b03bbbb5cb5847ae16",
+        "raw_statement_amount": -1000.0,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "Fidelity Rollover IRA#004",
+        "account": "Fidelity Rollover IRA",
+        "posted_date": "2025-03-14",
+        "payee": "DIVIDEND RECEIVED VTI",
+        "amount": 7.2,
+        "tx_type": "cash_in",
+        "category": "dividend",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "5c13bffe3fbde5f1bceb86b8a077d342967668f7ed7b5e2ae4d0850cc2efacbf",
+        "raw_statement_fingerprint": "e91e770647a5b3065ee8b4e92de050c8cf63fbb0f4afd9bc87839fea1df64f79",
+        "raw_statement_amount": 7.2,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "Fidelity Rollover IRA#005",
+        "account": "Fidelity Rollover IRA",
+        "posted_date": "2025-03-28",
+        "payee": "REINVESTMENT FXAIX",
+        "amount": 0.0,
+        "tx_type": "reinvest_div",
+        "category": "dividend",
+        "ticker": "FXAIX",
+        "shares_delta": 0.02,
+        "price_per_share": 205.0,
+        "fee": 0.0,
+        "cost_basis_delta": 4.1,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "89457e892b057f7d62c7dae871dc2c062057ff5c0628f941dbb6dd8fd93c26a2",
+        "raw_statement_fingerprint": "dbfed856858815ebf34c05209005b480e997727919454b22c76f09d6448a215b",
+        "raw_statement_amount": 0.0,
+        "transfer_link": null,
+        "splits": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,215 @@
+{
+  "scenario_id": "etrade_brokerage_qfx",
+  "suite": "institutions",
+  "covers": [
+    "OFX INVSTMTRS buy/income/split",
+    "INVPOSLIST",
+    "BALLIST sweep"
+  ],
+  "step_results": [
+    {
+      "step_index": 0,
+      "op": "create_account",
+      "label": "create_account",
+      "account": "E*TRADE Taxable"
+    },
+    {
+      "step_index": 1,
+      "op": "opening_setup",
+      "label": "opening_setup",
+      "anchor_date": "2025-01-01"
+    },
+    {
+      "step_index": 2,
+      "op": "import_ofx",
+      "label": "import_ofx",
+      "imported": 4,
+      "skipped": 0,
+      "matched_transfers": 0,
+      "errors": []
+    },
+    {
+      "step_index": 3,
+      "op": "preview_reconcile",
+      "label": "preview_reconcile",
+      "recorded": {
+        "has_statement_positions": true,
+        "mismatch_tickers": []
+      }
+    }
+  ],
+  "intermediate_snapshots": [],
+  "final_register": {
+    "accounts": [
+      {
+        "name": "E*TRADE Taxable",
+        "account_type": "taxable",
+        "owner": "person_1",
+        "is_closed": false,
+        "cash_balance": 500.0,
+        "last_reconciled_date": "",
+        "last_download_ledger_bal": 500.0,
+        "positions": [
+          {
+            "ticker": "NVDA",
+            "shares": 100.0,
+            "cost_basis_total": 1000.0,
+            "avg_cost_per_share": 10.0
+          },
+          {
+            "ticker": "VTI",
+            "shares": 2.0,
+            "cost_basis_total": 500.5,
+            "avg_cost_per_share": 250.25
+          }
+        ]
+      }
+    ],
+    "rows": [
+      {
+        "row_key": "E*TRADE Taxable#001",
+        "account": "E*TRADE Taxable",
+        "posted_date": "2025-01-01",
+        "payee": "Opening Cash Balance",
+        "amount": 1000.0,
+        "tx_type": "opening_cash",
+        "category": "opening",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "system_adjustment",
+        "reconciled": true,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "055021e8f1b6a6fa658d4714d6746213f3956ad470f4db4dd63d31cb3f09d609",
+        "raw_statement_fingerprint": "",
+        "raw_statement_amount": null,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "E*TRADE Taxable#002",
+        "account": "E*TRADE Taxable",
+        "posted_date": "2025-01-01",
+        "payee": "Opening Shares — NVDA",
+        "amount": 0.0,
+        "tx_type": "shares_in",
+        "category": "opening",
+        "ticker": "NVDA",
+        "shares_delta": 10.0,
+        "price_per_share": 100.0,
+        "fee": 0.0,
+        "cost_basis_delta": 1000.0,
+        "entry_source": "system_adjustment",
+        "reconciled": true,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "dfa03e5c84d8d996883889f81bd8e418b353952be58fbf274663babcf76f287b",
+        "raw_statement_fingerprint": "",
+        "raw_statement_amount": null,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "E*TRADE Taxable#003",
+        "account": "E*TRADE Taxable",
+        "posted_date": "2025-02-12",
+        "payee": "BOUGHT VTI",
+        "amount": -500.5,
+        "tx_type": "buy",
+        "category": "investment",
+        "ticker": "VTI",
+        "shares_delta": 2.0,
+        "price_per_share": 250.0,
+        "fee": 0.5,
+        "cost_basis_delta": 500.5,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "3593194f0b46f5166794cae15fdf74374cea2138a8bb8339a1807f4ce0cf2614",
+        "raw_statement_fingerprint": "fede07c786180edb43258b5a83505ff17d8bfc0580c2577cdc6e24a8c1a90197",
+        "raw_statement_amount": -500.5,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "E*TRADE Taxable#004",
+        "account": "E*TRADE Taxable",
+        "posted_date": "2025-03-05",
+        "payee": "NVDA DIV",
+        "amount": 0.1,
+        "tx_type": "cash_in",
+        "category": "dividend",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "4e0932ac0a19cc4ee9404041afe08177e88c46977ea19661a5627c24bab3e027",
+        "raw_statement_fingerprint": "def4bb7278cb4e3effcb59e98b7ef93f8c8a7efea9abbdf5cc74668659ad6db1",
+        "raw_statement_amount": 0.1,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "E*TRADE Taxable#005",
+        "account": "E*TRADE Taxable",
+        "posted_date": "2025-03-10",
+        "payee": "10 FOR 1 SPLIT",
+        "amount": 0.0,
+        "tx_type": "stock_split",
+        "category": "adjustment",
+        "ticker": "NVDA",
+        "shares_delta": 90.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "dbaf9586a707e148f0306b02cf43f538bf432fe3635371eef0bf4db48e6ff123",
+        "raw_statement_fingerprint": "a7f44d2f5278f351118a85d1f18404cb155335f0f01b467b5ba9c39632cbbe7d",
+        "raw_statement_amount": 0.0,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "E*TRADE Taxable#006",
+        "account": "E*TRADE Taxable",
+        "posted_date": "2025-03-31",
+        "payee": "SWEEP INT — VTI",
+        "amount": 0.4,
+        "tx_type": "cash_in",
+        "category": "dividend",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "c68bd929663785192b68a08dd092e8cac54b34c829ab2a482e5c3c8704b48a5f",
+        "raw_statement_fingerprint": "2be15583d66558dd1f19104a7a0fee23a8167ec181d92d743ad457b5a3095438",
+        "raw_statement_amount": 0.4,
+        "transfer_link": null,
+        "splits": []
+      }
+    ]
+  }
+}

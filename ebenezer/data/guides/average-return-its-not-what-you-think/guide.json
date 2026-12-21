@@ -1,0 +1,10 @@
+{
+  "slug": "average-return-its-not-what-you-think",
+  "title": "Arithmetic vs. Geometric Return Drag (g ≈ μ - σ² / 2)",
+  "track_id": "saving_and_compounding",
+  "track_title": "Saving & Compounding",
+  "order": 5,
+  "summary": "I show why simple arithmetic return averages overstate actual portfolio growth and test g ≈ μ - σ² / 2 across 10,000 simulated 30-year return sequences.",
+  "reading_minutes": 7,
+  "related_tab": "portfolios"
+}

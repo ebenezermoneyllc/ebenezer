@@ -1,0 +1,189 @@
+# Ebenezer Money
+
+I built Ebenezer Money because I got tired of choosing between cloud finance subscriptions that store my records on someone else's server and retirement spreadsheets that break once you add real tax cliffs.
+
+It is a free, local-first personal finance register, portfolio backtester, and U.S. retirement tax simulator written in Python and SQLite. Everything runs privately on hardware you own (`macOS`, `Windows`, `Linux`, Docker, or a home server over Tailscale) under the Fair Source [`FSL-1.1-ALv2`](LICENSE) license (converting each release to Apache 2.0 after two years) with no subscriptions and no cloud accounts.
+
+* **Release status & scope:** Public Beta (`v0.10.0`) · U.S. federal and 50-state (+ D.C.) tax rules in U.S. dollars (`USD`)
+* **Live interactive demo (no signup, 6 sample households):** https://ebenezermoney.com/demo/
+* **27 plain-English financial guides:** https://ebenezermoney.com/guides/
+* **Website & architecture notes:** https://ebenezermoney.com/architecture/
+
+> **Educational Software Only:** Ebenezer Money is strictly local, read-only software for personal household organization and mathematical scenario simulation. Neither Ebenezer Money LLC nor this software provides financial, investment, legal, or tax advice, trade execution, or funds transfer. Always consult a qualified CPA, tax attorney, or fiduciary advisor before executing investment trades, Roth conversions, Rule 72(t) elections, Social Security claims, or tax filings.
+
+![Ebenezer Money Time-to-FI & Projections tab](scripts/static_assets/screenshots/projections-cone.png)
+
+---
+
+## What It Covers
+
+Your checking, savings, credit card, loan, HSA, taxable brokerage, Traditional IRA/401(k), and Roth accounts, multi-leg splits, reconciliation, Average Cost basis, and Big Purchases sinking funds live in plain local SQLite files (`files/*.db`) with strictly read-only imports (`CSV`/`TSV`, `OFX`/`QFX`, `Quicken`, `Moneydance`, and optional `SimpleFIN Bridge`).
+
+From that same register, the app tracks actual investment returns (`TWR` and `XIRR`) across deposits and withdrawals, backtests Buy & Hold sleeves against Next-Day Open (`t + 1`) `MA` (50/200-Day Moving Average), `SMA` (Single Moving Average), and `MMA` (Multi-Moving Average) trend rules, and serves five built-in accounting and Capital Gains reports (`FIFO`, Specific-ID `LIFO` simulation, and `Average Cost`).
+
+Because the retirement planner reads straight from your register, you never re-type account totals into a browser form. It runs Time-to-FI Monte Carlo projection cones, Safe Withdrawal Rate tables, and a Two-Stage Bellman dynamic programming Roth conversion solver covering OBBBA federal and 50-state brackets, the $6,000 Senior Bonus, Schedule A SALT caps, pre-65 ACA healthcare cliffs, two-year Medicare IRMAA lookbacks, SECURE 2.0 RMDs, Rule 72(t) SEPP schedules, and 10-year Inherited IRAs.
+
+| Portfolio Backtester | Accounts & Register |
+| :--- | :--- |
+| ![Portfolio Backtester](scripts/static_assets/screenshots/portfolios-backtest.png) | ![Accounts & Register](scripts/static_assets/screenshots/accounts-register.png) |
+
+---
+
+## Quick Start 1: Download ZIP (No Git or GitHub Account Needed)
+
+This is the easiest path on `macOS`, `Windows`, or `Linux` if you do not use Git. You only need `Python 3.12+` (free from https://www.python.org/downloads/) — the official macOS and Windows installers install side-by-side without overwriting system files (open a new Terminal/PowerShell window afterward so your `PATH` updates; on Linux, install `python3.12` and `python3-venv` side-by-side via your package manager rather than replacing `/usr/bin/python3`).
+
+1. **Download the ZIP**: On https://github.com/ebenezermoneyllc/ebenezer, click the green **`<> Code`** button and choose **Download ZIP** (or download the source `.zip` from the latest **Releases** page).
+2. **Move it to a permanent folder**: Unzip the file and move the extracted folder (`ebenezer-main` or `ebenezer`) out of `Downloads` into a permanent spot — for example, `~/ebenezer` on macOS/Linux or `C:\Users\<YourName>\ebenezer` on Windows — because your desktop app icon points to this folder.
+3. **Run the one-time setup command**: Open **Terminal** (macOS/Linux) or **PowerShell** (Windows) inside that folder and run:
+
+   **macOS / Linux:**
+
+   ```bash
+   cd ~/ebenezer   # or the permanent folder you chose
+   python3 --version   # Must be 3.12+ (macOS's built-in /usr/bin/python3 is 3.9; use python3.12 or python3.13 if needed)
+   python3 scripts/install_launcher.py --setup
+   ```
+
+   **Windows PowerShell:**
+
+   ```powershell
+   cd C:\Users\<YourName>\ebenezer   # or the permanent folder you chose
+   py -3 --version   # Must be 3.12+
+   py -3 scripts\install_launcher.py --setup
+   ```
+
+4. **Launch from your desktop icon**: `--setup` creates an isolated `.venv`, installs pinned packages from `requirements.lock`, and builds a native local app icon (`/Applications/Ebenezer Money.app` on macOS, Start Menu shortcut on Windows, or Applications menu entry on Linux), with optional prompts for a Desktop shortcut and quiet start at login. Because the icon is built locally on your computer, it triggers no macOS Gatekeeper or Windows SmartScreen warnings and needs no open terminal window day-to-day.
+
+To restart or shut down later, open **Settings → External Data Sources & Update Schedule → Network Access & Passcode** and click **Restart Server** or **Stop Server**. To remove the desktop icon without touching your SQLite household files, run `.venv/bin/python scripts/install_launcher.py --uninstall`.
+
+---
+
+## Quick Start 2: Git Clone & Docker (Developers & Home Servers)
+
+Cloning with Git enables one-command `git pull` upgrades and full access to Docker Compose and the test suite:
+
+```bash
+git clone https://github.com/ebenezermoneyllc/ebenezer.git
+cd ebenezer
+```
+
+### Option A: One-Command Desktop App Icon (Python 3.12+)
+
+```bash
+# macOS / Linux (supports --desktop, --start-at-login, and --non-interactive)
+python3 scripts/install_launcher.py --setup
+
+# Windows PowerShell
+py -3 scripts\install_launcher.py --setup
+```
+
+### Option B: Manual Command-Line Launch (Python 3.12+ `.venv`)
+
+**macOS / Linux:**
+
+```bash
+python3 --version   # Must be 3.12+
+python3 -m venv .venv
+.venv/bin/pip install --no-deps -r requirements.lock
+.venv/bin/python -m ebenezer
+```
+
+**Windows PowerShell:**
+
+```powershell
+py -3 --version     # Must be 3.12+
+py -3 -m venv .venv
+.venv\Scripts\pip install --no-deps -r requirements.lock
+.venv\Scripts\python -m ebenezer
+```
+
+`python -m ebenezer` binds strictly to `127.0.0.1:8080` by default (automatically picking a free local port if `8080` is busy) and opens your browser. Pass `--no-browser` for headless launches or `--port <port>` to choose a port. Your SQLite datafiles live in your OS application-data folder (`~/Library/Application Support/Ebenezer Money/files/*.db` on macOS, `%LOCALAPPDATA%\Ebenezer Money\files\*.db` on Windows, or `~/.ebenezer/files/*.db` on Linux) and are never stored inside the code folder.
+
+### Option C: Docker Compose (Home Server, NAS, Linux, macOS, Windows)
+
+```bash
+mkdir -p ~/.ebenezer
+docker compose up -d --build
+
+# Inspect container logs or stop cleanly
+docker compose logs -f
+docker compose down
+```
+
+If port `8080` is already busy on the host, run `PORT=8081 docker compose up -d --build`. If Docker fails pulling `python:3.12-slim` with `401 Unauthorized` from stale Docker Hub credentials, run `docker logout` and retry.
+
+`docker-compose.yml` mounts `~/.ebenezer:/data` on every OS as non-root user `ebenezer` (`UID 1000`). Because Docker bridge traffic arrives from a virtual IP, opening `http://127.0.0.1:8080` prompts for your local access passcode stored in `~/.ebenezer/secrets.json` (`0600`), which you can print with:
+
+```bash
+docker compose exec ebenezer python -c "from ebenezer.secrets_store import get_network_access_credentials_record; print(get_network_access_credentials_record()[0])"
+```
+
+---
+
+## Upgrading
+
+Your SQLite household files (`files/*.db`) live in your OS application-data folder outside the code folder, so replacing or updating the code folder never touches your financial data.
+
+**If you downloaded the ZIP (no Git):**
+
+1. Download the latest ZIP from GitHub (`<> Code → Download ZIP` or **Releases**) and unzip it to replace your existing `ebenezer` folder (or into a new permanent folder).
+2. Open Terminal / PowerShell in that folder and re-run `python3 scripts/install_launcher.py --setup` (`py -3 scripts\install_launcher.py --setup` on Windows) to refresh `.venv` and update the desktop app icon.
+
+**If you cloned with Git:**
+
+```bash
+git pull
+.venv/bin/pip install --no-deps -r requirements.lock   # or: docker compose up -d --build
+```
+
+Whenever a future release updates the SQLite schema, `init_database()` automatically creates an atomic `<datafile>.db.bak.<prior_version>` backup in your data folder before applying migrations. Click **Watch → Custom → Releases** on GitHub if you want notifications when new releases land.
+
+### Diagnostic Logs & Troubleshooting
+
+Ebenezer Money writes rotating (`2 MiB × 3`), owner-only (`0600`) diagnostic logs with automatic credential redaction to `<data_dir>/logs/ebenezer.log` (and early launcher startup errors to `<data_dir>/logs/launcher-stderr.log`):
+
+* **In-app (`127.0.0.1`):** Open **Settings → External Data Sources & Update Schedule → Network Access & Passcode → Diagnostic log file** to copy the path, view recent lines, or download `ebenezer-diagnostic.log`.
+* **Command line:** Run `.venv/bin/python -m ebenezer --log-path` (or `docker compose logs -f` under Docker).
+* **Default OS log paths:** `~/Library/Application Support/Ebenezer Money/logs/ebenezer.log` (macOS), `%LOCALAPPDATA%\Ebenezer Money\logs\ebenezer.log` (Windows), or `~/.ebenezer/logs/ebenezer.log` (Linux).
+
+---
+
+## Testing & How It Is Built & Verified
+
+Install development and test tools (`pytest`, `pytest-xdist`, `autoflake`) constrained to `requirements.lock` and run the parallel multi-core test selector:
+
+```bash
+# macOS / Linux (on Windows PowerShell, use .venv\Scripts\pip and .venv\Scripts\python)
+.venv/bin/pip install --no-deps -r requirements.lock
+.venv/bin/pip install -c requirements.lock -e ".[dev]"
+
+.venv/bin/python -m autoflake --check --recursive --remove-all-unused-imports --ignore-init-module-imports ebenezer scripts tests
+.venv/bin/python scripts/run_affected_tests.py
+.venv/bin/python scripts/run_affected_tests.py --gui
+.venv/bin/python scripts/run_affected_tests.py --release
+```
+
+### How It Is Built & Verified
+
+I have been writing software for my own personal investments since the mid-1990s alongside decades in enterprise software engineering and data analytics. I use frontier AI coding tools extensively to accelerate implementation and review across Ebenezer Money's Python, SQLite, and vanilla JavaScript stack, while designing the architecture and domain rules myself and cross-checking core accounting, portfolio math, and the U.S. tax and Bellman dynamic programming Roth conversion solver against IRS publications, independent spreadsheet models, and 2,400+ automated tests (90%+ code test coverage).
+
+Ebenezer Money is in **Public Beta (`v0.10.0`)** — please double-check numbers before acting on them, and if you spot a bank CSV/OFX edge case or a tax rule discrepancy, open a GitHub Issue with a sample or IRS/state citation (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
+
+---
+
+## Documentation, Governance & License
+
+* [`LICENSE`](LICENSE) — Software source code: Functional Source License, Version 1.1, ALv2 Future License (`FSL-1.1-ALv2`, converting each software release to Apache 2.0 on its second anniversary; `Copyright © 2026 Ebenezer Money LLC`)
+* [`ebenezer/data/guides/LICENSE.md`](ebenezer/data/guides/LICENSE.md) — Editorial financial guides (`ebenezer/data/guides/*`): Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 (`CC BY-NC-ND 4.0`; free to read and share unmodified non-commercially, does not convert to Apache 2.0)
+* [`TRADEMARKS.md`](TRADEMARKS.md) — Trademark & brand usage policy for forks
+* [`CONTRIBUTING.md`](CONTRIBUTING.md) — Bug reports, PR workflow (`FSL-1.1-ALv2` inbound = outbound), and feature proposal policy
+* [`SECURITY.md`](SECURITY.md) — Responsible vulnerability disclosure (`support@ebenezermoney.com`)
+* [`CHANGELOG.md`](CHANGELOG.md) — Release notes
+* [`DESIGN.md`](DESIGN.md) — Architecture & product design specification
+* [`docs/DEPLOYMENT_OPERATIONS.md`](docs/DEPLOYMENT_OPERATIONS.md) — Desktop launcher, Docker Compose, Tailscale/LAN, offline mode & backup runbook
+* [`docs/CSV_IMPORT_SPEC.md`](docs/CSV_IMPORT_SPEC.md) — Bank, brokerage & multi-account CSV/TSV specification
+* [`docs/BACKUP_JSON_SPEC.md`](docs/BACKUP_JSON_SPEC.md) — Open `ebenezer_backup_v1` JSON archive specification
+* [`docs/CUSTOM_REPORTS_SPEC.md`](docs/CUSTOM_REPORTS_SPEC.md) — Declarative built-in Python reports specification
+* [`docs/THIRD_PARTY_LICENSES.md`](docs/THIRD_PARTY_LICENSES.md) — Permissive SPDX dependency & vendored-asset ledger
+* **Community & Q&A:** [GitHub Discussions](https://github.com/ebenezermoneyllc/ebenezer/discussions) · [GitHub Issues](https://github.com/ebenezermoneyllc/ebenezer/issues)

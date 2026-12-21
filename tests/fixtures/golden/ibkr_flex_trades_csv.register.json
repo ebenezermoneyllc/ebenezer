@@ -1,0 +1,183 @@
+{
+  "scenario_id": "ibkr_flex_trades_csv",
+  "suite": "institutions",
+  "covers": [
+    "IBKR Flex-query trade columns"
+  ],
+  "step_results": [
+    {
+      "step_index": 0,
+      "op": "create_account",
+      "label": "create_account",
+      "account": "IBKR Individual"
+    },
+    {
+      "step_index": 1,
+      "op": "opening_setup",
+      "label": "opening_setup",
+      "anchor_date": "2025-01-01"
+    },
+    {
+      "step_index": 2,
+      "op": "import_csv",
+      "label": "auto-detect",
+      "imported": 0,
+      "skipped": 0,
+      "error_type": "CSVValidationError",
+      "errors": [
+        {
+          "line": 0,
+          "message": "Line 1 (Header): Missing Date column mapping. Found columns: ['ClientAccountID', 'CurrencyPrimary', 'Symbol', 'Description', 'TradeDate', 'Quantity', 'TradePrice', 'IBCommission', 'NetCash', 'Buy/Sell']. Select your Date column in the mapper or rename it to 'Date'."
+        }
+      ]
+    },
+    {
+      "step_index": 3,
+      "op": "import_csv",
+      "label": "with explicit column mapping",
+      "imported": 3,
+      "skipped": 0,
+      "matched_transfers": 0,
+      "preamble_rows_skipped": 0,
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "step_index": 4,
+      "op": "import_csv",
+      "label": "re-import mapped",
+      "imported": 0,
+      "skipped": 3,
+      "matched_transfers": 0,
+      "preamble_rows_skipped": 0,
+      "warnings": [],
+      "errors": []
+    }
+  ],
+  "intermediate_snapshots": [],
+  "final_register": {
+    "accounts": [
+      {
+        "name": "IBKR Individual",
+        "account_type": "taxable",
+        "owner": "person_1",
+        "is_closed": false,
+        "cash_balance": 7027.0,
+        "last_reconciled_date": "",
+        "last_download_ledger_bal": null,
+        "positions": [
+          {
+            "ticker": "BND",
+            "shares": 20.0,
+            "cost_basis_total": 1486.0,
+            "avg_cost_per_share": 74.3
+          },
+          {
+            "ticker": "VTI",
+            "shares": 6.0,
+            "cost_basis_total": 1503.6,
+            "avg_cost_per_share": 250.6
+          }
+        ]
+      }
+    ],
+    "rows": [
+      {
+        "row_key": "IBKR Individual#001",
+        "account": "IBKR Individual",
+        "posted_date": "2025-01-01",
+        "payee": "Opening Cash Balance",
+        "amount": 10000.0,
+        "tx_type": "opening_cash",
+        "category": "opening",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "system_adjustment",
+        "reconciled": true,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "9a75325f63a8e21f772372c18268924280a7552f34a9693d729f0349cda45d17",
+        "raw_statement_fingerprint": "",
+        "raw_statement_amount": null,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "IBKR Individual#002",
+        "account": "IBKR Individual",
+        "posted_date": "2025-03-10",
+        "payee": "VANGUARD TOTAL STOCK MKT ETF",
+        "amount": -2506.0,
+        "tx_type": "buy",
+        "category": "uncategorized",
+        "ticker": "VTI",
+        "shares_delta": 10.0,
+        "price_per_share": 250.5,
+        "fee": 1.0,
+        "cost_basis_delta": 2506.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "dee007543816de7870fba35a4521e4f0102789a16ef54c432fe6f5d29dda8a15",
+        "raw_statement_fingerprint": "18a4ed0359dda8ed0b78a60a0146b3ebdf3bc97ff9c370ad8c6be80205e520ff",
+        "raw_statement_amount": -2506.0,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "IBKR Individual#003",
+        "account": "IBKR Individual",
+        "posted_date": "2025-03-12",
+        "payee": "VANGUARD TOTAL BOND MARKET",
+        "amount": -1486.0,
+        "tx_type": "buy",
+        "category": "uncategorized",
+        "ticker": "BND",
+        "shares_delta": 20.0,
+        "price_per_share": 74.25,
+        "fee": 1.0,
+        "cost_basis_delta": 1486.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "095057c70ea515092add27c4e07e3aa71072801693c4c2d241f2a51c69f82e02",
+        "raw_statement_fingerprint": "82cd333fadb7013965ad213538bd631a9e8eb61c9f7fc9373b0df16199f7ad88",
+        "raw_statement_amount": -1486.0,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "IBKR Individual#004",
+        "account": "IBKR Individual",
+        "posted_date": "2025-03-25",
+        "payee": "VANGUARD TOTAL STOCK MKT ETF",
+        "amount": 1019.0,
+        "tx_type": "sell",
+        "category": "other_inflow",
+        "ticker": "VTI",
+        "shares_delta": -4.0,
+        "price_per_share": 255.0,
+        "fee": 1.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "0879633d4479f9ff76f98dd758b0ebedeb0ec7bf1e882af4c9c2bd0d708c4966",
+        "raw_statement_fingerprint": "39462bd26159253db6c41eea4a019031d4a894919e0b2ec508bfbd3c81439b79",
+        "raw_statement_amount": 1019.0,
+        "transfer_link": null,
+        "splits": []
+      }
+    ]
+  }
+}

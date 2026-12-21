@@ -1,0 +1,31 @@
+name: Feature Request
+description: Propose a problem worth solving (maintainer sign-off required before opening a feature PR)
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Per [`CONTRIBUTING.md`](https://github.com/ebenezermoneyllc/ebenezer/blob/main/CONTRIBUTING.md), **new features require maintainer approval in an Issue before opening a pull request** so we can align on scope and keep the codebase focused.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement & Household Use Case
+      description: What concrete household accounting, portfolio backtesting, or U.S. retirement/tax question cannot be answered cleanly today?
+      placeholder: "When modeling a household with ..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Behavior
+      description: Describe how this should work from a user's perspective, including any edge cases or U.S. tax rules involved.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Workarounds Considered
+      description: Can this already be modeled today using existing categories, split transactions, Big Purchases, or scenario datafiles?
+    validations:
+      required: false

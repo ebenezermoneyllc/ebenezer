@@ -1,0 +1,44 @@
+name: Bug Report
+description: Report a calculation error, statement import failure, or UI regression
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never upload real bank statements, account numbers, `.db` files, or SimpleFIN tokens. Use redacted or synthetic rows only.**
+        For security vulnerabilities, do **not** open a public Issue — see [`SECURITY.md`](https://github.com/ebenezermoneyllc/ebenezer/blob/main/SECURITY.md).
+  - type: input
+    id: version_env
+    attributes:
+      label: Operating System & Python / Docker Version
+      description: Tell me what OS, browser (if UI-related), and Python or Docker version you are running, plus the Ebenezer Money version or commit SHA.
+      placeholder: "macOS 15.4, Python 3.12.8 (.venv), Ebenezer Money v0.10.0, Safari 18"
+    validations:
+      required: true
+  - type: textarea
+    id: repro_steps
+    attributes:
+      label: Steps to Reproduce
+      description: Minimal steps (using one of the built-in `Demo:` scenarios or synthetic sample rows) to trigger the bug.
+      placeholder: |
+        1. Open `Demo: Early Retiree (ACA Bridge)`
+        2. Go to Projections -> Tax & Roth
+        3. Change state to ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected_vs_actual
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: What did you expect to see, and what happened instead? If reporting a tax calculation error, please include the IRS publication, form line, or state statute citation.
+    validations:
+      required: true
+  - type: textarea
+    id: error_output
+    attributes:
+      label: Exact Error Output or Redacted Sample Row
+      description: Paste any traceback from `logs/ebenezer.log` (open Settings -> Network Access & Passcode -> View Log, run `.venv/bin/python -m ebenezer --log-path`, or `docker compose logs`), browser console error, or synthetic CSV/OFX snippet with all personal numbers replaced.
+      render: shell
+    validations:
+      required: false

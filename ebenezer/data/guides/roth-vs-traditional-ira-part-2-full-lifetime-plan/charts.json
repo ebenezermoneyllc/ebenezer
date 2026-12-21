@@ -1,0 +1,618 @@
+{
+  "accumulated_balances_at_retirement": {
+    "title": "Accumulated Retirement Balances at Age 60 (15% Career Savings Rate)",
+    "subtitle": "Married couple starting at age 35 with 3.7%/yr real wage growth, $47,000 401(k) cap, and taxable spillover",
+    "data": [
+      {
+        "type": "bar",
+        "name": "100% Traditional Path (Pre-Tax 401(k) + Taxable Spillover)",
+        "x": [
+          "$50k",
+          "$75k",
+          "$100k",
+          "$150k",
+          "$225k",
+          "$300k"
+        ],
+        "y": [
+          522840.32,
+          784260.48,
+          1045680.64,
+          1564500.87,
+          2264265.42,
+          2850013.1
+        ],
+        "marker": {
+          "color": "#1a56db"
+        },
+        "hovertemplate": "%{x} start: $%{y:,.0f} total<extra>Traditional Path</extra>"
+      },
+      {
+        "type": "bar",
+        "name": "100% Roth Path (After-Tax Roth 401(k) + Taxable Spillover)",
+        "x": [
+          "$50k",
+          "$75k",
+          "$100k",
+          "$150k",
+          "$225k",
+          "$300k"
+        ],
+        "y": [
+          461998.9,
+          664683.73,
+          852695.94,
+          1210837.22,
+          1754585.39,
+          2226291.33
+        ],
+        "marker": {
+          "color": "#16a34a"
+        },
+        "hovertemplate": "%{x} start: $%{y:,.0f} total<extra>Roth Path</extra>"
+      },
+      {
+        "type": "bar",
+        "name": "Taxable Brokerage Spillover Included Above Cap",
+        "x": [
+          "$50k",
+          "$75k",
+          "$100k",
+          "$150k",
+          "$225k",
+          "$300k"
+        ],
+        "y": [
+          0.0,
+          0.0,
+          0.0,
+          12730.28,
+          220285.65,
+          614318.62
+        ],
+        "marker": {
+          "color": "#d97706"
+        },
+        "hovertemplate": "%{x} start: $%{y:,.0f} taxable spillover<extra>Taxable Spillover</extra>"
+      }
+    ],
+    "layout": {
+      "height": 380,
+      "paper_bgcolor": "rgba(0, 0, 0, 0)",
+      "plot_bgcolor": "rgba(0, 0, 0, 0)",
+      "hovermode": "x unified",
+      "margin": {
+        "l": 68,
+        "r": 24,
+        "t": 36,
+        "b": 54
+      },
+      "font": {
+        "family": "\"Google Sans\", \"Product Sans\", Roboto, -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif",
+        "color": "#202124",
+        "size": 12
+      },
+      "legend": {
+        "orientation": "h",
+        "yanchor": "bottom",
+        "y": 1.02,
+        "xanchor": "left",
+        "x": 0,
+        "font": {
+          "size": 11
+        }
+      },
+      "xaxis": {
+        "gridcolor": "#e5e7eb",
+        "zeroline": false,
+        "title": "Starting Career Income at Age 35"
+      },
+      "yaxis": {
+        "gridcolor": "#e5e7eb",
+        "zeroline": false,
+        "title": "Portfolio Balance at Age 60 ($)",
+        "tickprefix": "$",
+        "tickformat": ",.0f"
+      },
+      "barmode": "group"
+    }
+  },
+  "sustainable_spending_age65": {
+    "title": "Maximum Sustainable Annual Spending (Age 65\u201395, 15% Savings Rate)",
+    "subtitle": "Comparing 100% Traditional vs. 100% Roth accumulation both before and after integrating age-67 Social Security",
+    "data": [
+      {
+        "type": "scatter",
+        "mode": "lines+markers",
+        "name": "Traditional \u2014 Portfolio Only ($0 SS)",
+        "x": [
+          "$75k",
+          "$100k",
+          "$150k",
+          "$225k",
+          "$300k"
+        ],
+        "y": [
+          66973.5,
+          89229.82,
+          131729.66,
+          183625.49,
+          230798.81
+        ],
+        "line": {
+          "color": "#1a56db",
+          "width": 2.6
+        },
+        "hovertemplate": "%{x} start: $%{y:,.0f}/yr<extra>Traditional ($0 SS)</extra>"
+      },
+      {
+        "type": "scatter",
+        "mode": "lines+markers",
+        "name": "Roth \u2014 Portfolio Only ($0 SS)",
+        "x": [
+          "$75k",
+          "$100k",
+          "$150k",
+          "$225k",
+          "$300k"
+        ],
+        "y": [
+          58778.15,
+          76898.35,
+          112084.88,
+          161856.44,
+          207675.34
+        ],
+        "line": {
+          "color": "#16a34a",
+          "width": 2.2,
+          "dash": "dash"
+        },
+        "hovertemplate": "%{x} start: $%{y:,.0f}/yr<extra>Roth ($0 SS)</extra>"
+      },
+      {
+        "type": "scatter",
+        "mode": "lines+markers",
+        "name": "Traditional + Age-67 Social Security",
+        "x": [
+          "$75k",
+          "$100k",
+          "$150k",
+          "$225k",
+          "$300k"
+        ],
+        "y": [
+          118035.34,
+          143199.28,
+          186377.81,
+          236888.14,
+          285970.85
+        ],
+        "line": {
+          "color": "#0284c7",
+          "width": 2.8
+        },
+        "hovertemplate": "%{x} start: $%{y:,.0f}/yr<extra>Traditional + SS</extra>"
+      },
+      {
+        "type": "scatter",
+        "mode": "lines+markers",
+        "name": "Roth + Age-67 Social Security",
+        "x": [
+          "$75k",
+          "$100k",
+          "$150k",
+          "$225k",
+          "$300k"
+        ],
+        "y": [
+          115633.51,
+          138776.62,
+          179205.36,
+          230458.73,
+          275631.42
+        ],
+        "line": {
+          "color": "#15803d",
+          "width": 2.2,
+          "dash": "dash"
+        },
+        "hovertemplate": "%{x} start: $%{y:,.0f}/yr<extra>Roth + SS</extra>"
+      }
+    ],
+    "layout": {
+      "height": 380,
+      "paper_bgcolor": "rgba(0, 0, 0, 0)",
+      "plot_bgcolor": "rgba(0, 0, 0, 0)",
+      "hovermode": "x unified",
+      "margin": {
+        "l": 68,
+        "r": 24,
+        "t": 36,
+        "b": 54
+      },
+      "font": {
+        "family": "\"Google Sans\", \"Product Sans\", Roboto, -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif",
+        "color": "#202124",
+        "size": 12
+      },
+      "legend": {
+        "orientation": "h",
+        "yanchor": "bottom",
+        "y": 1.02,
+        "xanchor": "left",
+        "x": 0,
+        "font": {
+          "size": 11
+        }
+      },
+      "xaxis": {
+        "gridcolor": "#e5e7eb",
+        "zeroline": false,
+        "title": "Starting Career Income at Age 35"
+      },
+      "yaxis": {
+        "gridcolor": "#e5e7eb",
+        "zeroline": false,
+        "title": "Sustainable Annual Spending ($/yr)",
+        "tickprefix": "$",
+        "tickformat": ",.0f"
+      }
+    }
+  },
+  "full_lifetime_tax_rate_spread": {
+    "title": "Full-Lifetime Tax Rate Drop: Career Marginal Rate vs. Retirement Effective Rate",
+    "subtitle": "$150,000 starting couple saving 15% from age 35 to 60 and modeling multi-year withdrawals through age 95",
+    "data": [
+      {
+        "type": "scatter",
+        "mode": "lines",
+        "name": "Career Marginal Rate Saved on Contributions (Ages 35\u201359)",
+        "x": [
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49,
+          50,
+          51,
+          52,
+          53,
+          54,
+          55,
+          56,
+          57,
+          58,
+          59
+        ],
+        "y": [
+          22.0,
+          22.0,
+          22.0,
+          22.0,
+          22.0,
+          22.0,
+          22.0,
+          22.0,
+          22.0,
+          22.0,
+          22.0,
+          22.0,
+          22.0,
+          22.0,
+          24.0,
+          24.0,
+          24.0,
+          24.0,
+          24.0,
+          24.0,
+          24.0,
+          24.0,
+          24.0,
+          24.0,
+          24.0
+        ],
+        "line": {
+          "color": "#b91c1c",
+          "width": 2.8
+        },
+        "hovertemplate": "Age %{x}: %{y:.1f}% marginal rate<extra>Career Marginal</extra>"
+      },
+      {
+        "type": "scatter",
+        "mode": "lines",
+        "name": "Retirement Effective Federal Rate ($0 Social Security)",
+        "x": [
+          60,
+          61,
+          62,
+          63,
+          64,
+          65,
+          66,
+          67,
+          68,
+          69,
+          70,
+          71,
+          72,
+          73,
+          74,
+          75,
+          76,
+          77,
+          78,
+          79,
+          80,
+          81,
+          82,
+          83,
+          84,
+          85,
+          86,
+          87,
+          88,
+          89,
+          90,
+          91,
+          92,
+          93,
+          94
+        ],
+        "y": [
+          6.56,
+          8.26,
+          8.26,
+          8.26,
+          8.26,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71,
+          6.71
+        ],
+        "line": {
+          "color": "#1a56db",
+          "width": 2.4
+        },
+        "hovertemplate": "Age %{x}: %{y:.1f}% effective rate<extra>Retirement ($0 SS)</extra>"
+      },
+      {
+        "type": "scatter",
+        "mode": "lines",
+        "name": "Retirement Effective Federal Rate (With Age-67 Social Security)",
+        "x": [
+          60,
+          61,
+          62,
+          63,
+          64,
+          65,
+          66,
+          67,
+          68,
+          69,
+          70,
+          71,
+          72,
+          73,
+          74,
+          75,
+          76,
+          77,
+          78,
+          79,
+          80,
+          81,
+          82,
+          83,
+          84,
+          85,
+          86,
+          87,
+          88,
+          89,
+          90,
+          91,
+          92,
+          93,
+          94
+        ],
+        "y": [
+          10.71,
+          11.51,
+          11.51,
+          11.51,
+          11.51,
+          8.64,
+          8.64,
+          6.78,
+          6.84,
+          7.86,
+          5.24,
+          7.86,
+          5.39,
+          7.16,
+          7.22,
+          7.28,
+          7.33,
+          7.39,
+          7.44,
+          7.49,
+          7.5,
+          7.5,
+          7.5,
+          7.5,
+          7.5,
+          7.5,
+          7.5,
+          7.5,
+          7.86,
+          7.86,
+          7.86,
+          12.9,
+          5.33,
+          0.0,
+          0.0
+        ],
+        "line": {
+          "color": "#0284c7",
+          "width": 2.4,
+          "dash": "dash"
+        },
+        "hovertemplate": "Age %{x}: %{y:.1f}% effective rate<extra>Retirement (With SS)</extra>"
+      }
+    ],
+    "layout": {
+      "height": 380,
+      "paper_bgcolor": "rgba(0, 0, 0, 0)",
+      "plot_bgcolor": "rgba(0, 0, 0, 0)",
+      "hovermode": "x unified",
+      "margin": {
+        "l": 68,
+        "r": 24,
+        "t": 36,
+        "b": 54
+      },
+      "font": {
+        "family": "\"Google Sans\", \"Product Sans\", Roboto, -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif",
+        "color": "#202124",
+        "size": 12
+      },
+      "legend": {
+        "orientation": "h",
+        "yanchor": "bottom",
+        "y": 1.02,
+        "xanchor": "left",
+        "x": 0,
+        "font": {
+          "size": 11
+        }
+      },
+      "xaxis": {
+        "gridcolor": "#e5e7eb",
+        "zeroline": false,
+        "title": "Age Across Working Career and Retirement",
+        "dtick": 5
+      },
+      "yaxis": {
+        "gridcolor": "#e5e7eb",
+        "zeroline": false,
+        "title": "Federal Tax Rate (%)",
+        "ticksuffix": "%",
+        "range": [
+          0,
+          30
+        ]
+      }
+    }
+  },
+  "early_retirement_hybrid_switch": {
+    "title": "Early Retirement at Age 55: Mid-Career Traditional-to-Roth Switch Sweep",
+    "subtitle": "$150,000 starting couple saving 20% and navigating 10 pre-Medicare ACA years (Ages 55\u201364) through Age 95",
+    "data": [
+      {
+        "type": "bar",
+        "name": "Maximum Sustainable Annual Spending ($/yr)",
+        "x": [
+          "Age 35 (100% Roth)",
+          "Age 38 (Small Trad)",
+          "Age 44 (Mid Switch)",
+          "Age 50 (Hybrid Sweet Spot)",
+          "Never (100% Traditional)"
+        ],
+        "y": [
+          45713.82,
+          60064.66,
+          64553.41,
+          66635.57,
+          63255.29
+        ],
+        "marker": {
+          "color": [
+            "#16a34a",
+            "#d97706",
+            "#0284c7",
+            "#9333ea",
+            "#1a56db"
+          ]
+        },
+        "hovertemplate": "%{x}: $%{y:,.0f}/yr<extra>Sustainable Spend</extra>"
+      }
+    ],
+    "layout": {
+      "height": 380,
+      "paper_bgcolor": "rgba(0, 0, 0, 0)",
+      "plot_bgcolor": "rgba(0, 0, 0, 0)",
+      "hovermode": "x unified",
+      "margin": {
+        "l": 68,
+        "r": 24,
+        "t": 36,
+        "b": 54
+      },
+      "font": {
+        "family": "\"Google Sans\", \"Product Sans\", Roboto, -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif",
+        "color": "#202124",
+        "size": 12
+      },
+      "legend": {
+        "orientation": "h",
+        "yanchor": "bottom",
+        "y": 1.02,
+        "xanchor": "left",
+        "x": 0,
+        "font": {
+          "size": 11
+        }
+      },
+      "xaxis": {
+        "gridcolor": "#e5e7eb",
+        "zeroline": false,
+        "title": "Age Contribution Strategy Switches From Traditional to Roth"
+      },
+      "yaxis": {
+        "gridcolor": "#e5e7eb",
+        "zeroline": false,
+        "title": "Sustainable Annual Spending ($/yr)",
+        "tickprefix": "$",
+        "tickformat": ",.0f"
+      }
+    }
+  }
+}

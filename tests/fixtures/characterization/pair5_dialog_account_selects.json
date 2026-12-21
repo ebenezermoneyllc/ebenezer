@@ -1,0 +1,248 @@
+{
+  "pair": "pair5_dialog_account_selects",
+  "total_cases": 2,
+  "agree_count": 2,
+  "disagree_count": 0,
+  "cases": [
+    {
+      "show_hidden": false,
+      "add_mode": {
+        "tx_add_account": [
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage"
+        ],
+        "tx_add_transfer_account": [
+          "<none>",
+          "Open Savings",
+          "Open Brokerage"
+        ],
+        "tx_split_transfer_targets": [
+          "xfer:Open Brokerage",
+          "xfer:Open Savings"
+        ],
+        "tx_capex_funding_account": [
+          "<none>",
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage"
+        ],
+        "opening_setup_account": [
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage"
+        ],
+        "reconcile_account": [
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage"
+        ],
+        "import_account": [
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage",
+          "<multi-account>"
+        ],
+        "simplefin_account": [
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage"
+        ],
+        "simplefin_preview_map": [
+          "<multi-account>",
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage"
+        ],
+        "csv_mapper_open_target": [
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage",
+          "<multi-account>"
+        ],
+        "csv_mapper_closed_target": [
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage",
+          "<multi-account>"
+        ],
+        "capex_edit_funding_account": [
+          "<none>",
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage"
+        ]
+      },
+      "edit_open_mode": {
+        "tx_add_account": [
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage"
+        ],
+        "capex_edit_funding_account": [
+          "<none>",
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage"
+        ]
+      },
+      "edit_closed_historical_mode": {
+        "tx_add_account_on_closed_tx": [
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage",
+          "Closed Checking"
+        ],
+        "tx_add_transfer_account_to_closed": [
+          "<none>",
+          "Open Savings",
+          "Open Brokerage",
+          "Closed Checking"
+        ],
+        "tx_split_transfer_target_to_closed": [
+          "xfer:Closed Checking",
+          "xfer:Open Brokerage",
+          "xfer:Open Savings"
+        ],
+        "capex_edit_funding_account_closed": [
+          "<none>",
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage"
+        ]
+      },
+      "closed_preserved_in_historical_edit": {
+        "tx_add_account_on_closed_tx": true,
+        "tx_add_transfer_account_to_closed": true,
+        "tx_split_transfer_target_to_closed": true,
+        "capex_edit_funding_account_closed": false
+      },
+      "active_only_agree": true,
+      "respect_show_hidden_agree": true,
+      "preserve_historical_edit_agree": true,
+      "agree": true
+    },
+    {
+      "show_hidden": true,
+      "add_mode": {
+        "tx_add_account": [
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage"
+        ],
+        "tx_add_transfer_account": [
+          "<none>",
+          "Open Savings",
+          "Open Brokerage"
+        ],
+        "tx_split_transfer_targets": [
+          "xfer:Open Brokerage",
+          "xfer:Open Savings"
+        ],
+        "tx_capex_funding_account": [
+          "<none>",
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage"
+        ],
+        "opening_setup_account": [
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage",
+          "Closed Checking",
+          "Closed Brokerage"
+        ],
+        "reconcile_account": [
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage",
+          "Closed Checking",
+          "Closed Brokerage"
+        ],
+        "import_account": [
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage",
+          "<multi-account>"
+        ],
+        "simplefin_account": [
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage"
+        ],
+        "simplefin_preview_map": [
+          "<multi-account>",
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage"
+        ],
+        "csv_mapper_open_target": [
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage",
+          "<multi-account>"
+        ],
+        "csv_mapper_closed_target": [
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage",
+          "<multi-account>"
+        ],
+        "capex_edit_funding_account": [
+          "<none>",
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage"
+        ]
+      },
+      "edit_open_mode": {
+        "tx_add_account": [
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage"
+        ],
+        "capex_edit_funding_account": [
+          "<none>",
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage"
+        ]
+      },
+      "edit_closed_historical_mode": {
+        "tx_add_account_on_closed_tx": [
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage",
+          "Closed Checking"
+        ],
+        "tx_add_transfer_account_to_closed": [
+          "<none>",
+          "Open Savings",
+          "Open Brokerage",
+          "Closed Checking"
+        ],
+        "tx_split_transfer_target_to_closed": [
+          "xfer:Closed Checking",
+          "xfer:Open Brokerage",
+          "xfer:Open Savings"
+        ],
+        "capex_edit_funding_account_closed": [
+          "<none>",
+          "Open Checking",
+          "Open Savings",
+          "Open Brokerage"
+        ]
+      },
+      "closed_preserved_in_historical_edit": {
+        "tx_add_account_on_closed_tx": true,
+        "tx_add_transfer_account_to_closed": true,
+        "tx_split_transfer_target_to_closed": true,
+        "capex_edit_funding_account_closed": false
+      },
+      "active_only_agree": true,
+      "respect_show_hidden_agree": true,
+      "preserve_historical_edit_agree": true,
+      "agree": true
+    }
+  ]
+}

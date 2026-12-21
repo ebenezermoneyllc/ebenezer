@@ -1,0 +1,115 @@
+{
+  "scenario_id": "etrade_brokerage_csv",
+  "suite": "institutions",
+  "covers": [
+    "E*TRADE CSV layout"
+  ],
+  "step_results": [
+    {
+      "step_index": 0,
+      "op": "create_account",
+      "label": "create_account",
+      "account": "E*TRADE Joint"
+    },
+    {
+      "step_index": 1,
+      "op": "opening_setup",
+      "label": "opening_setup",
+      "anchor_date": "2025-01-01"
+    },
+    {
+      "step_index": 2,
+      "op": "import_csv",
+      "label": "import_csv",
+      "imported": 0,
+      "skipped": 0,
+      "error_type": "CSVValidationError",
+      "errors": [
+        {
+          "line": 0,
+          "message": "Line 1 (Header): Missing Date column mapping. Found columns: ['For Account:', '####5678']. Select your Date column in the mapper or rename it to 'Date'."
+        },
+        {
+          "line": 0,
+          "message": "Line 1 (Header): Missing Payee/Description column mapping. Found columns: ['For Account:', '####5678']. Select your Payee column in the mapper or rename it to 'Payee'."
+        },
+        {
+          "line": 0,
+          "message": "Line 1 (Header): Missing Amount (or Debit/Credit, or Ticker+Shares) column mapping. Found columns: ['For Account:', '####5678']."
+        }
+      ]
+    }
+  ],
+  "intermediate_snapshots": [],
+  "final_register": {
+    "accounts": [
+      {
+        "name": "E*TRADE Joint",
+        "account_type": "taxable",
+        "owner": "person_1",
+        "is_closed": false,
+        "cash_balance": 500.0,
+        "last_reconciled_date": "",
+        "last_download_ledger_bal": null,
+        "positions": [
+          {
+            "ticker": "NVDA",
+            "shares": 10.0,
+            "cost_basis_total": 1000.0,
+            "avg_cost_per_share": 100.0
+          }
+        ]
+      }
+    ],
+    "rows": [
+      {
+        "row_key": "E*TRADE Joint#001",
+        "account": "E*TRADE Joint",
+        "posted_date": "2025-01-01",
+        "payee": "Opening Cash Balance",
+        "amount": 500.0,
+        "tx_type": "opening_cash",
+        "category": "opening",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "system_adjustment",
+        "reconciled": true,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "f2178d0422d265c44a1c09d4c81be3b1ed2c06d6098949e830f23f184abc389b",
+        "raw_statement_fingerprint": "",
+        "raw_statement_amount": null,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "E*TRADE Joint#002",
+        "account": "E*TRADE Joint",
+        "posted_date": "2025-01-01",
+        "payee": "Opening Shares — NVDA",
+        "amount": 0.0,
+        "tx_type": "shares_in",
+        "category": "opening",
+        "ticker": "NVDA",
+        "shares_delta": 10.0,
+        "price_per_share": 100.0,
+        "fee": 0.0,
+        "cost_basis_delta": 1000.0,
+        "entry_source": "system_adjustment",
+        "reconciled": true,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "dfa03e5c84d8d996883889f81bd8e418b353952be58fbf274663babcf76f287b",
+        "raw_statement_fingerprint": "",
+        "raw_statement_amount": null,
+        "transfer_link": null,
+        "splits": []
+      }
+    ]
+  }
+}

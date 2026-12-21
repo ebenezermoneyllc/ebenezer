@@ -1,0 +1,104 @@
+{
+  "t3_01_and_t3_03": [
+    {
+      "step": "load_demo_under_gaierror",
+      "status_code": 200,
+      "yahoo_unreachable": true,
+      "requires_initial_eod_sync": true
+    },
+    {
+      "step": "backup_import_while_unreachable",
+      "status_code": 200
+    },
+    {
+      "step": "market_refresh_while_unreachable",
+      "status_code": 200,
+      "refreshed": false,
+      "last_market_poll_at": ""
+    },
+    {
+      "step": "poll_trigger_market_while_unreachable",
+      "status_code": 200,
+      "last_market_poll_at": ""
+    },
+    {
+      "step": "backup_import_under_429",
+      "status_code": 200,
+      "yahoo_rate_limited": true
+    },
+    {
+      "step": "backup_import_invalid_ticker_404",
+      "status_code": 400,
+      "mentions_invalid_ticker": true
+    }
+  ],
+  "t3_02_proxy_matrix": [
+    {
+      "trust_flag": "unset",
+      "loopback_proxied_host_status": 403,
+      "spoofed_https_patch_status": 403,
+      "lan_revision_status": 200,
+      "lan_has_coop_header": false,
+      "proxied_origin_patch_status": 403
+    },
+    {
+      "trust_flag": "zero",
+      "loopback_proxied_host_status": 403,
+      "spoofed_https_patch_status": 403,
+      "lan_revision_status": 200,
+      "lan_has_coop_header": false,
+      "proxied_origin_patch_status": 403
+    },
+    {
+      "trust_flag": "one",
+      "loopback_proxied_host_status": 200,
+      "spoofed_https_patch_status": 200,
+      "lan_revision_status": 200,
+      "lan_has_coop_header": true,
+      "proxied_origin_patch_status": 200
+    },
+    {
+      "trust_flag": "true",
+      "loopback_proxied_host_status": 200,
+      "spoofed_https_patch_status": 200,
+      "lan_revision_status": 200,
+      "lan_has_coop_header": true,
+      "proxied_origin_patch_status": 200
+    },
+    {
+      "trust_flag": "yes",
+      "loopback_proxied_host_status": 200,
+      "spoofed_https_patch_status": 200,
+      "lan_revision_status": 200,
+      "lan_has_coop_header": true,
+      "proxied_origin_patch_status": 200
+    }
+  ],
+  "t3_04_simplefin_malformed": [
+    {
+      "case": "accounts_null_preview",
+      "status_code": 200,
+      "error_class": "none",
+      "leaks_expecting_value": false
+    },
+    {
+      "case": "json_array_preview",
+      "status_code": 400,
+      "error_class": "schema_validation",
+      "leaks_expecting_value": false
+    },
+    {
+      "case": "html_502_import",
+      "status_code": 400,
+      "error_class": "non_json",
+      "leaks_expecting_value": false
+    }
+  ],
+  "t3_05_fred_nonfinite": {
+    "eod_status_code": 200,
+    "all_cached_values_finite": true,
+    "oct_2025_rate": 0.0425,
+    "nov_2025_present": true,
+    "lookup_fallback_finite": true
+  }
+}

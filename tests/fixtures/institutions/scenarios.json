@@ -1,0 +1,166 @@
+{
+  "_note": "Synthetic golden scenarios. Every input file in this directory was written by hand from public export layouts; none is derived from real account data. Regenerate snapshots with scripts/build_golden_register_snapshots.py.",
+  "scenarios": {
+    "fidelity_brokerage_csv": {
+      "covers": ["T1-01a", "T1-02"],
+      "steps": [
+        {"op": "create_account", "name": "Fidelity Individual", "account_type": "taxable"},
+        {"op": "opening_setup", "account": "Fidelity Individual", "as_of_date": "2025-01-01", "opening_cash_balance": 7000.0,
+         "opening_positions": [{"ticker": "VTI", "shares": 20.0, "cost_basis_total": 4000.0, "price_per_share": 200.0}]},
+        {"op": "import_csv", "account": "Fidelity Individual", "file": "fidelity_brokerage.csv"},
+        {"op": "import_csv", "account": "Fidelity Individual", "file": "fidelity_brokerage.csv", "label": "re-import"}
+      ]
+    },
+    "fidelity_brokerage_qfx": {
+      "covers": ["OFX INVSTMTRS (Fidelity)"],
+      "steps": [
+        {"op": "create_account", "name": "Fidelity Rollover IRA", "account_type": "traditional"},
+        {"op": "import_ofx", "account": "Fidelity Rollover IRA", "file": "fidelity_brokerage.qfx"},
+        {"op": "import_ofx", "account": "Fidelity Rollover IRA", "file": "fidelity_brokerage.qfx", "label": "re-import"}
+      ]
+    },
+    "schwab_brokerage_csv": {
+      "covers": ["T1-01c", "T1-02"],
+      "steps": [
+        {"op": "create_account", "name": "Schwab Individual", "account_type": "taxable"},
+        {"op": "opening_setup", "account": "Schwab Individual", "as_of_date": "2025-01-01", "opening_cash_balance": 5000.0,
+         "opening_positions": [{"ticker": "VTI", "shares": 100.0, "cost_basis_total": 20000.0, "price_per_share": 200.0}]},
+        {"op": "import_csv", "account": "Schwab Individual", "file": "schwab_brokerage.csv"},
+        {"op": "import_csv", "account": "Schwab Individual", "file": "schwab_brokerage.csv", "label": "re-import"}
+      ]
+    },
+    "vanguard_dual_section_csv": {
+      "covers": ["T1-01b"],
+      "steps": [
+        {"op": "create_account", "name": "Vanguard Brokerage", "account_type": "taxable"},
+        {"op": "opening_setup", "account": "Vanguard Brokerage", "as_of_date": "2025-01-01", "opening_cash_balance": 0.0,
+         "opening_positions": [{"ticker": "VTI", "shares": 20.0, "cost_basis_total": 4400.0, "price_per_share": 220.0}]},
+        {"op": "import_csv", "account": "Vanguard Brokerage", "file": "vanguard_dual_section.csv"},
+        {"op": "import_csv", "account": "Vanguard Brokerage", "file": "vanguard_dual_section.csv", "label": "re-import"}
+      ]
+    },
+    "etrade_brokerage_qfx": {
+      "covers": ["OFX INVSTMTRS buy/income/split", "INVPOSLIST", "BALLIST sweep"],
+      "steps": [
+        {"op": "create_account", "name": "E*TRADE Taxable", "account_type": "taxable"},
+        {"op": "opening_setup", "account": "E*TRADE Taxable", "as_of_date": "2025-01-01", "opening_cash_balance": 1000.0,
+         "opening_positions": [{"ticker": "NVDA", "shares": 10.0, "cost_basis_total": 1000.0, "price_per_share": 100.0}]},
+        {"op": "import_ofx", "account": "E*TRADE Taxable", "file": "etrade_brokerage.qfx"},
+        {"op": "preview_reconcile", "account": "E*TRADE Taxable", "as_of_date": "2025-03-31",
+         "record": {"has_statement_positions": "statement_positions_check.has_statement_positions",
+                    "mismatch_tickers": "statement_positions_check.mismatches[*].ticker"}}
+      ]
+    },
+    "etrade_brokerage_csv": {
+      "covers": ["E*TRADE CSV layout"],
+      "steps": [
+        {"op": "create_account", "name": "E*TRADE Joint", "account_type": "taxable"},
+        {"op": "opening_setup", "account": "E*TRADE Joint", "as_of_date": "2025-01-01", "opening_cash_balance": 500.0,
+         "opening_positions": [{"ticker": "NVDA", "shares": 10.0, "cost_basis_total": 1000.0, "price_per_share": 100.0}]},
+        {"op": "import_csv", "account": "E*TRADE Joint", "file": "etrade_brokerage.csv"}
+      ]
+    },
+    "ibkr_flex_trades_csv": {
+      "covers": ["IBKR Flex-query trade columns"],
+      "steps": [
+        {"op": "create_account", "name": "IBKR Individual", "account_type": "taxable"},
+        {"op": "opening_setup", "account": "IBKR Individual", "as_of_date": "2025-01-01", "opening_cash_balance": 10000.0},
+        {"op": "import_csv", "account": "IBKR Individual", "file": "ibkr_flex_trades.csv", "label": "auto-detect"},
+        {"op": "import_csv", "account": "IBKR Individual", "file": "ibkr_flex_trades.csv", "label": "with explicit column mapping",
+         "column_mapping": {"date_col": "TradeDate", "payee_col": "Description", "amount_col": "NetCash",
+                            "tx_type_col": "Buy/Sell", "ticker_col": "Symbol", "shares_col": "Quantity",
+                            "price_col": "TradePrice", "fee_col": "IBCommission"}},
+        {"op": "import_csv", "account": "IBKR Individual", "file": "ibkr_flex_trades.csv", "label": "re-import mapped",
+         "column_mapping": {"date_col": "TradeDate", "payee_col": "Description", "amount_col": "NetCash",
+                            "tx_type_col": "Buy/Sell", "ticker_col": "Symbol", "shares_col": "Quantity",
+                            "price_col": "TradePrice", "fee_col": "IBCommission"}}
+      ]
+    },
+    "chase_checking_csv": {
+      "covers": ["Chase checking Details/Posting Date/Balance"],
+      "steps": [
+        {"op": "create_account", "name": "Chase Total Checking", "account_type": "checking"},
+        {"op": "opening_setup", "account": "Chase Total Checking", "as_of_date": "2025-01-01", "opening_cash_balance": 2520.0},
+        {"op": "import_csv", "account": "Chase Total Checking", "file": "chase_checking.csv"},
+        {"op": "import_csv", "account": "Chase Total Checking", "file": "chase_checking.csv", "label": "re-import"}
+      ]
+    },
+    "chase_card_csv": {
+      "covers": ["Chase card Transaction Date/Post Date/Category", "checking-to-card payment linking"],
+      "steps": [
+        {"op": "create_account", "name": "Chase Total Checking", "account_type": "checking"},
+        {"op": "opening_setup", "account": "Chase Total Checking", "as_of_date": "2025-01-01", "opening_cash_balance": 2520.0},
+        {"op": "create_account", "name": "Chase Sapphire", "account_type": "credit_card"},
+        {"op": "import_csv", "account": "Chase Total Checking", "file": "chase_checking.csv"},
+        {"op": "import_csv", "account": "Chase Sapphire", "file": "chase_card.csv"},
+        {"op": "import_csv", "account": "Chase Sapphire", "file": "chase_card.csv", "label": "re-import"}
+      ]
+    },
+    "citi_card_csv": {
+      "covers": ["T1-03"],
+      "steps": [
+        {"op": "create_account", "name": "Citi Double Cash", "account_type": "credit_card"},
+        {"op": "import_csv", "account": "Citi Double Cash", "file": "citi_card.csv"},
+        {"op": "import_csv", "account": "Citi Double Cash", "file": "citi_card.csv", "label": "re-import"}
+      ]
+    },
+    "uniform_debit_checking_csv": {
+      "covers": ["T1-03 uniform-negative Debit column"],
+      "steps": [
+        {"op": "create_account", "name": "Uniform Debit Checking", "account_type": "checking"},
+        {"op": "import_csv", "account": "Uniform Debit Checking", "file": "uniform_debit_checking.csv"}
+      ]
+    },
+    "bofa_checking_csv": {
+      "covers": ["T1-01d"],
+      "steps": [
+        {"op": "create_account", "name": "BofA Advantage Checking", "account_type": "checking"},
+        {"op": "import_csv", "account": "BofA Advantage Checking", "file": "bofa_checking.csv"},
+        {"op": "import_csv", "account": "BofA Advantage Checking", "file": "bofa_checking.csv", "label": "re-import"}
+      ]
+    },
+    "amex_card_csv": {
+      "covers": ["Amex charges exported as positive amounts"],
+      "steps": [
+        {"op": "create_account", "name": "Amex Gold", "account_type": "credit_card"},
+        {"op": "import_csv", "account": "Amex Gold", "file": "amex_card.csv"}
+      ]
+    },
+    "capitalone_card_csv": {
+      "covers": ["Capital One separate Debit/Credit columns"],
+      "steps": [
+        {"op": "create_account", "name": "Capital One Quicksilver", "account_type": "credit_card"},
+        {"op": "import_csv", "account": "Capital One Quicksilver", "file": "capitalone_card.csv"}
+      ]
+    },
+    "quicken_register_txt": {
+      "covers": ["Quicken splits", "[Account] transfers", "investment rows", "summary rows"],
+      "steps": [
+        {"op": "import_quicken", "file": "quicken_register.txt"}
+      ]
+    },
+    "moneydance_export_json": {
+      "covers": ["Moneydance splits", "unmirrored split transfers", "securities", "hidden and inactive accounts"],
+      "steps": [
+        {"op": "import_moneydance", "file": "moneydance_export.json", "include_inactive": false, "label": "active accounts only"},
+        {"op": "snapshot", "label": "after active-only import"},
+        {"op": "import_moneydance", "file": "moneydance_export.json", "include_inactive": true, "label": "with hidden and inactive accounts"}
+      ]
+    },
+    "simplefin_accounts_json": {
+      "covers": ["SimpleFIN multi-account sync", "re-sync dedup", "pending rows", "balances"],
+      "steps": [
+        {"op": "enable_simplefin"},
+        {"op": "create_account", "name": "Synthetic Checking", "account_type": "checking"},
+        {"op": "create_account", "name": "Synthetic Card", "account_type": "credit_card"},
+        {"op": "sync_simplefin", "file": "simplefin_accounts.json", "response": "initial_sync",
+         "mappings": {"ACT-CHK-1": "Synthetic Checking", "ACT-CC-1": "Synthetic Card"}},
+        {"op": "snapshot", "label": "after initial sync"},
+        {"op": "sync_simplefin", "file": "simplefin_accounts.json", "response": "resync_with_pending",
+         "mappings": {"ACT-CHK-1": "Synthetic Checking", "ACT-CC-1": "Synthetic Card"}, "label": "re-sync"},
+        {"op": "sync_simplefin", "file": "simplefin_accounts.json", "response": "pending_zero_posted",
+         "mappings": {"ACT-CHK-1": "Synthetic Checking"}, "label": "pending row with posted=0"}
+      ]
+    }
+  }
+}

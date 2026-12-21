@@ -1,0 +1,1135 @@
+{
+  "pair": "pair2_cross_importer_events",
+  "total_cases": 9,
+  "agree_count": 2,
+  "disagree_count": 7,
+  "events": [
+    {
+      "event": "buy",
+      "agree": false,
+      "non_simplefin_ledger_deltas_agree": true,
+      "paths": {
+        "csv": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "buy",
+              "category": "uncategorized",
+              "amount": -2500.0,
+              "shares_delta": 10.0,
+              "cost_basis_delta": 2500.0
+            }
+          ],
+          "brokerage_cash_delta": -2500.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 10.0,
+          "vti_basis_delta": 2500.0
+        },
+        "ofx_qfx": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "buy",
+              "category": "investment",
+              "amount": -2500.0,
+              "shares_delta": 10.0,
+              "cost_basis_delta": 2500.0
+            }
+          ],
+          "brokerage_cash_delta": -2500.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 10.0,
+          "vti_basis_delta": 2500.0
+        },
+        "quicken": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "buy",
+              "category": "investment",
+              "amount": -2500.0,
+              "shares_delta": 10.0,
+              "cost_basis_delta": 2500.0
+            }
+          ],
+          "brokerage_cash_delta": -2500.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 10.0,
+          "vti_basis_delta": 2500.0
+        },
+        "moneydance": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "buy",
+              "category": "investment",
+              "amount": -2500.0,
+              "shares_delta": 10.0,
+              "cost_basis_delta": 2500.0
+            }
+          ],
+          "brokerage_cash_delta": -2500.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 10.0,
+          "vti_basis_delta": 2500.0
+        },
+        "simplefin": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_out",
+              "category": "uncategorized",
+              "amount": -2500.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": -2500.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "backup_json": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "buy",
+              "category": "investment",
+              "amount": -2500.0,
+              "shares_delta": 10.0,
+              "cost_basis_delta": 2500.0
+            }
+          ],
+          "brokerage_cash_delta": -2500.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 10.0,
+          "vti_basis_delta": 2500.0
+        },
+        "manual_api": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "buy",
+              "category": "investment",
+              "amount": -2500.0,
+              "shares_delta": 10.0,
+              "cost_basis_delta": 2500.0
+            }
+          ],
+          "brokerage_cash_delta": -2500.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 10.0,
+          "vti_basis_delta": 2500.0
+        }
+      }
+    },
+    {
+      "event": "sell",
+      "agree": false,
+      "non_simplefin_ledger_deltas_agree": true,
+      "paths": {
+        "csv": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "sell",
+              "category": "other_inflow",
+              "amount": 1040.0,
+              "shares_delta": -4.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 1040.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": -4.0,
+          "vti_basis_delta": -800.0
+        },
+        "ofx_qfx": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "sell",
+              "category": "investment",
+              "amount": 1040.0,
+              "shares_delta": -4.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 1040.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": -4.0,
+          "vti_basis_delta": -800.0
+        },
+        "quicken": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "sell",
+              "category": "investment",
+              "amount": 1040.0,
+              "shares_delta": -4.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 1040.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": -4.0,
+          "vti_basis_delta": -800.0
+        },
+        "moneydance": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "sell",
+              "category": "investment",
+              "amount": 1040.0,
+              "shares_delta": -4.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 1040.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": -4.0,
+          "vti_basis_delta": -800.0
+        },
+        "simplefin": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_in",
+              "category": "other_inflow",
+              "amount": 1040.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 1040.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "backup_json": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "sell",
+              "category": "investment",
+              "amount": 1040.0,
+              "shares_delta": -4.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 1040.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": -4.0,
+          "vti_basis_delta": -800.0
+        },
+        "manual_api": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "sell",
+              "category": "investment",
+              "amount": 1040.0,
+              "shares_delta": -4.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 1040.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": -4.0,
+          "vti_basis_delta": -800.0
+        }
+      }
+    },
+    {
+      "event": "dividend",
+      "agree": true,
+      "non_simplefin_ledger_deltas_agree": true,
+      "paths": {
+        "csv": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_in",
+              "category": "dividend",
+              "amount": 50.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 50.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "ofx_qfx": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_in",
+              "category": "dividend",
+              "amount": 50.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 50.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "quicken": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_in",
+              "category": "dividend",
+              "amount": 50.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 50.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "moneydance": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_in",
+              "category": "dividend",
+              "amount": 50.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 50.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "simplefin": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_in",
+              "category": "dividend",
+              "amount": 50.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 50.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "backup_json": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_in",
+              "category": "dividend",
+              "amount": 50.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 50.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "manual_api": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_in",
+              "category": "dividend",
+              "amount": 50.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 50.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        }
+      }
+    },
+    {
+      "event": "reinvested_dividend",
+      "agree": false,
+      "non_simplefin_ledger_deltas_agree": true,
+      "paths": {
+        "csv": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "reinvest_div",
+              "category": "uncategorized",
+              "amount": 0.0,
+              "shares_delta": 0.2,
+              "cost_basis_delta": 50.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.2,
+          "vti_basis_delta": 50.0
+        },
+        "ofx_qfx": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "reinvest_div",
+              "category": "dividend",
+              "amount": 0.0,
+              "shares_delta": 0.2,
+              "cost_basis_delta": 50.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.2,
+          "vti_basis_delta": 50.0
+        },
+        "quicken": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "reinvest_div",
+              "category": "dividend",
+              "amount": 0.0,
+              "shares_delta": 0.2,
+              "cost_basis_delta": 50.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.2,
+          "vti_basis_delta": 50.0
+        },
+        "moneydance": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "reinvest_div",
+              "category": "dividend",
+              "amount": 0.0,
+              "shares_delta": 0.2,
+              "cost_basis_delta": 50.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.2,
+          "vti_basis_delta": 50.0
+        },
+        "simplefin": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_in",
+              "category": "dividend",
+              "amount": 0.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "backup_json": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "reinvest_div",
+              "category": "dividend",
+              "amount": 0.0,
+              "shares_delta": 0.2,
+              "cost_basis_delta": 50.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.2,
+          "vti_basis_delta": 50.0
+        },
+        "manual_api": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "reinvest_div",
+              "category": "dividend",
+              "amount": 0.0,
+              "shares_delta": 0.2,
+              "cost_basis_delta": 50.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.2,
+          "vti_basis_delta": 50.0
+        }
+      }
+    },
+    {
+      "event": "stock_split",
+      "agree": false,
+      "non_simplefin_ledger_deltas_agree": true,
+      "paths": {
+        "csv": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "stock_split",
+              "category": "adjustment",
+              "amount": 0.0,
+              "shares_delta": 20.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 20.0,
+          "vti_basis_delta": 0.0
+        },
+        "ofx_qfx": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "stock_split",
+              "category": "adjustment",
+              "amount": 0.0,
+              "shares_delta": 20.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 20.0,
+          "vti_basis_delta": 0.0
+        },
+        "quicken": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "stock_split",
+              "category": "adjustment",
+              "amount": 0.0,
+              "shares_delta": 20.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 20.0,
+          "vti_basis_delta": 0.0
+        },
+        "moneydance": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "stock_split",
+              "category": "adjustment",
+              "amount": 0.0,
+              "shares_delta": 20.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 20.0,
+          "vti_basis_delta": 0.0
+        },
+        "simplefin": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_in",
+              "category": "uncategorized",
+              "amount": 0.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "backup_json": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "stock_split",
+              "category": "adjustment",
+              "amount": 0.0,
+              "shares_delta": 20.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 20.0,
+          "vti_basis_delta": 0.0
+        },
+        "manual_api": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "stock_split",
+              "category": "adjustment",
+              "amount": 0.0,
+              "shares_delta": 20.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 20.0,
+          "vti_basis_delta": 0.0
+        }
+      }
+    },
+    {
+      "event": "share_transfer_in",
+      "agree": false,
+      "non_simplefin_ledger_deltas_agree": true,
+      "paths": {
+        "csv": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "shares_in",
+              "category": "transfer",
+              "amount": 0.0,
+              "shares_delta": 5.0,
+              "cost_basis_delta": 1200.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 5.0,
+          "vti_basis_delta": 1200.0
+        },
+        "ofx_qfx": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "shares_in",
+              "category": "transfer",
+              "amount": 0.0,
+              "shares_delta": 5.0,
+              "cost_basis_delta": 1200.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 5.0,
+          "vti_basis_delta": 1200.0
+        },
+        "quicken": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "shares_in",
+              "category": "transfer",
+              "amount": 0.0,
+              "shares_delta": 5.0,
+              "cost_basis_delta": 1200.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 5.0,
+          "vti_basis_delta": 1200.0
+        },
+        "moneydance": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "shares_in",
+              "category": "transfer",
+              "amount": 0.0,
+              "shares_delta": 5.0,
+              "cost_basis_delta": 1200.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 5.0,
+          "vti_basis_delta": 1200.0
+        },
+        "simplefin": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_out",
+              "category": "transfer",
+              "amount": 0.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "backup_json": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "shares_in",
+              "category": "transfer",
+              "amount": 0.0,
+              "shares_delta": 5.0,
+              "cost_basis_delta": 1200.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 5.0,
+          "vti_basis_delta": 1200.0
+        },
+        "manual_api": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "shares_in",
+              "category": "transfer",
+              "amount": 0.0,
+              "shares_delta": 5.0,
+              "cost_basis_delta": 1200.0
+            }
+          ],
+          "brokerage_cash_delta": 0.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 5.0,
+          "vti_basis_delta": 1200.0
+        }
+      }
+    },
+    {
+      "event": "interest",
+      "agree": false,
+      "non_simplefin_ledger_deltas_agree": true,
+      "paths": {
+        "csv": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_in",
+              "category": "other_inflow",
+              "amount": 12.5,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 12.5,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "ofx_qfx": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_in",
+              "category": "other_inflow",
+              "amount": 12.5,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 12.5,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "quicken": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_in",
+              "category": "interest",
+              "amount": 12.5,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 12.5,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "moneydance": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_in",
+              "category": "interest",
+              "amount": 12.5,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 12.5,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "simplefin": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_in",
+              "category": "other_inflow",
+              "amount": 12.5,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 12.5,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "backup_json": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_in",
+              "category": "interest",
+              "amount": 12.5,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 12.5,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "manual_api": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_in",
+              "category": "interest",
+              "amount": 12.5,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 12.5,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        }
+      }
+    },
+    {
+      "event": "fee",
+      "agree": false,
+      "non_simplefin_ledger_deltas_agree": true,
+      "paths": {
+        "csv": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_out",
+              "category": "uncategorized",
+              "amount": -15.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": -15.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "ofx_qfx": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_out",
+              "category": "investment",
+              "amount": -15.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": -15.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "quicken": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_out",
+              "category": "bank_charge",
+              "amount": -15.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": -15.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "moneydance": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_out",
+              "category": "fees",
+              "amount": -15.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": -15.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "simplefin": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_out",
+              "category": "uncategorized",
+              "amount": -15.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": -15.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "backup_json": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_out",
+              "category": "fees",
+              "amount": -15.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": -15.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "manual_api": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "cash_out",
+              "category": "fees",
+              "amount": -15.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": -15.0,
+          "checking_cash_delta": 0.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        }
+      }
+    },
+    {
+      "event": "account_to_account_transfer",
+      "agree": true,
+      "non_simplefin_ledger_deltas_agree": true,
+      "paths": {
+        "csv": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "transfer",
+              "category": "transfer",
+              "amount": 500.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            },
+            {
+              "account": "Checking",
+              "tx_type": "transfer",
+              "category": "transfer",
+              "amount": -500.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 500.0,
+          "checking_cash_delta": -500.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "ofx_qfx": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "transfer",
+              "category": "transfer",
+              "amount": 500.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            },
+            {
+              "account": "Checking",
+              "tx_type": "transfer",
+              "category": "transfer",
+              "amount": -500.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 500.0,
+          "checking_cash_delta": -500.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "quicken": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "transfer",
+              "category": "transfer",
+              "amount": 500.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            },
+            {
+              "account": "Checking",
+              "tx_type": "transfer",
+              "category": "transfer",
+              "amount": -500.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 500.0,
+          "checking_cash_delta": -500.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "moneydance": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "transfer",
+              "category": "transfer",
+              "amount": 500.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            },
+            {
+              "account": "Checking",
+              "tx_type": "transfer",
+              "category": "transfer",
+              "amount": -500.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 500.0,
+          "checking_cash_delta": -500.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "simplefin": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "transfer",
+              "category": "transfer",
+              "amount": 500.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            },
+            {
+              "account": "Checking",
+              "tx_type": "transfer",
+              "category": "transfer",
+              "amount": -500.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 500.0,
+          "checking_cash_delta": -500.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "backup_json": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "transfer",
+              "category": "transfer",
+              "amount": 500.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            },
+            {
+              "account": "Checking",
+              "tx_type": "transfer",
+              "category": "transfer",
+              "amount": -500.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 500.0,
+          "checking_cash_delta": -500.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        },
+        "manual_api": {
+          "rows": [
+            {
+              "account": "Brokerage",
+              "tx_type": "transfer",
+              "category": "transfer",
+              "amount": 500.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            },
+            {
+              "account": "Checking",
+              "tx_type": "transfer",
+              "category": "transfer",
+              "amount": -500.0,
+              "shares_delta": 0.0,
+              "cost_basis_delta": 0.0
+            }
+          ],
+          "brokerage_cash_delta": 500.0,
+          "checking_cash_delta": -500.0,
+          "vti_shares_delta": 0.0,
+          "vti_basis_delta": 0.0
+        }
+      }
+    }
+  ]
+}

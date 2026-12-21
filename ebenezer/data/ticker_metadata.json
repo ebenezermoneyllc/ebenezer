@@ -1,0 +1,2658 @@
+{
+    "AAPL": {
+        "name": "Apple Inc.",
+        "class": "Stock",
+        "vol": 41.9,
+        "beta": 1.1,
+        "max_dd": -81.8,
+        "yrs": 45.9
+    },
+    "ABBV": {
+        "name": "AbbVie Inc",
+        "class": "Stock",
+        "vol": 26.3,
+        "beta": 0.66,
+        "max_dd": -45.1,
+        "yrs": 13.9
+    },
+    "ABT": {
+        "name": "Abbott Laboratories",
+        "class": "Stock",
+        "vol": 25.1,
+        "beta": 0.65,
+        "max_dd": -45.7,
+        "yrs": 46.7
+    },
+    "ACN": {
+        "name": "Accenture Plc - Class",
+        "class": "Stock",
+        "vol": 30.7,
+        "beta": 0.92,
+        "max_dd": -68.2,
+        "yrs": 25.3
+    },
+    "ACWI": {
+        "name": "MSCI Acwi",
+        "class": "Equity",
+        "vol": 20.1,
+        "beta": 0.98,
+        "max_dd": -56.3,
+        "yrs": 18.6
+    },
+    "ADBE": {
+        "name": "Adobe Inc",
+        "class": "Stock",
+        "vol": 44.9,
+        "beta": 1.25,
+        "max_dd": -79.9,
+        "yrs": 40.3
+    },
+    "ADI": {
+        "name": "Analog Devices Inc",
+        "class": "Stock",
+        "vol": 43.7,
+        "beta": 1.32,
+        "max_dd": -82.9,
+        "yrs": 46.7
+    },
+    "AGG": {
+        "name": "U.S. Aggregate Bond",
+        "class": "Bond",
+        "vol": 5.2,
+        "beta": -0.0,
+        "max_dd": -18.4,
+        "yrs": 23.1
+    },
+    "AMAT": {
+        "name": "Applied Materials Inc",
+        "class": "Stock",
+        "vol": 47.5,
+        "beta": 1.5,
+        "max_dd": -85.2,
+        "yrs": 46.7
+    },
+    "AMD": {
+        "name": "Advanced Micro Devices",
+        "class": "Stock",
+        "vol": 61.5,
+        "beta": 1.59,
+        "max_dd": -96.6,
+        "yrs": 46.7
+    },
+    "AMGN": {
+        "name": "Amgen Inc",
+        "class": "Stock",
+        "vol": 32.6,
+        "beta": 0.8,
+        "max_dd": -78.0,
+        "yrs": 43.4
+    },
+    "AMZN": {
+        "name": "Amazon.com Inc",
+        "class": "Stock",
+        "vol": 54.9,
+        "beta": 1.3,
+        "max_dd": -94.4,
+        "yrs": 29.5
+    },
+    "ANET": {
+        "name": "Arista Networks Inc",
+        "class": "Stock",
+        "vol": 46.1,
+        "beta": 1.38,
+        "max_dd": -52.2,
+        "yrs": 12.4
+    },
+    "APH": {
+        "name": "Amphenol Corp - Class",
+        "class": "Stock",
+        "vol": 35.5,
+        "beta": 1.05,
+        "max_dd": -63.4,
+        "yrs": 35.0
+    },
+    "APP": {
+        "name": "Applovin Corp - Class",
+        "class": "Stock",
+        "vol": 77.8,
+        "beta": 2.04,
+        "max_dd": -91.9,
+        "yrs": 5.6
+    },
+    "ARKK": {
+        "name": "ARK Innovation",
+        "class": "Tech Eq",
+        "vol": 38.4,
+        "beta": 1.58,
+        "max_dd": -80.9,
+        "yrs": 12.0
+    },
+    "ASML": {
+        "name": "ASML Holding N.V.",
+        "class": "Stock",
+        "vol": 48.2,
+        "beta": 1.5,
+        "max_dd": -90.0,
+        "yrs": 31.7
+    },
+    "AVEM": {
+        "name": "Avantis Emerging Marke",
+        "class": "Equity",
+        "vol": 21.1,
+        "beta": 0.81,
+        "max_dd": -36.0,
+        "yrs": 7.2
+    },
+    "AVGO": {
+        "name": "Broadcom Inc",
+        "class": "Stock",
+        "vol": 38.4,
+        "beta": 1.4,
+        "max_dd": -48.3,
+        "yrs": 17.3
+    },
+    "AVUV": {
+        "name": "Avantis U.S. Small Cap",
+        "class": "Val Eq",
+        "vol": 27.6,
+        "beta": 1.1,
+        "max_dd": -49.4,
+        "yrs": 7.1
+    },
+    "AXP": {
+        "name": "American Express Compa",
+        "class": "Stock",
+        "vol": 34.5,
+        "beta": 1.31,
+        "max_dd": -83.9,
+        "yrs": 54.5
+    },
+    "BA": {
+        "name": "Boeing Company",
+        "class": "Stock",
+        "vol": 34.2,
+        "beta": 1.04,
+        "max_dd": -77.9,
+        "yrs": 56.9
+    },
+    "BAC": {
+        "name": "Bank Of America Corp",
+        "class": "Stock",
+        "vol": 40.5,
+        "beta": 1.39,
+        "max_dd": -93.4,
+        "yrs": 53.7
+    },
+    "BCD": {
+        "name": "All Commodity Longer D",
+        "class": "Commodity",
+        "vol": 13.8,
+        "beta": 0.21,
+        "max_dd": -29.8,
+        "yrs": 9.6
+    },
+    "BCI": {
+        "name": "All Commodity",
+        "class": "Commodity",
+        "vol": 15.6,
+        "beta": 0.21,
+        "max_dd": -32.7,
+        "yrs": 9.6
+    },
+    "BIL": {
+        "name": "1-3 Month T-bill",
+        "class": "Cash",
+        "vol": 0.5,
+        "beta": -0.0,
+        "max_dd": -0.8,
+        "yrs": 19.5
+    },
+    "BIV": {
+        "name": "Intermediate-term Bond",
+        "class": "Bond",
+        "vol": 5.9,
+        "beta": -0.03,
+        "max_dd": -18.9,
+        "yrs": 19.6
+    },
+    "BKLN": {
+        "name": "Senior Loan",
+        "class": "Bond",
+        "vol": 5.7,
+        "beta": 0.2,
+        "max_dd": -24.2,
+        "yrs": 15.7
+    },
+    "BKNG": {
+        "name": "Booking Holdings Inc",
+        "class": "Stock",
+        "vol": 59.5,
+        "beta": 1.22,
+        "max_dd": -99.3,
+        "yrs": 27.6
+    },
+    "BLK": {
+        "name": "BlackRock Finance Inc",
+        "class": "Stock",
+        "vol": 33.4,
+        "beta": 1.1,
+        "max_dd": -60.4,
+        "yrs": 27.1
+    },
+    "BLV": {
+        "name": "Long-term Bond",
+        "class": "LT Bond",
+        "vol": 11.5,
+        "beta": -0.06,
+        "max_dd": -38.3,
+        "yrs": 19.6
+    },
+    "BN": {
+        "name": "Brookfield Corporation",
+        "class": "Stock",
+        "vol": 29.4,
+        "beta": 0.91,
+        "max_dd": -72.5,
+        "yrs": 42.9
+    },
+    "BND": {
+        "name": "Total Bond Market",
+        "class": "Bond",
+        "vol": 5.2,
+        "beta": -0.0,
+        "max_dd": -18.6,
+        "yrs": 19.6
+    },
+    "BNDX": {
+        "name": "Total International Bo",
+        "class": "Bond",
+        "vol": 3.9,
+        "beta": 0.02,
+        "max_dd": -16.2,
+        "yrs": 13.5
+    },
+    "BOND": {
+        "name": "PIMCO Active Bond Exch",
+        "class": "Bond",
+        "vol": 4.7,
+        "beta": 0.03,
+        "max_dd": -19.7,
+        "yrs": 14.7
+    },
+    "BRK-B": {
+        "name": "Berkshire Hathaway Inc",
+        "class": "Stock",
+        "vol": 22.1,
+        "beta": 0.62,
+        "max_dd": -53.9,
+        "yrs": 30.5
+    },
+    "BSCR": {
+        "name": "Bulletshares 2027 Corp",
+        "class": "Bond",
+        "vol": 5.2,
+        "beta": 0.07,
+        "max_dd": -17.3,
+        "yrs": 9.1
+    },
+    "BSV": {
+        "name": "Short-term Bond",
+        "class": "Bond",
+        "vol": 3.0,
+        "beta": -0.02,
+        "max_dd": -8.5,
+        "yrs": 19.6
+    },
+    "BSX": {
+        "name": "Boston Scientific Corp",
+        "class": "Stock",
+        "vol": 37.8,
+        "beta": 0.89,
+        "max_dd": -89.2,
+        "yrs": 34.5
+    },
+    "BX": {
+        "name": "Blackstone Inc",
+        "class": "Stock",
+        "vol": 44.3,
+        "beta": 1.46,
+        "max_dd": -87.6,
+        "yrs": 19.4
+    },
+    "C": {
+        "name": "Citigroup Inc",
+        "class": "Stock",
+        "vol": 43.9,
+        "beta": 1.55,
+        "max_dd": -98.0,
+        "yrs": 49.9
+    },
+    "CAT": {
+        "name": "Caterpillar Inc",
+        "class": "Stock",
+        "vol": 32.4,
+        "beta": 1.08,
+        "max_dd": -73.4,
+        "yrs": 56.9
+    },
+    "CB": {
+        "name": "Chubb Ltd",
+        "class": "Stock",
+        "vol": 30.6,
+        "beta": 0.84,
+        "max_dd": -64.2,
+        "yrs": 33.6
+    },
+    "CGCP": {
+        "name": "Capital Group Plus Inc",
+        "class": "Bond",
+        "vol": 6.2,
+        "beta": 0.12,
+        "max_dd": -15.1,
+        "yrs": 4.7
+    },
+    "CGDV": {
+        "name": "Capital Group Dividend",
+        "class": "Val Eq",
+        "vol": 15.4,
+        "beta": 0.84,
+        "max_dd": -21.8,
+        "yrs": 4.7
+    },
+    "CGGR": {
+        "name": "Capital Group Growth S",
+        "class": "Tech Eq",
+        "vol": 21.7,
+        "beta": 1.2,
+        "max_dd": -28.9,
+        "yrs": 4.7
+    },
+    "CMDY": {
+        "name": "Roll Select Commodity",
+        "class": "Commodity",
+        "vol": 14.6,
+        "beta": 0.22,
+        "max_dd": -31.2,
+        "yrs": 8.6
+    },
+    "COF": {
+        "name": "Capital One Financial",
+        "class": "Stock",
+        "vol": 45.3,
+        "beta": 1.49,
+        "max_dd": -90.2,
+        "yrs": 32.0
+    },
+    "COMB": {
+        "name": "Graniteshares Commodit",
+        "class": "Commodity",
+        "vol": 15.2,
+        "beta": 0.23,
+        "max_dd": -33.5,
+        "yrs": 9.3
+    },
+    "COMT": {
+        "name": "GSCI Commodity Dynamic",
+        "class": "Commodity",
+        "vol": 19.3,
+        "beta": 0.34,
+        "max_dd": -51.9,
+        "yrs": 12.1
+    },
+    "COP": {
+        "name": "Conoco Phillips",
+        "class": "Stock",
+        "vol": 31.9,
+        "beta": 0.88,
+        "max_dd": -70.7,
+        "yrs": 44.9
+    },
+    "COST": {
+        "name": "Costco Wholesale Corp",
+        "class": "Stock",
+        "vol": 29.3,
+        "beta": 0.79,
+        "max_dd": -61.7,
+        "yrs": 40.4
+    },
+    "COWZ": {
+        "name": "Pacer US Cash Cows 100",
+        "class": "Val Eq",
+        "vol": 19.7,
+        "beta": 0.91,
+        "max_dd": -38.6,
+        "yrs": 9.9
+    },
+    "CRM": {
+        "name": "Salesforce Inc",
+        "class": "Stock",
+        "vol": 41.9,
+        "beta": 1.24,
+        "max_dd": -70.5,
+        "yrs": 22.4
+    },
+    "CRWD": {
+        "name": "CrowdStrike Holdings I",
+        "class": "Stock",
+        "vol": 56.5,
+        "beta": 1.29,
+        "max_dd": -67.7,
+        "yrs": 7.4
+    },
+    "CSCO": {
+        "name": "Cisco Systems Inc",
+        "class": "Stock",
+        "vol": 38.2,
+        "beta": 1.24,
+        "max_dd": -89.3,
+        "yrs": 36.7
+    },
+    "CVX": {
+        "name": "Chevron Corp",
+        "class": "Stock",
+        "vol": 26.6,
+        "beta": 0.82,
+        "max_dd": -58.2,
+        "yrs": 56.9
+    },
+    "CWB": {
+        "name": "Convertible Securities",
+        "class": "Bond",
+        "vol": 13.3,
+        "beta": 0.64,
+        "max_dd": -32.1,
+        "yrs": 17.6
+    },
+    "DBC": {
+        "name": "DB Commodity Tracking",
+        "class": "Commodity",
+        "vol": 19.3,
+        "beta": 0.38,
+        "max_dd": -76.4,
+        "yrs": 20.8
+    },
+    "DE": {
+        "name": "Deere & Company",
+        "class": "Stock",
+        "vol": 32.5,
+        "beta": 0.98,
+        "max_dd": -73.3,
+        "yrs": 54.5
+    },
+    "DFAC": {
+        "name": "Dimensional U.S. Equit",
+        "class": "Equity",
+        "vol": 16.8,
+        "beta": 0.97,
+        "max_dd": -23.1,
+        "yrs": 5.4
+    },
+    "DFCF": {
+        "name": "Dimensional Fixed Inco",
+        "class": "Bond",
+        "vol": 6.3,
+        "beta": 0.1,
+        "max_dd": -19.6,
+        "yrs": 5.0
+    },
+    "DFSD": {
+        "name": "Dimensional Short-dura",
+        "class": "Bond",
+        "vol": 2.7,
+        "beta": 0.04,
+        "max_dd": -8.5,
+        "yrs": 5.0
+    },
+    "DFUS": {
+        "name": "Dimensional U.S. Equit",
+        "class": "Equity",
+        "vol": 17.0,
+        "beta": 1.0,
+        "max_dd": -24.6,
+        "yrs": 5.4
+    },
+    "DGRO": {
+        "name": "Dividend Growth",
+        "class": "Val Eq",
+        "vol": 16.0,
+        "beta": 0.86,
+        "max_dd": -35.1,
+        "yrs": 12.4
+    },
+    "DGRW": {
+        "name": "U.S. Quality Dividend",
+        "class": "Equity",
+        "vol": 15.4,
+        "beta": 0.88,
+        "max_dd": -32.0,
+        "yrs": 13.5
+    },
+    "DHR": {
+        "name": "Danaher Corp",
+        "class": "Stock",
+        "vol": 28.1,
+        "beta": 0.83,
+        "max_dd": -65.3,
+        "yrs": 47.9
+    },
+    "DIA": {
+        "name": "Dow Jones Industrial A",
+        "class": "Val Eq",
+        "vol": 18.5,
+        "beta": 0.91,
+        "max_dd": -51.9,
+        "yrs": 28.8
+    },
+    "DIS": {
+        "name": "Walt Disney Co",
+        "class": "Stock",
+        "vol": 30.1,
+        "beta": 1.01,
+        "max_dd": -85.7,
+        "yrs": 56.9
+    },
+    "DIVO": {
+        "name": "Amplify CWP Enhanced D",
+        "class": "Equity",
+        "vol": 14.7,
+        "beta": 0.69,
+        "max_dd": -30.0,
+        "yrs": 9.9
+    },
+    "DJP": {
+        "name": "iPath Commodity Total",
+        "class": "Commodity",
+        "vol": 18.0,
+        "beta": 0.34,
+        "max_dd": -78.4,
+        "yrs": 20.0
+    },
+    "DVY": {
+        "name": "Select Dividend",
+        "class": "Val Eq",
+        "vol": 18.6,
+        "beta": 0.87,
+        "max_dd": -62.6,
+        "yrs": 23.0
+    },
+    "DYNF": {
+        "name": "U.S. Equity Factor Rot",
+        "class": "Equity",
+        "vol": 19.6,
+        "beta": 1.0,
+        "max_dd": -34.7,
+        "yrs": 7.7
+    },
+    "EAGG": {
+        "name": "ESG Aware U.S. Aggrega",
+        "class": "Bond",
+        "vol": 5.4,
+        "beta": 0.03,
+        "max_dd": -18.7,
+        "yrs": 8.1
+    },
+    "EEM": {
+        "name": "MSCI Emerging Markets",
+        "class": "Equity",
+        "vol": 27.1,
+        "beta": 1.19,
+        "max_dd": -66.4,
+        "yrs": 23.6
+    },
+    "EFA": {
+        "name": "MSCI Eafe",
+        "class": "Equity",
+        "vol": 20.7,
+        "beta": 0.95,
+        "max_dd": -61.0,
+        "yrs": 25.2
+    },
+    "EFV": {
+        "name": "MSCI Eafe Value",
+        "class": "Val Eq",
+        "vol": 21.8,
+        "beta": 0.98,
+        "max_dd": -63.9,
+        "yrs": 21.3
+    },
+    "EMB": {
+        "name": "J.P. Morgan USD Emergi",
+        "class": "Bond",
+        "vol": 10.7,
+        "beta": 0.22,
+        "max_dd": -34.7,
+        "yrs": 18.9
+    },
+    "EMLC": {
+        "name": "J.P. Morgan EM Local C",
+        "class": "Bond",
+        "vol": 10.0,
+        "beta": 0.3,
+        "max_dd": -32.3,
+        "yrs": 16.3
+    },
+    "ETN": {
+        "name": "Eaton Corporation Plc",
+        "class": "Stock",
+        "vol": 29.7,
+        "beta": 1.02,
+        "max_dd": -68.9,
+        "yrs": 54.5
+    },
+    "FBND": {
+        "name": "Total Bond",
+        "class": "Bond",
+        "vol": 5.8,
+        "beta": 0.07,
+        "max_dd": -17.3,
+        "yrs": 12.1
+    },
+    "FDVV": {
+        "name": "High Dividend",
+        "class": "Val Eq",
+        "vol": 16.8,
+        "beta": 0.87,
+        "max_dd": -40.3,
+        "yrs": 10.2
+    },
+    "FLOT": {
+        "name": "Floating Rate Bond",
+        "class": "Cash",
+        "vol": 3.4,
+        "beta": 0.07,
+        "max_dd": -13.5,
+        "yrs": 15.4
+    },
+    "FNDF": {
+        "name": "Fundamental Internatio",
+        "class": "Val Eq",
+        "vol": 17.2,
+        "beta": 0.83,
+        "max_dd": -40.1,
+        "yrs": 13.3
+    },
+    "FNDX": {
+        "name": "Fundamental U.S. Large",
+        "class": "Val Eq",
+        "vol": 16.4,
+        "beta": 0.92,
+        "max_dd": -37.7,
+        "yrs": 13.3
+    },
+    "FSEC": {
+        "name": "Investment Grade Secur",
+        "class": "Bond",
+        "vol": 6.5,
+        "beta": 0.06,
+        "max_dd": -18.0,
+        "yrs": 5.7
+    },
+    "FTEC": {
+        "name": "MSCI Information Techn",
+        "class": "Tech Eq",
+        "vol": 23.5,
+        "beta": 1.27,
+        "max_dd": -35.0,
+        "yrs": 13.1
+    },
+    "FTGC": {
+        "name": "Global Tactical Commod",
+        "class": "Commodity",
+        "vol": 14.1,
+        "beta": 0.24,
+        "max_dd": -59.5,
+        "yrs": 13.1
+    },
+    "FXB": {
+        "name": "CurrencyShares British",
+        "class": "Currency",
+        "vol": 9.4,
+        "beta": 0.14,
+        "max_dd": -49.0,
+        "yrs": 20.4
+    },
+    "FXE": {
+        "name": "CurrencyShares Euro Cu",
+        "class": "Currency",
+        "vol": 8.8,
+        "beta": 0.11,
+        "max_dd": -43.3,
+        "yrs": 20.9
+    },
+    "FXI": {
+        "name": "China Large-Cap",
+        "class": "Equity",
+        "vol": 32.5,
+        "beta": 1.15,
+        "max_dd": -72.7,
+        "yrs": 22.1
+    },
+    "FXY": {
+        "name": "CurrencyShares Japanes",
+        "class": "Currency",
+        "vol": 10.1,
+        "beta": -0.16,
+        "max_dd": -57.0,
+        "yrs": 19.8
+    },
+    "GDX": {
+        "name": "Gold Miners",
+        "class": "Equity",
+        "vol": 41.5,
+        "beta": 0.6,
+        "max_dd": -80.6,
+        "yrs": 20.5
+    },
+    "GDXJ": {
+        "name": "Junior Gold Miners",
+        "class": "Equity",
+        "vol": 46.1,
+        "beta": 0.74,
+        "max_dd": -88.7,
+        "yrs": 17.0
+    },
+    "GE": {
+        "name": "General Electric Compa",
+        "class": "Stock",
+        "vol": 31.4,
+        "beta": 1.12,
+        "max_dd": -85.5,
+        "yrs": 56.9
+    },
+    "GILD": {
+        "name": "Gilead Sciences Inc",
+        "class": "Stock",
+        "vol": 45.1,
+        "beta": 0.85,
+        "max_dd": -70.8,
+        "yrs": 34.8
+    },
+    "GLD": {
+        "name": "Gold Shares",
+        "class": "Commodity",
+        "vol": 18.3,
+        "beta": 0.07,
+        "max_dd": -45.6,
+        "yrs": 22.0
+    },
+    "GLDM": {
+        "name": "Gold MiniShares",
+        "class": "Commodity",
+        "vol": 17.4,
+        "beta": 0.11,
+        "max_dd": -28.7,
+        "yrs": 8.4
+    },
+    "GLTR": {
+        "name": "Physical Precious Meta",
+        "class": "Commodity",
+        "vol": 21.2,
+        "beta": 0.24,
+        "max_dd": -55.7,
+        "yrs": 16.1
+    },
+    "GOOG": {
+        "name": "Alphabet Inc - Class C",
+        "class": "Stock",
+        "vol": 30.8,
+        "beta": 1.02,
+        "max_dd": -65.3,
+        "yrs": 22.2
+    },
+    "GOOGL": {
+        "name": "Alphabet Inc - Class A",
+        "class": "Stock",
+        "vol": 30.8,
+        "beta": 1.02,
+        "max_dd": -65.3,
+        "yrs": 22.2
+    },
+    "GOVT": {
+        "name": "U.S. Treasury Bond",
+        "class": "Bond",
+        "vol": 4.8,
+        "beta": -0.05,
+        "max_dd": -19.1,
+        "yrs": 14.7
+    },
+    "GS": {
+        "name": "Goldman Sachs Group In",
+        "class": "Stock",
+        "vol": 36.0,
+        "beta": 1.34,
+        "max_dd": -78.8,
+        "yrs": 27.5
+    },
+    "GSG": {
+        "name": "S&P GSCI Commodity-Ind",
+        "class": "Commodity",
+        "vol": 23.5,
+        "beta": 0.45,
+        "max_dd": -89.6,
+        "yrs": 20.3
+    },
+    "HD": {
+        "name": "Home Depot Inc",
+        "class": "Stock",
+        "vol": 30.1,
+        "beta": 1.01,
+        "max_dd": -70.4,
+        "yrs": 45.1
+    },
+    "HGER": {
+        "name": "Harbor Commodity All-w",
+        "class": "Commodity",
+        "vol": 17.6,
+        "beta": 0.14,
+        "max_dd": -23.3,
+        "yrs": 4.8
+    },
+    "HON": {
+        "name": "Honeywell Internationa",
+        "class": "Stock",
+        "vol": 29.4,
+        "beta": 1.02,
+        "max_dd": -70.1,
+        "yrs": 56.9
+    },
+    "HYG": {
+        "name": "iBoxx $ High Yield Cor",
+        "class": "Bond",
+        "vol": 10.8,
+        "beta": 0.37,
+        "max_dd": -34.2,
+        "yrs": 19.6
+    },
+    "IAGG": {
+        "name": "International Aggregat",
+        "class": "Bond",
+        "vol": 4.0,
+        "beta": 0.02,
+        "max_dd": -13.9,
+        "yrs": 11.0
+    },
+    "IAU": {
+        "name": "Gold",
+        "class": "Commodity",
+        "vol": 18.3,
+        "beta": 0.07,
+        "max_dd": -45.1,
+        "yrs": 21.8
+    },
+    "IBM": {
+        "name": "International Business",
+        "class": "Stock",
+        "vol": 28.4,
+        "beta": 0.86,
+        "max_dd": -69.4,
+        "yrs": 56.9
+    },
+    "IDEV": {
+        "name": "MSCI International Dev",
+        "class": "Equity",
+        "vol": 17.2,
+        "beta": 0.8,
+        "max_dd": -34.8,
+        "yrs": 9.6
+    },
+    "IEF": {
+        "name": "7-10 Year Treasury Bon",
+        "class": "LT Bond",
+        "vol": 6.8,
+        "beta": -0.11,
+        "max_dd": -23.9,
+        "yrs": 24.3
+    },
+    "IEFA": {
+        "name": "MSCI Eafe",
+        "class": "Equity",
+        "vol": 16.6,
+        "beta": 0.83,
+        "max_dd": -34.8,
+        "yrs": 14.1
+    },
+    "IEI": {
+        "name": "3-7 Year Treasury Bond",
+        "class": "Bond",
+        "vol": 4.1,
+        "beta": -0.06,
+        "max_dd": -14.6,
+        "yrs": 19.8
+    },
+    "IEMG": {
+        "name": "MSCI Emerging Markets",
+        "class": "Equity",
+        "vol": 19.9,
+        "beta": 0.89,
+        "max_dd": -38.7,
+        "yrs": 14.1
+    },
+    "IGIB": {
+        "name": "5-10 Year Investment G",
+        "class": "Bond",
+        "vol": 5.5,
+        "beta": 0.04,
+        "max_dd": -20.6,
+        "yrs": 19.8
+    },
+    "IGSB": {
+        "name": "1-5 Year Investment Gr",
+        "class": "Bond",
+        "vol": 4.0,
+        "beta": 0.03,
+        "max_dd": -13.4,
+        "yrs": 19.8
+    },
+    "IGV": {
+        "name": "Expanded Tech-Software",
+        "class": "Tech Eq",
+        "vol": 26.6,
+        "beta": 1.12,
+        "max_dd": -62.2,
+        "yrs": 25.3
+    },
+    "IJH": {
+        "name": "S&P Mid-Cap",
+        "class": "Equity",
+        "vol": 21.4,
+        "beta": 1.03,
+        "max_dd": -55.1,
+        "yrs": 26.5
+    },
+    "IJR": {
+        "name": "S&P Small-Cap",
+        "class": "Equity",
+        "vol": 22.9,
+        "beta": 1.05,
+        "max_dd": -58.2,
+        "yrs": 26.5
+    },
+    "IJS": {
+        "name": "S&P Small-Cap 600 Valu",
+        "class": "Val Eq",
+        "vol": 23.7,
+        "beta": 1.04,
+        "max_dd": -60.1,
+        "yrs": 26.3
+    },
+    "INTC": {
+        "name": "Intel Corp",
+        "class": "Stock",
+        "vol": 41.3,
+        "beta": 1.31,
+        "max_dd": -82.2,
+        "yrs": 46.7
+    },
+    "INTU": {
+        "name": "Intuit Inc",
+        "class": "Stock",
+        "vol": 45.7,
+        "beta": 1.16,
+        "max_dd": -75.3,
+        "yrs": 33.7
+    },
+    "ISRG": {
+        "name": "Intuitive Surgical Inc",
+        "class": "Stock",
+        "vol": 48.0,
+        "beta": 1.09,
+        "max_dd": -82.3,
+        "yrs": 26.4
+    },
+    "ISTB": {
+        "name": "1-5 Year USD Bond",
+        "class": "Bond",
+        "vol": 2.4,
+        "beta": 0.02,
+        "max_dd": -9.3,
+        "yrs": 14.1
+    },
+    "ITB": {
+        "name": "U.S. Home Construction",
+        "class": "Equity",
+        "vol": 35.3,
+        "beta": 1.26,
+        "max_dd": -86.5,
+        "yrs": 20.5
+    },
+    "ITOT": {
+        "name": "S&P Total U.S. Stock M",
+        "class": "Equity",
+        "vol": 18.7,
+        "beta": 0.99,
+        "max_dd": -55.2,
+        "yrs": 22.8
+    },
+    "IUSB": {
+        "name": "Total USD Bond Market",
+        "class": "Bond",
+        "vol": 4.8,
+        "beta": 0.04,
+        "max_dd": -17.9,
+        "yrs": 12.4
+    },
+    "IUSG": {
+        "name": "S&P U.S. Growth",
+        "class": "Tech Eq",
+        "vol": 20.8,
+        "beta": 1.01,
+        "max_dd": -63.3,
+        "yrs": 26.3
+    },
+    "IUSV": {
+        "name": "S&P U.S. Value",
+        "class": "Val Eq",
+        "vol": 18.9,
+        "beta": 0.92,
+        "max_dd": -60.2,
+        "yrs": 26.3
+    },
+    "IVE": {
+        "name": "S&P 500 Value",
+        "class": "Val Eq",
+        "vol": 19.1,
+        "beta": 0.95,
+        "max_dd": -61.3,
+        "yrs": 26.5
+    },
+    "IVV": {
+        "name": "S&P 500",
+        "class": "Equity",
+        "vol": 18.9,
+        "beta": 0.99,
+        "max_dd": -55.3,
+        "yrs": 26.5
+    },
+    "IVW": {
+        "name": "S&P 500 Growth",
+        "class": "Tech Eq",
+        "vol": 20.0,
+        "beta": 1.0,
+        "max_dd": -57.3,
+        "yrs": 26.5
+    },
+    "IWB": {
+        "name": "Russell 1000",
+        "class": "Equity",
+        "vol": 19.0,
+        "beta": 0.98,
+        "max_dd": -55.4,
+        "yrs": 26.5
+    },
+    "IWD": {
+        "name": "Russell 1000 Value",
+        "class": "Val Eq",
+        "vol": 18.9,
+        "beta": 0.94,
+        "max_dd": -60.1,
+        "yrs": 26.5
+    },
+    "IWF": {
+        "name": "Russell 1000 Growth",
+        "class": "Tech Eq",
+        "vol": 20.9,
+        "beta": 1.03,
+        "max_dd": -64.2,
+        "yrs": 26.5
+    },
+    "IWM": {
+        "name": "Russell 2000",
+        "class": "Equity",
+        "vol": 23.8,
+        "beta": 1.11,
+        "max_dd": -58.6,
+        "yrs": 26.5
+    },
+    "IWP": {
+        "name": "Russell Mid-Cap Growth",
+        "class": "Tech Eq",
+        "vol": 21.9,
+        "beta": 1.06,
+        "max_dd": -56.9,
+        "yrs": 25.3
+    },
+    "IWR": {
+        "name": "Russell Mid-Cap",
+        "class": "Equity",
+        "vol": 20.1,
+        "beta": 0.99,
+        "max_dd": -58.8,
+        "yrs": 25.2
+    },
+    "IWV": {
+        "name": "Russell 3000",
+        "class": "Equity",
+        "vol": 19.2,
+        "beta": 0.99,
+        "max_dd": -55.6,
+        "yrs": 26.5
+    },
+    "IWY": {
+        "name": "Russell Top 200 Growth",
+        "class": "Tech Eq",
+        "vol": 19.0,
+        "beta": 1.06,
+        "max_dd": -32.7,
+        "yrs": 17.1
+    },
+    "IXUS": {
+        "name": "MSCI Total Internation",
+        "class": "Equity",
+        "vol": 16.5,
+        "beta": 0.84,
+        "max_dd": -36.2,
+        "yrs": 14.1
+    },
+    "IYW": {
+        "name": "U.S. Technology",
+        "class": "Tech Eq",
+        "vol": 27.2,
+        "beta": 1.21,
+        "max_dd": -81.9,
+        "yrs": 26.5
+    },
+    "JAAA": {
+        "name": "Janus Henderson AAA CL",
+        "class": "Bond",
+        "vol": 1.6,
+        "beta": 0.02,
+        "max_dd": -2.6,
+        "yrs": 6.1
+    },
+    "JCPB": {
+        "name": "J.P. Morgan Plus Bond",
+        "class": "Bond",
+        "vol": 5.0,
+        "beta": 0.04,
+        "max_dd": -16.7,
+        "yrs": 7.7
+    },
+    "JEPI": {
+        "name": "J.P. Morgan Equity Pre",
+        "class": "Equity",
+        "vol": 10.7,
+        "beta": 0.55,
+        "max_dd": -13.7,
+        "yrs": 6.5
+    },
+    "JEPQ": {
+        "name": "J.P. Morgan NASDAQ Equ",
+        "class": "Equity",
+        "vol": 17.0,
+        "beta": 0.94,
+        "max_dd": -20.1,
+        "yrs": 4.5
+    },
+    "JMBS": {
+        "name": "Janus Henderson Mortga",
+        "class": "Bond",
+        "vol": 5.5,
+        "beta": 0.04,
+        "max_dd": -16.7,
+        "yrs": 8.2
+    },
+    "JMUB": {
+        "name": "J.P. Morgan Municipal",
+        "class": "Bond",
+        "vol": 4.2,
+        "beta": 0.05,
+        "max_dd": -12.5,
+        "yrs": 8.0
+    },
+    "JNJ": {
+        "name": "Johnson & Johnson",
+        "class": "Stock",
+        "vol": 20.6,
+        "beta": 0.54,
+        "max_dd": -50.7,
+        "yrs": 56.9
+    },
+    "JNK": {
+        "name": "High Yield Bond",
+        "class": "Bond",
+        "vol": 11.3,
+        "beta": 0.35,
+        "max_dd": -38.5,
+        "yrs": 19.0
+    },
+    "JPIE": {
+        "name": "J.P. Morgan Income",
+        "class": "Bond",
+        "vol": 3.4,
+        "beta": 0.09,
+        "max_dd": -10.0,
+        "yrs": 5.0
+    },
+    "JPM": {
+        "name": "J.P. Morgan Chase & Co",
+        "class": "Stock",
+        "vol": 35.7,
+        "beta": 1.34,
+        "max_dd": -74.0,
+        "yrs": 46.7
+    },
+    "KKR": {
+        "name": "KKR & Co. Inc",
+        "class": "Stock",
+        "vol": 35.5,
+        "beta": 1.44,
+        "max_dd": -53.1,
+        "yrs": 16.3
+    },
+    "KLAC": {
+        "name": "KLA Corp",
+        "class": "Stock",
+        "vol": 51.0,
+        "beta": 1.5,
+        "max_dd": -83.7,
+        "yrs": 46.1
+    },
+    "KO": {
+        "name": "Coca-Cola Company",
+        "class": "Stock",
+        "vol": 21.3,
+        "beta": 0.56,
+        "max_dd": -68.2,
+        "yrs": 56.9
+    },
+    "KRE": {
+        "name": "S&P Regional Banking",
+        "class": "Equity",
+        "vol": 33.2,
+        "beta": 1.25,
+        "max_dd": -68.5,
+        "yrs": 20.4
+    },
+    "KWEB": {
+        "name": "KraneShares CSI China",
+        "class": "Equity",
+        "vol": 37.6,
+        "beta": 1.02,
+        "max_dd": -80.9,
+        "yrs": 13.3
+    },
+    "LIN": {
+        "name": "Linde Plc.",
+        "class": "Stock",
+        "vol": 27.4,
+        "beta": 0.86,
+        "max_dd": -51.8,
+        "yrs": 34.4
+    },
+    "LLY": {
+        "name": "Eli Lilly & Company",
+        "class": "Stock",
+        "vol": 29.0,
+        "beta": 0.72,
+        "max_dd": -68.3,
+        "yrs": 54.5
+    },
+    "LMBS": {
+        "name": "Low Duration Opportuni",
+        "class": "Bond",
+        "vol": 2.6,
+        "beta": 0.0,
+        "max_dd": -6.5,
+        "yrs": 12.0
+    },
+    "LOW": {
+        "name": "Lowe's Cos. Inc",
+        "class": "Stock",
+        "vol": 33.3,
+        "beta": 1.03,
+        "max_dd": -62.3,
+        "yrs": 46.7
+    },
+    "LQD": {
+        "name": "iBoxx $ Investment Gra",
+        "class": "Bond",
+        "vol": 8.3,
+        "beta": 0.07,
+        "max_dd": -25.0,
+        "yrs": 24.3
+    },
+    "LRCX": {
+        "name": "Lam Research Corp",
+        "class": "Stock",
+        "vol": 54.5,
+        "beta": 1.59,
+        "max_dd": -87.9,
+        "yrs": 42.5
+    },
+    "MA": {
+        "name": "Mastercard Incorporate",
+        "class": "Stock",
+        "vol": 32.1,
+        "beta": 1.09,
+        "max_dd": -62.7,
+        "yrs": 20.5
+    },
+    "MBB": {
+        "name": "MBS",
+        "class": "Bond",
+        "vol": 4.6,
+        "beta": 0.01,
+        "max_dd": -17.6,
+        "yrs": 19.7
+    },
+    "MCD": {
+        "name": "McDonald's Corp",
+        "class": "Stock",
+        "vol": 23.2,
+        "beta": 0.6,
+        "max_dd": -73.6,
+        "yrs": 56.9
+    },
+    "MDT": {
+        "name": "Medtronic Plc",
+        "class": "Stock",
+        "vol": 27.4,
+        "beta": 0.72,
+        "max_dd": -72.8,
+        "yrs": 53.5
+    },
+    "MDY": {
+        "name": "S&P Midcap 400",
+        "class": "Equity",
+        "vol": 21.4,
+        "beta": 1.02,
+        "max_dd": -55.3,
+        "yrs": 31.5
+    },
+    "MELI": {
+        "name": "MercadoLibre Inc",
+        "class": "Stock",
+        "vol": 54.2,
+        "beta": 1.48,
+        "max_dd": -89.5,
+        "yrs": 19.3
+    },
+    "META": {
+        "name": "Meta Platforms Inc - C",
+        "class": "Stock",
+        "vol": 40.0,
+        "beta": 1.27,
+        "max_dd": -76.7,
+        "yrs": 14.5
+    },
+    "MGK": {
+        "name": "Mega Cap Growth",
+        "class": "Tech Eq",
+        "vol": 21.2,
+        "beta": 1.02,
+        "max_dd": -48.0,
+        "yrs": 18.9
+    },
+    "MOAT": {
+        "name": "Morningstar Wide Moat",
+        "class": "Equity",
+        "vol": 17.5,
+        "beta": 0.95,
+        "max_dd": -33.3,
+        "yrs": 14.6
+    },
+    "MRK": {
+        "name": "Merck & Co Inc",
+        "class": "Stock",
+        "vol": 26.7,
+        "beta": 0.68,
+        "max_dd": -68.6,
+        "yrs": 56.9
+    },
+    "MS": {
+        "name": "Morgan Stanley",
+        "class": "Stock",
+        "vol": 44.9,
+        "beta": 1.71,
+        "max_dd": -88.1,
+        "yrs": 33.7
+    },
+    "MSFT": {
+        "name": "Microsoft Corporation",
+        "class": "Stock",
+        "vol": 30.9,
+        "beta": 1.1,
+        "max_dd": -69.4,
+        "yrs": 40.7
+    },
+    "MSTR": {
+        "name": "Strategy Inc (MicroStr",
+        "class": "Stock",
+        "vol": 75.6,
+        "beta": 1.42,
+        "max_dd": -99.9,
+        "yrs": 28.4
+    },
+    "MTUM": {
+        "name": "MSCI USA Momentum Fact",
+        "class": "Equity",
+        "vol": 20.4,
+        "beta": 1.06,
+        "max_dd": -34.1,
+        "yrs": 13.6
+    },
+    "MU": {
+        "name": "Micron Technology Inc",
+        "class": "Stock",
+        "vol": 58.3,
+        "beta": 1.62,
+        "max_dd": -98.2,
+        "yrs": 42.5
+    },
+    "MUB": {
+        "name": "National Muni Bond",
+        "class": "Bond",
+        "vol": 5.3,
+        "beta": 0.04,
+        "max_dd": -13.7,
+        "yrs": 19.2
+    },
+    "NEE": {
+        "name": "NextEra Energy Inc",
+        "class": "Stock",
+        "vol": 22.8,
+        "beta": 0.56,
+        "max_dd": -64.9,
+        "yrs": 53.7
+    },
+    "NET": {
+        "name": "Cloudflare Inc - Class",
+        "class": "Stock",
+        "vol": 67.5,
+        "beta": 1.53,
+        "max_dd": -82.6,
+        "yrs": 7.2
+    },
+    "NFLX": {
+        "name": "Netflix Inc",
+        "class": "Stock",
+        "vol": 54.2,
+        "beta": 1.0,
+        "max_dd": -82.0,
+        "yrs": 24.5
+    },
+    "NOBL": {
+        "name": "S&P 500 Dividend Arist",
+        "class": "Val Eq",
+        "vol": 15.8,
+        "beta": 0.79,
+        "max_dd": -35.4,
+        "yrs": 13.1
+    },
+    "NOW": {
+        "name": "ServiceNow Inc",
+        "class": "Stock",
+        "vol": 42.7,
+        "beta": 1.35,
+        "max_dd": -64.5,
+        "yrs": 14.4
+    },
+    "NTSX": {
+        "name": "U.S. Efficient",
+        "class": "Equity",
+        "vol": 18.1,
+        "beta": 0.89,
+        "max_dd": -31.3,
+        "yrs": 8.3
+    },
+    "NVDA": {
+        "name": "NVIDIA Corp",
+        "class": "Stock",
+        "vol": 59.1,
+        "beta": 1.64,
+        "max_dd": -89.7,
+        "yrs": 27.8
+    },
+    "OEF": {
+        "name": "S&P 100",
+        "class": "Equity",
+        "vol": 19.1,
+        "beta": 0.97,
+        "max_dd": -54.1,
+        "yrs": 26.1
+    },
+    "ORCL": {
+        "name": "Oracle Corp",
+        "class": "Stock",
+        "vol": 42.5,
+        "beta": 1.23,
+        "max_dd": -84.2,
+        "yrs": 40.7
+    },
+    "PANW": {
+        "name": "Palo Alto Networks Inc",
+        "class": "Stock",
+        "vol": 40.1,
+        "beta": 1.09,
+        "max_dd": -48.0,
+        "yrs": 14.3
+    },
+    "PDBC": {
+        "name": "Optimum Yield Diversif",
+        "class": "Commodity",
+        "vol": 18.1,
+        "beta": 0.29,
+        "max_dd": -49.5,
+        "yrs": 12.0
+    },
+    "PEP": {
+        "name": "PepsiCo Inc",
+        "class": "Stock",
+        "vol": 22.3,
+        "beta": 0.54,
+        "max_dd": -66.2,
+        "yrs": 54.5
+    },
+    "PFE": {
+        "name": "Pfizer Inc",
+        "class": "Stock",
+        "vol": 26.4,
+        "beta": 0.72,
+        "max_dd": -69.3,
+        "yrs": 54.5
+    },
+    "PG": {
+        "name": "Procter & Gamble Compa",
+        "class": "Stock",
+        "vol": 21.7,
+        "beta": 0.54,
+        "max_dd": -54.2,
+        "yrs": 56.9
+    },
+    "PGR": {
+        "name": "Progressive Corp",
+        "class": "Stock",
+        "vol": 28.8,
+        "beta": 0.8,
+        "max_dd": -71.1,
+        "yrs": 46.7
+    },
+    "PLTR": {
+        "name": "Palantir Technologies",
+        "class": "Stock",
+        "vol": 69.7,
+        "beta": 1.95,
+        "max_dd": -84.6,
+        "yrs": 6.1
+    },
+    "PM": {
+        "name": "Philip Morris Internat",
+        "class": "Stock",
+        "vol": 23.6,
+        "beta": 0.6,
+        "max_dd": -42.9,
+        "yrs": 18.7
+    },
+    "QCOM": {
+        "name": "Qualcomm Inc",
+        "class": "Stock",
+        "vol": 47.5,
+        "beta": 1.31,
+        "max_dd": -86.8,
+        "yrs": 34.9
+    },
+    "QLD": {
+        "name": "Ultra QQQ (2x Leverage",
+        "class": "Lev ETF",
+        "vol": 44.0,
+        "beta": 2.1,
+        "max_dd": -83.1,
+        "yrs": 20.4
+    },
+    "QQQ": {
+        "name": "QQQ Series 1",
+        "class": "Tech Eq",
+        "vol": 26.9,
+        "beta": 1.2,
+        "max_dd": -83.0,
+        "yrs": 27.7
+    },
+    "QQQM": {
+        "name": "NASDAQ 100",
+        "class": "Tech Eq",
+        "vol": 22.4,
+        "beta": 1.26,
+        "max_dd": -35.0,
+        "yrs": 6.1
+    },
+    "QUAL": {
+        "name": "MSCI USA Quality Facto",
+        "class": "Equity",
+        "vol": 17.0,
+        "beta": 0.98,
+        "max_dd": -34.1,
+        "yrs": 13.3
+    },
+    "RDVY": {
+        "name": "Rising Dividend Achiev",
+        "class": "Val Eq",
+        "vol": 20.0,
+        "beta": 1.05,
+        "max_dd": -40.6,
+        "yrs": 12.9
+    },
+    "RSP": {
+        "name": "S&P 500 Equal Weight",
+        "class": "Equity",
+        "vol": 19.7,
+        "beta": 1.02,
+        "max_dd": -59.9,
+        "yrs": 23.5
+    },
+    "RTX": {
+        "name": "RTX Corp",
+        "class": "Stock",
+        "vol": 27.1,
+        "beta": 0.9,
+        "max_dd": -52.7,
+        "yrs": 56.9
+    },
+    "SCCO": {
+        "name": "Southern Copper Corpor",
+        "class": "Stock",
+        "vol": 41.3,
+        "beta": 1.13,
+        "max_dd": -78.6,
+        "yrs": 30.9
+    },
+    "SCHA": {
+        "name": "U.S. Small-Cap",
+        "class": "Equity",
+        "vol": 21.6,
+        "beta": 1.14,
+        "max_dd": -42.4,
+        "yrs": 17.0
+    },
+    "SCHB": {
+        "name": "U.S. Broad Market",
+        "class": "Equity",
+        "vol": 17.4,
+        "beta": 1.02,
+        "max_dd": -35.3,
+        "yrs": 17.0
+    },
+    "SCHD": {
+        "name": "U.S. Dividend Equity",
+        "class": "Val Eq",
+        "vol": 15.3,
+        "beta": 0.8,
+        "max_dd": -33.4,
+        "yrs": 15.1
+    },
+    "SCHF": {
+        "name": "International Equity",
+        "class": "Equity",
+        "vol": 18.1,
+        "beta": 0.92,
+        "max_dd": -34.9,
+        "yrs": 17.0
+    },
+    "SCHG": {
+        "name": "U.S. Large-Cap Growth",
+        "class": "Tech Eq",
+        "vol": 19.8,
+        "beta": 1.11,
+        "max_dd": -34.6,
+        "yrs": 16.9
+    },
+    "SCHI": {
+        "name": "5-10 Year Corporate Bo",
+        "class": "Bond",
+        "vol": 7.3,
+        "beta": 0.12,
+        "max_dd": -20.7,
+        "yrs": 7.1
+    },
+    "SCHP": {
+        "name": "U.S. TIPS",
+        "class": "Bond",
+        "vol": 5.5,
+        "beta": -0.02,
+        "max_dd": -14.3,
+        "yrs": 16.3
+    },
+    "SCHR": {
+        "name": "Intermediate-term U.S.",
+        "class": "Bond",
+        "vol": 4.3,
+        "beta": -0.05,
+        "max_dd": -16.1,
+        "yrs": 16.3
+    },
+    "SCHW": {
+        "name": "Charles Schwab Corp",
+        "class": "Stock",
+        "vol": 43.8,
+        "beta": 1.46,
+        "max_dd": -86.8,
+        "yrs": 39.2
+    },
+    "SCHX": {
+        "name": "U.S. Large-Cap",
+        "class": "Equity",
+        "vol": 17.1,
+        "beta": 1.0,
+        "max_dd": -34.3,
+        "yrs": 17.0
+    },
+    "SCHZ": {
+        "name": "U.S. Aggregate Bond",
+        "class": "Bond",
+        "vol": 4.8,
+        "beta": 0.01,
+        "max_dd": -18.7,
+        "yrs": 15.3
+    },
+    "SDCI": {
+        "name": "Uscf Summerhaven Dynam",
+        "class": "Commodity",
+        "vol": 17.0,
+        "beta": 0.23,
+        "max_dd": -45.8,
+        "yrs": 8.5
+    },
+    "SDY": {
+        "name": "S&P Dividend",
+        "class": "Val Eq",
+        "vol": 18.9,
+        "beta": 0.86,
+        "max_dd": -54.8,
+        "yrs": 21.0
+    },
+    "SGOL": {
+        "name": "Physical Gold Shares",
+        "class": "Commodity",
+        "vol": 16.9,
+        "beta": 0.08,
+        "max_dd": -45.5,
+        "yrs": 17.2
+    },
+    "SHOP": {
+        "name": "Shopify Inc - Class A",
+        "class": "Stock",
+        "vol": 61.1,
+        "beta": 1.72,
+        "max_dd": -84.8,
+        "yrs": 11.5
+    },
+    "SHV": {
+        "name": "Short Treasury Bond",
+        "class": "Cash",
+        "vol": 0.3,
+        "beta": -0.0,
+        "max_dd": -0.5,
+        "yrs": 19.8
+    },
+    "SHY": {
+        "name": "1-3 Year Treasury Bond",
+        "class": "Bond",
+        "vol": 1.5,
+        "beta": -0.02,
+        "max_dd": -5.7,
+        "yrs": 24.3
+    },
+    "SHYG": {
+        "name": "0-5 Year High Yield Co",
+        "class": "Bond",
+        "vol": 6.0,
+        "beta": 0.26,
+        "max_dd": -19.3,
+        "yrs": 13.1
+    },
+    "SJNK": {
+        "name": "Short Term High Yield",
+        "class": "Bond",
+        "vol": 5.8,
+        "beta": 0.26,
+        "max_dd": -19.7,
+        "yrs": 14.6
+    },
+    "SLV": {
+        "name": "Silver",
+        "class": "Commodity",
+        "vol": 33.4,
+        "beta": 0.4,
+        "max_dd": -76.3,
+        "yrs": 20.6
+    },
+    "SLYV": {
+        "name": "S&P 600 Small Cap Value",
+        "class": "Val Eq",
+        "vol": 22.9,
+        "beta": 0.97,
+        "max_dd": -61.3,
+        "yrs": 26.1
+    },
+    "SMCI": {
+        "name": "Super Micro Computer I",
+        "class": "Stock",
+        "vol": 63.6,
+        "beta": 1.32,
+        "max_dd": -84.8,
+        "yrs": 19.6
+    },
+    "SMH": {
+        "name": "Semiconductor",
+        "class": "Tech Eq",
+        "vol": 35.2,
+        "beta": 1.37,
+        "max_dd": -85.9,
+        "yrs": 26.4
+    },
+    "SOXL": {
+        "name": "Daily Semiconductor Bu",
+        "class": "Lev ETF",
+        "vol": 93.0,
+        "beta": 4.34,
+        "max_dd": -90.5,
+        "yrs": 16.7
+    },
+    "SOXX": {
+        "name": "Semiconductor",
+        "class": "Tech Eq",
+        "vol": 33.9,
+        "beta": 1.37,
+        "max_dd": -70.2,
+        "yrs": 25.3
+    },
+    "SPAB": {
+        "name": "Aggregate Bond",
+        "class": "Bond",
+        "vol": 6.1,
+        "beta": 0.01,
+        "max_dd": -18.6,
+        "yrs": 19.5
+    },
+    "SPDW": {
+        "name": "Developed World Ex-US",
+        "class": "Equity",
+        "vol": 21.6,
+        "beta": 0.93,
+        "max_dd": -60.0,
+        "yrs": 19.6
+    },
+    "SPGI": {
+        "name": "S&P Global Inc",
+        "class": "Stock",
+        "vol": 28.3,
+        "beta": 0.93,
+        "max_dd": -74.7,
+        "yrs": 53.7
+    },
+    "SPHY": {
+        "name": "High Yield Bond",
+        "class": "Bond",
+        "vol": 7.7,
+        "beta": 0.26,
+        "max_dd": -22.0,
+        "yrs": 14.4
+    },
+    "SPIB": {
+        "name": "Intermediate Term Corp",
+        "class": "Bond",
+        "vol": 4.4,
+        "beta": 0.03,
+        "max_dd": -14.9,
+        "yrs": 17.7
+    },
+    "SPMB": {
+        "name": "Mortgage Backed Bond",
+        "class": "Bond",
+        "vol": 6.8,
+        "beta": 0.05,
+        "max_dd": -18.0,
+        "yrs": 17.8
+    },
+    "SPOT": {
+        "name": "Spotify Technology S.A",
+        "class": "Stock",
+        "vol": 47.0,
+        "beta": 1.05,
+        "max_dd": -80.5,
+        "yrs": 8.6
+    },
+    "SPSB": {
+        "name": "Short Term Corporate B",
+        "class": "Bond",
+        "vol": 2.6,
+        "beta": 0.03,
+        "max_dd": -11.8,
+        "yrs": 16.9
+    },
+    "SPTI": {
+        "name": "Intermediate Term Trea",
+        "class": "Bond",
+        "vol": 4.6,
+        "beta": -0.06,
+        "max_dd": -16.1,
+        "yrs": 19.5
+    },
+    "SPTL": {
+        "name": "Long Term Treasury",
+        "class": "LT Bond",
+        "vol": 13.6,
+        "beta": -0.19,
+        "max_dd": -46.2,
+        "yrs": 19.5
+    },
+    "SPXL": {
+        "name": "Daily S&P 500 Bull 3X",
+        "class": "Lev ETF",
+        "vol": 54.7,
+        "beta": 2.96,
+        "max_dd": -76.9,
+        "yrs": 18.0
+    },
+    "SPY": {
+        "name": "S&P 500",
+        "class": "Equity",
+        "vol": 18.5,
+        "beta": 1.0,
+        "max_dd": -55.2,
+        "yrs": 33.8
+    },
+    "SPYG": {
+        "name": "S&P 500 Growth",
+        "class": "Tech Eq",
+        "vol": 21.6,
+        "beta": 1.0,
+        "max_dd": -67.6,
+        "yrs": 26.1
+    },
+    "SPYM": {
+        "name": "S&P 500",
+        "class": "Equity",
+        "vol": 18.3,
+        "beta": 0.85,
+        "max_dd": -54.5,
+        "yrs": 21.0
+    },
+    "SPYV": {
+        "name": "S&P 500 Value",
+        "class": "Val Eq",
+        "vol": 18.3,
+        "beta": 0.85,
+        "max_dd": -58.4,
+        "yrs": 26.1
+    },
+    "SRLN": {
+        "name": "Blackstone Senior Loan",
+        "class": "Bond",
+        "vol": 5.4,
+        "beta": 0.19,
+        "max_dd": -22.3,
+        "yrs": 13.6
+    },
+    "SSO": {
+        "name": "Ultra S&P 500 (2x Leve",
+        "class": "Lev ETF",
+        "vol": 38.1,
+        "beta": 1.96,
+        "max_dd": -84.7,
+        "yrs": 20.4
+    },
+    "STIP": {
+        "name": "0-5 Year TIPS Bond",
+        "class": "Bond",
+        "vol": 2.3,
+        "beta": 0.02,
+        "max_dd": -5.5,
+        "yrs": 16.0
+    },
+    "SUB": {
+        "name": "Short-term National Mu",
+        "class": "Bond",
+        "vol": 3.7,
+        "beta": 0.02,
+        "max_dd": -9.5,
+        "yrs": 18.0
+    },
+    "SYK": {
+        "name": "Stryker Corp",
+        "class": "Stock",
+        "vol": 30.1,
+        "beta": 0.8,
+        "max_dd": -58.6,
+        "yrs": 46.7
+    },
+    "T": {
+        "name": "AT&T Inc",
+        "class": "Stock",
+        "vol": 25.9,
+        "beta": 0.69,
+        "max_dd": -63.9,
+        "yrs": 43.0
+    },
+    "TECL": {
+        "name": "Daily Technology Bull",
+        "class": "Lev ETF",
+        "vol": 67.2,
+        "beta": 3.44,
+        "max_dd": -78.0,
+        "yrs": 17.9
+    },
+    "TFLO": {
+        "name": "Short Treasury Floating Rate",
+        "class": "Cash",
+        "vol": 1.9,
+        "beta": -0.0,
+        "max_dd": -5.0,
+        "yrs": 12.8
+    },
+    "TIP": {
+        "name": "TIPS Bond",
+        "class": "Bond",
+        "vol": 6.1,
+        "beta": -0.03,
+        "max_dd": -14.5,
+        "yrs": 22.9
+    },
+    "TJX": {
+        "name": "TJX Companies Inc",
+        "class": "Stock",
+        "vol": 31.7,
+        "beta": 0.87,
+        "max_dd": -64.6,
+        "yrs": 39.4
+    },
+    "TLH": {
+        "name": "10-20 Year Treasury Bo",
+        "class": "LT Bond",
+        "vol": 10.5,
+        "beta": -0.15,
+        "max_dd": -41.1,
+        "yrs": 19.8
+    },
+    "TLT": {
+        "name": "20+ Year Treasury Bond",
+        "class": "LT Bond",
+        "vol": 14.2,
+        "beta": -0.23,
+        "max_dd": -48.4,
+        "yrs": 24.3
+    },
+    "TMF": {
+        "name": "Daily 20+ Year Treasur",
+        "class": "Lev ETF",
+        "vol": 44.6,
+        "beta": -0.73,
+        "max_dd": -94.1,
+        "yrs": 17.6
+    },
+    "TMO": {
+        "name": "Thermo Fisher Scientif",
+        "class": "Stock",
+        "vol": 29.3,
+        "beta": 0.87,
+        "max_dd": -71.2,
+        "yrs": 46.7
+    },
+    "TMUS": {
+        "name": "T-Mobile US Inc",
+        "class": "Stock",
+        "vol": 39.9,
+        "beta": 0.88,
+        "max_dd": -86.3,
+        "yrs": 19.6
+    },
+    "TNA": {
+        "name": "Daily Small Cap Bull 3",
+        "class": "Lev ETF",
+        "vol": 70.0,
+        "beta": 3.43,
+        "max_dd": -88.1,
+        "yrs": 18.0
+    },
+    "TQQQ": {
+        "name": "Ultrapro QQQ (3x Lever",
+        "class": "Lev ETF",
+        "vol": 61.4,
+        "beta": 3.34,
+        "max_dd": -81.7,
+        "yrs": 16.8
+    },
+    "TSLA": {
+        "name": "Tesla Inc",
+        "class": "Stock",
+        "vol": 57.2,
+        "beta": 1.55,
+        "max_dd": -73.6,
+        "yrs": 16.4
+    },
+    "TSM": {
+        "name": "Taiwan Semiconductor M",
+        "class": "Stock",
+        "vol": 43.6,
+        "beta": 1.28,
+        "max_dd": -84.6,
+        "yrs": 29.1
+    },
+    "TXN": {
+        "name": "Texas Instruments Inc",
+        "class": "Stock",
+        "vol": 39.9,
+        "beta": 1.25,
+        "max_dd": -85.8,
+        "yrs": 54.5
+    },
+    "UBER": {
+        "name": "Uber Technologies Inc",
+        "class": "Stock",
+        "vol": 49.9,
+        "beta": 1.27,
+        "max_dd": -68.0,
+        "yrs": 7.5
+    },
+    "UNH": {
+        "name": "UnitedHealth Group Inc",
+        "class": "Stock",
+        "vol": 34.9,
+        "beta": 0.78,
+        "max_dd": -82.7,
+        "yrs": 42.1
+    },
+    "UNP": {
+        "name": "Union Pacific Corp",
+        "class": "Stock",
+        "vol": 26.9,
+        "beta": 0.83,
+        "max_dd": -65.9,
+        "yrs": 46.9
+    },
+    "UPRO": {
+        "name": "S&P 500 Ultrapro (3x L",
+        "class": "Lev ETF",
+        "vol": 51.1,
+        "beta": 2.99,
+        "max_dd": -76.8,
+        "yrs": 17.4
+    },
+    "URA": {
+        "name": "Uranium",
+        "class": "Equity",
+        "vol": 36.9,
+        "beta": 1.18,
+        "max_dd": -93.5,
+        "yrs": 16.0
+    },
+    "USHY": {
+        "name": "Broad USD High Yield C",
+        "class": "Bond",
+        "vol": 8.1,
+        "beta": 0.32,
+        "max_dd": -22.4,
+        "yrs": 9.1
+    },
+    "USIG": {
+        "name": "Broad USD Investment G",
+        "class": "Bond",
+        "vol": 7.3,
+        "beta": 0.04,
+        "max_dd": -22.2,
+        "yrs": 19.8
+    },
+    "USMV": {
+        "name": "MSCI USA Min Vol Facto",
+        "class": "Equity",
+        "vol": 13.4,
+        "beta": 0.71,
+        "max_dd": -33.1,
+        "yrs": 15.1
+    },
+    "USO": {
+        "name": "United States Oil LP",
+        "class": "Commodity",
+        "vol": 37.3,
+        "beta": 0.63,
+        "max_dd": -98.2,
+        "yrs": 20.6
+    },
+    "UUP": {
+        "name": "DB US Dollar Bullish",
+        "class": "Currency",
+        "vol": 8.0,
+        "beta": -0.08,
+        "max_dd": -22.2,
+        "yrs": 19.7
+    },
+    "V": {
+        "name": "Visa Inc - Class A",
+        "class": "Stock",
+        "vol": 28.3,
+        "beta": 0.96,
+        "max_dd": -51.9,
+        "yrs": 18.7
+    },
+    "VB": {
+        "name": "Small-Cap",
+        "class": "Equity",
+        "vol": 22.4,
+        "beta": 1.1,
+        "max_dd": -59.6,
+        "yrs": 22.8
+    },
+    "VBK": {
+        "name": "Small-Cap Growth",
+        "class": "Tech Eq",
+        "vol": 23.2,
+        "beta": 1.12,
+        "max_dd": -58.7,
+        "yrs": 22.8
+    },
+    "VBR": {
+        "name": "Small-Cap Value",
+        "class": "Val Eq",
+        "vol": 22.7,
+        "beta": 1.08,
+        "max_dd": -62.0,
+        "yrs": 22.8
+    },
+    "VCIT": {
+        "name": "Intermediate-term Corp",
+        "class": "Bond",
+        "vol": 5.7,
+        "beta": 0.05,
+        "max_dd": -20.6,
+        "yrs": 17.0
+    },
+    "VCLT": {
+        "name": "Long-term Corporate Bo",
+        "class": "LT Bond",
+        "vol": 11.6,
+        "beta": 0.09,
+        "max_dd": -34.3,
+        "yrs": 17.0
+    },
+    "VCSH": {
+        "name": "Short-term Corporate B",
+        "class": "Bond",
+        "vol": 2.8,
+        "beta": 0.03,
+        "max_dd": -12.9,
+        "yrs": 17.0
+    },
+    "VEA": {
+        "name": "FTSE Developed Markets",
+        "class": "Equity",
+        "vol": 21.5,
+        "beta": 0.96,
+        "max_dd": -60.7,
+        "yrs": 19.3
+    },
+    "VEU": {
+        "name": "FTSE All-World Ex-US",
+        "class": "Equity",
+        "vol": 21.8,
+        "beta": 0.99,
+        "max_dd": -61.5,
+        "yrs": 19.7
+    },
+    "VGIT": {
+        "name": "Intermediate-term Trea",
+        "class": "Bond",
+        "vol": 4.4,
+        "beta": -0.06,
+        "max_dd": -16.1,
+        "yrs": 17.0
+    },
+    "VGK": {
+        "name": "European Stock",
+        "class": "Equity",
+        "vol": 22.7,
+        "beta": 1.02,
+        "max_dd": -63.6,
+        "yrs": 21.7
+    },
+    "VGLT": {
+        "name": "Long-term Treasury",
+        "class": "LT Bond",
+        "vol": 13.3,
+        "beta": -0.21,
+        "max_dd": -46.2,
+        "yrs": 16.9
+    },
+    "VGT": {
+        "name": "Information Technology",
+        "class": "Tech Eq",
+        "vol": 22.8,
+        "beta": 1.1,
+        "max_dd": -54.6,
+        "yrs": 22.8
+    },
+    "VHT": {
+        "name": "Health Care",
+        "class": "Equity",
+        "vol": 16.9,
+        "beta": 0.74,
+        "max_dd": -39.1,
+        "yrs": 22.8
+    },
+    "VIG": {
+        "name": "Dividend Appreciation",
+        "class": "Equity",
+        "vol": 16.9,
+        "beta": 0.84,
+        "max_dd": -46.8,
+        "yrs": 20.5
+    },
+    "VMBS": {
+        "name": "Mortgage-Backed Securi",
+        "class": "Bond",
+        "vol": 5.0,
+        "beta": 0.02,
+        "max_dd": -17.5,
+        "yrs": 17.0
+    },
+    "VNQ": {
+        "name": "Real Estate",
+        "class": "Realty",
+        "vol": 28.2,
+        "beta": 1.11,
+        "max_dd": -73.1,
+        "yrs": 22.1
+    },
+    "VO": {
+        "name": "Mid-Cap",
+        "class": "Equity",
+        "vol": 20.3,
+        "beta": 1.04,
+        "max_dd": -58.9,
+        "yrs": 22.8
+    },
+    "VOE": {
+        "name": "Mid-Cap Value",
+        "class": "Val Eq",
+        "vol": 21.0,
+        "beta": 1.0,
+        "max_dd": -61.5,
+        "yrs": 20.2
+    },
+    "VONG": {
+        "name": "Russell 1000 Growth",
+        "class": "Tech Eq",
+        "vol": 19.2,
+        "beta": 1.08,
+        "max_dd": -32.7,
+        "yrs": 16.2
+    },
+    "VOO": {
+        "name": "500",
+        "class": "Equity",
+        "vol": 17.0,
+        "beta": 1.0,
+        "max_dd": -34.0,
+        "yrs": 16.2
+    },
+    "VOOG": {
+        "name": "S&P 500 Growth",
+        "class": "Tech Eq",
+        "vol": 18.9,
+        "beta": 1.08,
+        "max_dd": -32.7,
+        "yrs": 16.2
+    },
+    "VOT": {
+        "name": "Mid-Cap Growth",
+        "class": "Tech Eq",
+        "vol": 22.4,
+        "beta": 1.08,
+        "max_dd": -60.2,
+        "yrs": 20.2
+    },
+    "VRTX": {
+        "name": "Vertex Pharmaceuticals",
+        "class": "Stock",
+        "vol": 54.1,
+        "beta": 1.04,
+        "max_dd": -91.8,
+        "yrs": 35.3
+    },
+    "VT": {
+        "name": "Total World Stock",
+        "class": "Equity",
+        "vol": 20.4,
+        "beta": 0.99,
+        "max_dd": -50.3,
+        "yrs": 18.4
+    },
+    "VTEB": {
+        "name": "Tax-exempt Bond",
+        "class": "Bond",
+        "vol": 5.1,
+        "beta": 0.06,
+        "max_dd": -17.0,
+        "yrs": 11.2
+    },
+    "VTI": {
+        "name": "Total Stock Market",
+        "class": "Equity",
+        "vol": 19.0,
+        "beta": 1.0,
+        "max_dd": -55.5,
+        "yrs": 25.4
+    },
+    "VTIP": {
+        "name": "Short-term Inflation-p",
+        "class": "Bond",
+        "vol": 2.5,
+        "beta": 0.03,
+        "max_dd": -6.3,
+        "yrs": 14.1
+    },
+    "VTV": {
+        "name": "Value",
+        "class": "Val Eq",
+        "vol": 18.4,
+        "beta": 0.94,
+        "max_dd": -59.3,
+        "yrs": 22.8
+    },
+    "VUG": {
+        "name": "Growth",
+        "class": "Tech Eq",
+        "vol": 20.0,
+        "beta": 1.03,
+        "max_dd": -50.7,
+        "yrs": 22.8
+    },
+    "VV": {
+        "name": "Large-Cap",
+        "class": "Equity",
+        "vol": 18.6,
+        "beta": 0.99,
+        "max_dd": -54.8,
+        "yrs": 22.8
+    },
+    "VWO": {
+        "name": "Emerging Markets Stock",
+        "class": "Equity",
+        "vol": 26.0,
+        "beta": 1.12,
+        "max_dd": -67.7,
+        "yrs": 21.7
+    },
+    "VWOB": {
+        "name": "Emerging Markets Gover",
+        "class": "Bond",
+        "vol": 8.6,
+        "beta": 0.28,
+        "max_dd": -27.0,
+        "yrs": 13.5
+    },
+    "VXF": {
+        "name": "Extended Market",
+        "class": "Equity",
+        "vol": 22.0,
+        "beta": 1.06,
+        "max_dd": -58.0,
+        "yrs": 24.9
+    },
+    "VXUS": {
+        "name": "Total International St",
+        "class": "Equity",
+        "vol": 17.7,
+        "beta": 0.89,
+        "max_dd": -36.0,
+        "yrs": 15.8
+    },
+    "VYM": {
+        "name": "High Dividend Yield",
+        "class": "Val Eq",
+        "vol": 18.0,
+        "beta": 0.86,
+        "max_dd": -57.0,
+        "yrs": 20.0
+    },
+    "VZ": {
+        "name": "Verizon Communications",
+        "class": "Stock",
+        "vol": 24.3,
+        "beta": 0.6,
+        "max_dd": -56.8,
+        "yrs": 43.0
+    },
+    "WFC": {
+        "name": "Wells Fargo & Company",
+        "class": "Stock",
+        "vol": 35.7,
+        "beta": 1.2,
+        "max_dd": -79.0,
+        "yrs": 54.5
+    },
+    "WMT": {
+        "name": "Walmart Inc",
+        "class": "Stock",
+        "vol": 25.2,
+        "beta": 0.65,
+        "max_dd": -77.0,
+        "yrs": 54.2
+    },
+    "XBI": {
+        "name": "S&P Biotech",
+        "class": "Equity",
+        "vol": 30.6,
+        "beta": 1.02,
+        "max_dd": -63.9,
+        "yrs": 20.8
+    },
+    "XHB": {
+        "name": "S&P Homebuilders",
+        "class": "Equity",
+        "vol": 31.9,
+        "beta": 1.24,
+        "max_dd": -81.6,
+        "yrs": 20.8
+    },
+    "XLB": {
+        "name": "The Materials Select S",
+        "class": "Equity",
+        "vol": 23.5,
+        "beta": 0.95,
+        "max_dd": -59.8,
+        "yrs": 27.9
+    },
+    "XLC": {
+        "name": "The Communication Serv",
+        "class": "Equity",
+        "vol": 22.1,
+        "beta": 0.98,
+        "max_dd": -46.7,
+        "yrs": 8.4
+    },
+    "XLE": {
+        "name": "The Energy Select Sect",
+        "class": "Equity",
+        "vol": 28.5,
+        "beta": 0.96,
+        "max_dd": -71.3,
+        "yrs": 27.9
+    },
+    "XLF": {
+        "name": "The Financial Select S",
+        "class": "Equity",
+        "vol": 28.2,
+        "beta": 1.21,
+        "max_dd": -82.7,
+        "yrs": 27.9
+    },
+    "XLI": {
+        "name": "The Industrial Select",
+        "class": "Equity",
+        "vol": 21.1,
+        "beta": 0.96,
+        "max_dd": -62.3,
+        "yrs": 27.9
+    },
+    "XLK": {
+        "name": "The Technology Select",
+        "class": "Tech Eq",
+        "vol": 26.1,
+        "beta": 1.18,
+        "max_dd": -82.0,
+        "yrs": 27.9
+    },
+    "XLP": {
+        "name": "The Consumer Staples S",
+        "class": "Equity",
+        "vol": 15.3,
+        "beta": 0.52,
+        "max_dd": -35.9,
+        "yrs": 27.9
+    },
+    "XLRE": {
+        "name": "The Real Estate Select",
+        "class": "Realty",
+        "vol": 20.2,
+        "beta": 0.78,
+        "max_dd": -38.8,
+        "yrs": 11.1
+    },
+    "XLU": {
+        "name": "The Utilities Select S",
+        "class": "Equity",
+        "vol": 19.2,
+        "beta": 0.6,
+        "max_dd": -52.3,
+        "yrs": 27.9
+    },
+    "XLV": {
+        "name": "The Health Care Select",
+        "class": "Equity",
+        "vol": 17.9,
+        "beta": 0.71,
+        "max_dd": -39.2,
+        "yrs": 27.9
+    },
+    "XLY": {
+        "name": "The Consumer Discretio",
+        "class": "Equity",
+        "vol": 22.6,
+        "beta": 1.01,
+        "max_dd": -59.0,
+        "yrs": 27.9
+    },
+    "XOM": {
+        "name": "Exxon Mobil Corp",
+        "class": "Stock",
+        "vol": 25.4,
+        "beta": 0.77,
+        "max_dd": -62.4,
+        "yrs": 56.9
+    },
+    "^IRX": {
+        "name": "13-Week Treasury Yield",
+        "class": "Yield Index",
+        "vol": "N/A",
+        "beta": "N/A",
+        "max_dd": "N/A",
+        "yrs": 26.9
+    },
+    "^TNX": {
+        "name": "10-Year Treasury Yield",
+        "class": "Yield Index",
+        "vol": "N/A",
+        "beta": "N/A",
+        "max_dd": "N/A",
+        "yrs": 26.9
+    }
+}

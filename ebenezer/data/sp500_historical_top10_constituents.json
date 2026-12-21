@@ -1,0 +1,266 @@
+{
+  "source": "Goldman Sachs Global Investment Research ('25 Years On: Lessons from the Bursting of the Tech Bubble') / S&P Dow Jones Indices Historical Factsheets",
+  "notes": "Historical S&P 500 top-10 constituent weights for benchmark snapshot years (2005, 2010, 2015, 2020) from S&P Dow Jones Indices factsheets.",
+  "snapshots": {
+    "2005": {
+      "top10_total_pct": 20.1,
+      "constituents": [
+        {
+          "rank": 1,
+          "company": "General Electric",
+          "ticker": "GE",
+          "weight_pct": 3.3
+        },
+        {
+          "rank": 2,
+          "company": "ExxonMobil",
+          "ticker": "XOM",
+          "weight_pct": 3.1
+        },
+        {
+          "rank": 3,
+          "company": "Citigroup",
+          "ticker": "C",
+          "weight_pct": 2.3
+        },
+        {
+          "rank": 4,
+          "company": "Microsoft",
+          "ticker": "MSFT",
+          "weight_pct": 2.1
+        },
+        {
+          "rank": 5,
+          "company": "Bank of America",
+          "ticker": "BAC",
+          "weight_pct": 1.8
+        },
+        {
+          "rank": 6,
+          "company": "Procter & Gamble",
+          "ticker": "PG",
+          "weight_pct": 1.7
+        },
+        {
+          "rank": 7,
+          "company": "Johnson & Johnson",
+          "ticker": "JNJ",
+          "weight_pct": 1.6
+        },
+        {
+          "rank": 8,
+          "company": "Pfizer",
+          "ticker": "PFE",
+          "weight_pct": 1.5
+        },
+        {
+          "rank": 9,
+          "company": "Altria Group",
+          "ticker": "MO",
+          "weight_pct": 1.4
+        },
+        {
+          "rank": 10,
+          "company": "American Int. Group",
+          "ticker": "AIG",
+          "weight_pct": 1.3
+        }
+      ]
+    },
+    "2010": {
+      "top10_total_pct": 18.2,
+      "constituents": [
+        {
+          "rank": 1,
+          "company": "ExxonMobil",
+          "ticker": "XOM",
+          "weight_pct": 3.2
+        },
+        {
+          "rank": 2,
+          "company": "Apple",
+          "ticker": "AAPL",
+          "weight_pct": 2.4
+        },
+        {
+          "rank": 3,
+          "company": "Microsoft",
+          "ticker": "MSFT",
+          "weight_pct": 1.9
+        },
+        {
+          "rank": 4,
+          "company": "Berkshire Hathaway",
+          "ticker": "BRK-B",
+          "weight_pct": 1.6
+        },
+        {
+          "rank": 5,
+          "company": "General Electric",
+          "ticker": "GE",
+          "weight_pct": 1.6
+        },
+        {
+          "rank": 6,
+          "company": "Procter & Gamble",
+          "ticker": "PG",
+          "weight_pct": 1.6
+        },
+        {
+          "rank": 7,
+          "company": "Chevron",
+          "ticker": "CVX",
+          "weight_pct": 1.5
+        },
+        {
+          "rank": 8,
+          "company": "IBM",
+          "ticker": "IBM",
+          "weight_pct": 1.5
+        },
+        {
+          "rank": 9,
+          "company": "JPMorgan Chase",
+          "ticker": "JPM",
+          "weight_pct": 1.5
+        },
+        {
+          "rank": 10,
+          "company": "Johnson & Johnson",
+          "ticker": "JNJ",
+          "weight_pct": 1.4
+        }
+      ]
+    },
+    "2015": {
+      "top10_total_pct": 19.7,
+      "constituents": [
+        {
+          "rank": 1,
+          "company": "Apple",
+          "ticker": "AAPL",
+          "weight_pct": 3.8
+        },
+        {
+          "rank": 2,
+          "company": "Microsoft",
+          "ticker": "MSFT",
+          "weight_pct": 2.5
+        },
+        {
+          "rank": 3,
+          "company": "ExxonMobil",
+          "ticker": "XOM",
+          "weight_pct": 1.9
+        },
+        {
+          "rank": 4,
+          "company": "Berkshire Hathaway",
+          "ticker": "BRK-B",
+          "weight_pct": 1.6
+        },
+        {
+          "rank": 5,
+          "company": "Amazon",
+          "ticker": "AMZN",
+          "weight_pct": 1.4
+        },
+        {
+          "rank": 6,
+          "company": "Johnson & Johnson",
+          "ticker": "JNJ",
+          "weight_pct": 1.4
+        },
+        {
+          "rank": 7,
+          "company": "General Electric",
+          "ticker": "GE",
+          "weight_pct": 1.4
+        },
+        {
+          "rank": 8,
+          "company": "JPMorgan Chase",
+          "ticker": "JPM",
+          "weight_pct": 1.3
+        },
+        {
+          "rank": 9,
+          "company": "Wells Fargo",
+          "ticker": "WFC",
+          "weight_pct": 1.3
+        },
+        {
+          "rank": 10,
+          "company": "Alphabet",
+          "ticker": "GOOGL",
+          "weight_pct": 1.2
+        }
+      ]
+    },
+    "2020": {
+      "top10_total_pct": 29.1,
+      "constituents": [
+        {
+          "rank": 1,
+          "company": "Apple",
+          "ticker": "AAPL",
+          "weight_pct": 6.7
+        },
+        {
+          "rank": 2,
+          "company": "Microsoft",
+          "ticker": "MSFT",
+          "weight_pct": 5.6
+        },
+        {
+          "rank": 3,
+          "company": "Amazon",
+          "ticker": "AMZN",
+          "weight_pct": 4.4
+        },
+        {
+          "rank": 4,
+          "company": "Alphabet",
+          "ticker": "GOOGL",
+          "weight_pct": 3.4
+        },
+        {
+          "rank": 5,
+          "company": "Meta Platforms",
+          "ticker": "META",
+          "weight_pct": 2.3
+        },
+        {
+          "rank": 6,
+          "company": "Tesla",
+          "ticker": "TSLA",
+          "weight_pct": 1.7
+        },
+        {
+          "rank": 7,
+          "company": "Berkshire Hathaway",
+          "ticker": "BRK-B",
+          "weight_pct": 1.4
+        },
+        {
+          "rank": 8,
+          "company": "Nvidia",
+          "ticker": "NVDA",
+          "weight_pct": 1.3
+        },
+        {
+          "rank": 9,
+          "company": "JPMorgan Chase",
+          "ticker": "JPM",
+          "weight_pct": 1.2
+        },
+        {
+          "rank": 10,
+          "company": "Johnson & Johnson",
+          "ticker": "JNJ",
+          "weight_pct": 1.1
+        }
+      ]
+    }
+  }
+}

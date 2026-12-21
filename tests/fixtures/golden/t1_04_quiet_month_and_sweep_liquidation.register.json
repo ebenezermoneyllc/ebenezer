@@ -1,0 +1,238 @@
+{
+  "scenario_id": "t1_04_quiet_month_and_sweep_liquidation",
+  "suite": "burndown",
+  "covers": [
+    "T1-04"
+  ],
+  "step_results": [
+    {
+      "step_index": 0,
+      "op": "create_account",
+      "label": "create_account",
+      "account": "E*TRADE Taxable"
+    },
+    {
+      "step_index": 1,
+      "op": "opening_setup",
+      "label": "opening_setup",
+      "anchor_date": "2025-08-01"
+    },
+    {
+      "step_index": 2,
+      "op": "parse_ofx",
+      "label": "direct parser on quiet month",
+      "imported": 0,
+      "skipped": 0,
+      "error_type": "ValueError",
+      "errors": [
+        "No <STMTTRN> or investment transaction blocks found in OFX/QFX file."
+      ]
+    },
+    {
+      "step_index": 3,
+      "op": "import_ofx",
+      "label": "import_ofx",
+      "imported": 0,
+      "skipped": 0,
+      "matched_transfers": 0,
+      "errors": []
+    },
+    {
+      "step_index": 4,
+      "op": "snapshot",
+      "label": "after quiet month"
+    },
+    {
+      "step_index": 5,
+      "op": "import_ofx",
+      "label": "import_ofx",
+      "imported": 1,
+      "skipped": 0,
+      "matched_transfers": 0,
+      "errors": []
+    },
+    {
+      "step_index": 6,
+      "op": "preview_reconcile",
+      "label": "preview_reconcile",
+      "recorded": {
+        "has_statement_positions": true,
+        "mismatch_tickers": [
+          "VTI"
+        ]
+      }
+    }
+  ],
+  "intermediate_snapshots": [
+    {
+      "step_index": 4,
+      "label": "after quiet month",
+      "register": {
+        "accounts": [
+          {
+            "name": "E*TRADE Taxable",
+            "account_type": "taxable",
+            "owner": "person_1",
+            "is_closed": false,
+            "cash_balance": 1000.0,
+            "last_reconciled_date": "",
+            "last_download_ledger_bal": 1000.0,
+            "positions": [
+              {
+                "ticker": "VTI",
+                "shares": 10.0,
+                "cost_basis_total": 2000.0,
+                "avg_cost_per_share": 200.0
+              }
+            ]
+          }
+        ],
+        "rows": [
+          {
+            "row_key": "E*TRADE Taxable#001",
+            "account": "E*TRADE Taxable",
+            "posted_date": "2025-08-01",
+            "payee": "Opening Cash Balance",
+            "amount": 1000.0,
+            "tx_type": "opening_cash",
+            "category": "opening",
+            "ticker": "",
+            "shares_delta": 0.0,
+            "price_per_share": 0.0,
+            "fee": 0.0,
+            "cost_basis_delta": 0.0,
+            "entry_source": "system_adjustment",
+            "reconciled": true,
+            "reconcile_status": "active",
+            "superseded_by_row_key": null,
+            "reconcile_bridge_window": "",
+            "fingerprint": "5c6020938f343bb8cc6296b70b65b36f7653d29711c1ba3d1364124db2203ab3",
+            "raw_statement_fingerprint": "",
+            "raw_statement_amount": null,
+            "transfer_link": null,
+            "splits": []
+          },
+          {
+            "row_key": "E*TRADE Taxable#002",
+            "account": "E*TRADE Taxable",
+            "posted_date": "2025-08-01",
+            "payee": "Opening Shares — VTI",
+            "amount": 0.0,
+            "tx_type": "shares_in",
+            "category": "opening",
+            "ticker": "VTI",
+            "shares_delta": 10.0,
+            "price_per_share": 200.0,
+            "fee": 0.0,
+            "cost_basis_delta": 2000.0,
+            "entry_source": "system_adjustment",
+            "reconciled": true,
+            "reconcile_status": "active",
+            "superseded_by_row_key": null,
+            "reconcile_bridge_window": "",
+            "fingerprint": "d4e734ca1418033ddd67bccd0eed57ea8b4bbf22b81e3788cc1ae13dc95de1d1",
+            "raw_statement_fingerprint": "",
+            "raw_statement_amount": null,
+            "transfer_link": null,
+            "splits": []
+          }
+        ]
+      }
+    }
+  ],
+  "final_register": {
+    "accounts": [
+      {
+        "name": "E*TRADE Taxable",
+        "account_type": "taxable",
+        "owner": "person_1",
+        "is_closed": false,
+        "cash_balance": 1005.0,
+        "last_reconciled_date": "",
+        "last_download_ledger_bal": 3505.0,
+        "positions": [
+          {
+            "ticker": "VTI",
+            "shares": 10.0,
+            "cost_basis_total": 2000.0,
+            "avg_cost_per_share": 200.0
+          }
+        ]
+      }
+    ],
+    "rows": [
+      {
+        "row_key": "E*TRADE Taxable#001",
+        "account": "E*TRADE Taxable",
+        "posted_date": "2025-08-01",
+        "payee": "Opening Cash Balance",
+        "amount": 1000.0,
+        "tx_type": "opening_cash",
+        "category": "opening",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "system_adjustment",
+        "reconciled": true,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "5c6020938f343bb8cc6296b70b65b36f7653d29711c1ba3d1364124db2203ab3",
+        "raw_statement_fingerprint": "",
+        "raw_statement_amount": null,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "E*TRADE Taxable#002",
+        "account": "E*TRADE Taxable",
+        "posted_date": "2025-08-01",
+        "payee": "Opening Shares — VTI",
+        "amount": 0.0,
+        "tx_type": "shares_in",
+        "category": "opening",
+        "ticker": "VTI",
+        "shares_delta": 10.0,
+        "price_per_share": 200.0,
+        "fee": 0.0,
+        "cost_basis_delta": 2000.0,
+        "entry_source": "system_adjustment",
+        "reconciled": true,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "d4e734ca1418033ddd67bccd0eed57ea8b4bbf22b81e3788cc1ae13dc95de1d1",
+        "raw_statement_fingerprint": "",
+        "raw_statement_amount": null,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "E*TRADE Taxable#003",
+        "account": "E*TRADE Taxable",
+        "posted_date": "2025-10-31",
+        "payee": "SWEEP INT — VTI",
+        "amount": 5.0,
+        "tx_type": "cash_in",
+        "category": "dividend",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "e3189919977186299961d05d72e5c215078d7f727a340694efce5ca86169635c",
+        "raw_statement_fingerprint": "134d5e23ce93dd9efc2b01e184fb37de074944eb23f6795fc83989e29af1d398",
+        "raw_statement_amount": 5.0,
+        "transfer_link": null,
+        "splits": []
+      }
+    ]
+  }
+}

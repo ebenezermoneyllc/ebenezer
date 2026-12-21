@@ -1,0 +1,268 @@
+{
+    "investing": {
+        "stock-etfs": {
+            "tickers": ["ACWI", "ARKK", "AVEM", "AVUV", "CGDV", "CGGR", "COWZ", "DFAC", "DFUS", "DGRO", "DGRW", "DIA", "DIVO", "DVY", "DYNF", "EEM", "EFA", "EFV", "FDVV", "FNDF", "FNDX", "FTEC", "FXI", "GDX", "GDXJ", "IDEV", "IEFA", "IEMG", "IGV", "IJH", "IJR", "IJS", "ITB", "ITOT", "IUSG", "IUSV", "IVE", "IVV", "IVW", "IWB", "IWD", "IWF", "IWM", "IWP", "IWR", "IWV", "IWY", "IXUS", "IYW", "JEPI", "JEPQ", "KRE", "KWEB", "MDY", "MGK", "MOAT", "MTUM", "NOBL", "NTSX", "OEF", "QLD", "QQQ", "QQQM", "QUAL", "RDVY", "RSP", "SCHA", "SCHB", "SCHD", "SCHF", "SCHG", "SCHX", "SDY", "SMH", "SOXL", "SOXX", "SPDW", "SPXL", "SPY", "SPYG", "SPYM", "SPYV", "SSO", "TECL", "TNA", "TQQQ", "UPRO", "URA", "USMV", "VB", "VBK", "VBR", "VEA", "VEU", "VGK", "VGT", "VHT", "VIG", "VNQ", "VO", "VOE", "VONG", "VOO", "VOOG", "VOT", "VT", "VTI", "VTV", "VUG", "VV", "VWO", "VXF", "VXUS", "VYM", "XBI", "XHB", "XLB", "XLC", "XLE", "XLF", "XLI", "XLK", "XLP", "XLRE", "XLU", "XLV", "XLY"],
+            "STRATEGY_EXCESS_RETURN_SMA": [
+                {
+                    "ma_short": 250,
+                    "ma_long": 250,
+                    "stop_loss": 0.85,
+                    "percent_of_portfolio": 100
+                }
+           ],
+            "STRATEGY_EXCESS_RETURN_MMA": [
+                {
+                    "ma_short": 63,
+                    "ma_long": 120,
+                    "stop_loss": 0.87,
+                    "percent_of_portfolio": 33.333333333333336
+                },
+                {
+                    "ma_short": 120,
+                    "ma_long": 120,
+                    "stop_loss": 0.87,
+                    "percent_of_portfolio": 33.333333333333336
+                },
+                {
+                    "ma_short": 250,
+                    "ma_long": 120,
+                    "stop_loss": 0.84,
+                    "percent_of_portfolio": 33.333333333333336
+                }
+           ],
+            "STRATEGY_MA": [
+                {
+                    "ma_short": 50,
+                    "ma_long": 200,
+                    "stop_loss": 0.85,
+                    "percent_of_portfolio": 100
+                }
+           ],
+            "trend_filter": null
+        },
+        "bond-etfs": {
+            "tickers": ["AGG", "BIL", "BIV", "BKLN", "BLV", "BND", "BNDX", "BOND", "BSCR", "BSV", "CGCP", "CWB", "DFCF", "DFSD", "EAGG", "EMB", "EMLC", "FBND", "FLOT", "FSEC", "GOVT", "HYG", "IAGG", "IEF", "IEI", "IGIB", "IGSB", "ISTB", "IUSB", "JAAA", "JCPB", "JMBS", "JMUB", "JNK", "JPIE", "LMBS", "LQD", "MBB", "MUB", "SCHI", "SCHP", "SCHR", "SCHZ", "SHV", "SHY", "SHYG", "SJNK", "SPAB", "SPHY", "SPIB", "SPMB", "SPSB", "SPTI", "SPTL", "SRLN", "STIP", "SUB", "TIP", "TLH", "TLT", "TMF", "USHY", "USIG", "VCIT", "VCLT", "VCSH", "VGIT", "VGLT", "VMBS", "VTEB", "VTIP", "VWOB"],
+            "STRATEGY_EXCESS_RETURN_SMA": [
+                {
+                    "ma_short": 250,
+                    "ma_long": 250,
+                    "stop_loss": 0.85,
+                    "percent_of_portfolio": 100
+                }
+           ],
+            "STRATEGY_EXCESS_RETURN_MMA": [
+                {
+                    "ma_short": 67,
+                    "ma_long": 120,
+                    "stop_loss": 0.93,
+                    "percent_of_portfolio": 33.333333333333336
+                },
+                {
+                    "ma_short": 118,
+                    "ma_long": 120,
+                    "stop_loss": 0.93,
+                    "percent_of_portfolio": 33.333333333333336
+                },
+                {
+                    "ma_short": 242,
+                    "ma_long": 120,
+                    "stop_loss": 0.93,
+                    "percent_of_portfolio": 33.333333333333336
+                }
+           ],
+            "STRATEGY_MA": [
+                {
+                    "ma_short": 50,
+                    "ma_long": 200,
+                    "stop_loss": 0.85,
+                    "percent_of_portfolio": 100
+                }
+           ],
+            "trend_filter": null
+        },
+        "stocks-large-cap": {
+            "tickers": ["AAPL", "ABBV", "ABT", "ACN", "ADBE", "ADI", "AMAT", "AMD", "AMGN", "AMZN", "ANET", "APH", "APP", "ASML", "AVGO", "AXP", "BA", "BAC", "BKNG", "BLK", "BN", "BRK-B", "BSX", "BX", "C", "CAT", "CB", "COF", "COP", "COST", "CRM", "CRWD", "CSCO", "CVX", "DE", "DHR", "DIS", "ETN", "GE", "GILD", "GOOG", "GOOGL", "GS", "HD", "HON", "IBM", "INTC", "INTU", "ISRG", "JNJ", "JPM", "KKR", "KLAC", "KO", "LIN", "LLY", "LOW", "LRCX", "MA", "MCD", "MDT", "MELI", "META", "MRK", "MS", "MSFT", "MSTR", "MU", "NEE", "NET", "NFLX", "NOW", "NVDA", "ORCL", "PANW", "PEP", "PFE", "PG", "PGR", "PLTR", "PM", "QCOM", "RTX", "SCCO", "SCHW", "SHOP", "SMCI", "SPGI", "SPOT", "SYK", "T", "TJX", "TMO", "TMUS", "TSLA", "TSM", "TXN", "UBER", "UNH", "UNP", "V", "VRTX", "VZ", "WFC", "WMT", "XOM"],
+            "STRATEGY_EXCESS_RETURN_SMA": [
+                {
+                    "ma_short": 250,
+                    "ma_long": 250,
+                    "stop_loss": 0.85,
+                    "percent_of_portfolio": 100
+                }
+           ],
+            "STRATEGY_EXCESS_RETURN_MMA": [
+                {
+                    "ma_short": 69,
+                    "ma_long": 120,
+                    "stop_loss": 0.82,
+                    "percent_of_portfolio": 33.333333333333336
+                },
+                {
+                    "ma_short": 128,
+                    "ma_long": 120,
+                    "stop_loss": 0.82,
+                    "percent_of_portfolio": 33.333333333333336
+                },
+                {
+                    "ma_short": 278,
+                    "ma_long": 120,
+                    "stop_loss": 0.87,
+                    "percent_of_portfolio": 33.333333333333336
+                }
+           ],
+            "STRATEGY_MA": [
+                {
+                    "ma_short": 50,
+                    "ma_long": 200,
+                    "stop_loss": 0.85,
+                    "percent_of_portfolio": 100
+                }
+           ],
+            "trend_filter": null
+        },
+        "alternative-assets": {
+            "tickers": ["BCD", "BCI", "CMDY", "COMB", "COMT", "DBC", "DJP", "FTGC", "FXB", "FXE", "FXY", "GLD", "GLDM", "GLTR", "GSG", "HGER", "IAU", "PDBC", "SDCI", "SGOL", "SLV", "USO", "UUP"],
+            "STRATEGY_EXCESS_RETURN_SMA": [
+                {
+                    "ma_short": 250,
+                    "ma_long": 250,
+                    "stop_loss": 0.85,
+                    "percent_of_portfolio": 100
+                }
+           ],
+            "STRATEGY_EXCESS_RETURN_MMA": [
+                {
+                    "ma_short": 64,
+                    "ma_long": 120,
+                    "stop_loss": 0.89,
+                    "percent_of_portfolio": 33.333333333333336
+                },
+                {
+                    "ma_short": 118,
+                    "ma_long": 120,
+                    "stop_loss": 0.94,
+                    "percent_of_portfolio": 33.333333333333336
+                },
+                {
+                    "ma_short": 262,
+                    "ma_long": 120,
+                    "stop_loss": 0.94,
+                    "percent_of_portfolio": 33.333333333333336
+                }
+           ],
+            "STRATEGY_MA": [
+                {
+                    "ma_short": 50,
+                    "ma_long": 200,
+                    "stop_loss": 0.85,
+                    "percent_of_portfolio": 100
+                }
+           ],
+            "trend_filter": null
+        }
+    },
+    "trading": {
+        "stock-etfs": {
+            "tickers": ["ACWI", "ARKK", "AVEM", "AVUV", "CGDV", "CGGR", "COWZ", "DFAC", "DFUS", "DGRO", "DGRW", "DIA", "DIVO", "DVY", "DYNF", "EEM", "EFA", "EFV", "FDVV", "FNDF", "FNDX", "FTEC", "FXI", "GDX", "GDXJ", "IDEV", "IEFA", "IEMG", "IGV", "IJH", "IJR", "IJS", "ITB", "ITOT", "IUSG", "IUSV", "IVE", "IVV", "IVW", "IWB", "IWD", "IWF", "IWM", "IWP", "IWR", "IWV", "IWY", "IXUS", "IYW", "JEPI", "JEPQ", "KRE", "KWEB", "MDY", "MGK", "MOAT", "MTUM", "NOBL", "NTSX", "OEF", "QLD", "QQQ", "QQQM", "QUAL", "RDVY", "RSP", "SCHA", "SCHB", "SCHD", "SCHF", "SCHG", "SCHX", "SDY", "SMH", "SOXL", "SOXX", "SPDW", "SPXL", "SPY", "SPYG", "SPYM", "SPYV", "SSO", "TECL", "TNA", "TQQQ", "UPRO", "URA", "USMV", "VB", "VBK", "VBR", "VEA", "VEU", "VGK", "VGT", "VHT", "VIG", "VNQ", "VO", "VOE", "VONG", "VOO", "VOOG", "VOT", "VT", "VTI", "VTV", "VUG", "VV", "VWO", "VXF", "VXUS", "VYM", "XBI", "XHB", "XLB", "XLC", "XLE", "XLF", "XLI", "XLK", "XLP", "XLRE", "XLU", "XLV", "XLY"],
+            "STRATEGY_EXCESS_RETURN_MMA": [
+                {
+                    "ma_short": 11,
+                    "ma_long": 25,
+                    "stop_loss": 0.91,
+                    "percent_of_portfolio": 33.333333333333336
+                },
+                {
+                    "ma_short": 34,
+                    "ma_long": 25,
+                    "stop_loss": 0.86,
+                    "percent_of_portfolio": 33.333333333333336
+                },
+                {
+                    "ma_short": 63,
+                    "ma_long": 25,
+                    "stop_loss": 0.87,
+                    "percent_of_portfolio": 33.333333333333336
+                }
+           ],
+            "trend_filter": null
+        },
+        "bond-etfs": {
+            "tickers": ["AGG", "BIL", "BIV", "BKLN", "BLV", "BND", "BNDX", "BOND", "BSCR", "BSV", "CGCP", "CWB", "DFCF", "DFSD", "EAGG", "EMB", "EMLC", "FBND", "FLOT", "FSEC", "GOVT", "HYG", "IAGG", "IEF", "IEI", "IGIB", "IGSB", "ISTB", "IUSB", "JAAA", "JCPB", "JMBS", "JMUB", "JNK", "JPIE", "LMBS", "LQD", "MBB", "MUB", "SCHI", "SCHP", "SCHR", "SCHZ", "SHV", "SHY", "SHYG", "SJNK", "SPAB", "SPHY", "SPIB", "SPMB", "SPSB", "SPTI", "SPTL", "SRLN", "STIP", "SUB", "TIP", "TLH", "TLT", "TMF", "USHY", "USIG", "VCIT", "VCLT", "VCSH", "VGIT", "VGLT", "VMBS", "VTEB", "VTIP", "VWOB"],
+            "STRATEGY_EXCESS_RETURN_MMA": [
+                {
+                    "ma_short": 18,
+                    "ma_long": 25,
+                    "stop_loss": 0.94,
+                    "percent_of_portfolio": 33.333333333333336
+                },
+                {
+                    "ma_short": 28,
+                    "ma_long": 25,
+                    "stop_loss": 0.94,
+                    "percent_of_portfolio": 33.333333333333336
+                },
+                {
+                    "ma_short": 67,
+                    "ma_long": 25,
+                    "stop_loss": 0.93,
+                    "percent_of_portfolio": 33.333333333333336
+                }
+           ],
+            "trend_filter": null
+        },
+        "stocks-large-cap": {
+            "tickers": ["AAPL", "ABBV", "ABT", "ACN", "ADBE", "ADI", "AMAT", "AMD", "AMGN", "AMZN", "ANET", "APH", "APP", "ASML", "AVGO", "AXP", "BA", "BAC", "BKNG", "BLK", "BN", "BRK-B", "BSX", "BX", "C", "CAT", "CB", "COF", "COP", "COST", "CRM", "CRWD", "CSCO", "CVX", "DE", "DHR", "DIS", "ETN", "GE", "GILD", "GOOG", "GOOGL", "GS", "HD", "HON", "IBM", "INTC", "INTU", "ISRG", "JNJ", "JPM", "KKR", "KLAC", "KO", "LIN", "LLY", "LOW", "LRCX", "MA", "MCD", "MDT", "MELI", "META", "MRK", "MS", "MSFT", "MSTR", "MU", "NEE", "NET", "NFLX", "NOW", "NVDA", "ORCL", "PANW", "PEP", "PFE", "PG", "PGR", "PLTR", "PM", "QCOM", "RTX", "SCCO", "SCHW", "SHOP", "SMCI", "SPGI", "SPOT", "SYK", "T", "TJX", "TMO", "TMUS", "TSLA", "TSM", "TXN", "UBER", "UNH", "UNP", "V", "VRTX", "VZ", "WFC", "WMT", "XOM"],
+            "STRATEGY_EXCESS_RETURN_MMA": [
+                {
+                    "ma_short": 13,
+                    "ma_long": 25,
+                    "stop_loss": 0.82,
+                    "percent_of_portfolio": 33.333333333333336
+                },
+                {
+                    "ma_short": 34,
+                    "ma_long": 25,
+                    "stop_loss": 0.82,
+                    "percent_of_portfolio": 33.333333333333336
+                },
+                {
+                    "ma_short": 68,
+                    "ma_long": 25,
+                    "stop_loss": 0.82,
+                    "percent_of_portfolio": 33.333333333333336
+                }
+           ],
+            "trend_filter": null
+        },
+        "alternative-assets": {
+            "tickers": ["BCD", "BCI", "CMDY", "COMB", "COMT", "DBC", "DJP", "FTGC", "FXB", "FXE", "FXY", "GLD", "GLDM", "GLTR", "GSG", "HGER", "IAU", "PDBC", "SDCI", "SGOL", "SLV", "USO", "UUP"],
+            "STRATEGY_EXCESS_RETURN_MMA": [
+                {
+                    "ma_short": 16,
+                    "ma_long": 25,
+                    "stop_loss": 0.9,
+                    "percent_of_portfolio": 33.333333333333336
+                },
+                {
+                    "ma_short": 34,
+                    "ma_long": 25,
+                    "stop_loss": 0.9,
+                    "percent_of_portfolio": 33.333333333333336
+                },
+                {
+                    "ma_short": 65,
+                    "ma_long": 25,
+                    "stop_loss": 0.89,
+                    "percent_of_portfolio": 33.333333333333336
+                }
+           ],
+            "trend_filter": null
+        }
+    },
+    "training": {
+        "stock-etfs": ["SPY", "QQQ", "IWM", "VTV", "VEA", "VWO", "SCHD", "XLF", "XLE", "SMH", "VUG", "VIG", "DIA", "IEFA", "VTI", "RSP", "XLY", "XLV"],
+        "stocks-large-cap": ["AAPL", "MSFT", "AMZN", "JPM", "UNH", "XOM", "CAT", "PG", "NVDA", "JNJ", "GOOG", "META", "LLY", "AVGO", "V", "MA", "COST", "HD"],
+        "bond-etfs": ["AGG", "LQD", "TLT", "HYG", "BNDX", "MUB", "IEF", "EMB", "BND", "VCIT", "SHYG", "TIP", "GOVT", "ISTB", "SJNK"],
+        "alternative-assets": ["PDBC", "BCI", "IAU", "FTGC", "COMT", "UUP"]
+    }
+}

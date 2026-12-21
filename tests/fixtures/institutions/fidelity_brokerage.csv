@@ -1,0 +1,20 @@
+
+
+Brokerage
+
+Run Date,Action,Symbol,Description,Type,Quantity,Price ($),Commission ($),Fees ($),Accrued Interest ($),Amount ($),Cash Balance ($),Settlement Date
+03/31/2025, DIVIDEND RECEIVED FIDELITY GOVERNMENT MONEY MARKET (SPAXX) (Cash), SPAXX, FIDELITY GOVERNMENT MONEY MARKET,Cash,,,,,,12.34,8312.32,
+03/20/2025, REDEMPTION FROM CORE ACCOUNT FIDELITY GOVERNMENT MONEY MARKET (SPAXX) (Cash), SPAXX, FIDELITY GOVERNMENT MONEY MARKET,Cash,-2500,1,,,,2500,8299.98,
+03/20/2025, YOU BOUGHT VANGUARD INDEX FDS VANGUARD TOTAL STK MKT ETF (VTI) (Cash), VTI, VANGUARD TOTAL STK MKT ETF,Cash,10,250,,,,-2500,5799.98,03/21/2025
+03/05/2025, YOU BOUGHT PROSPECTUS UNDER SEPARATE COVER FIDELITY GOVERNMENT MONEY MARKET (SPAXX) (Cash), SPAXX, FIDELITY GOVERNMENT MONEY MARKET,Cash,2000,1,,,,-2000,8299.98,
+03/05/2025, ELECTRONIC FUNDS TRANSFER RECEIVED (Cash), , No Description,Cash,,,,,,2000,10299.98,
+02/14/2025, DIVIDEND RECEIVED VANGUARD INDEX FDS VANGUARD TOTAL STK MKT ETF (VTI) (Cash), VTI, VANGUARD TOTAL STK MKT ETF,Cash,,,,,,18.50,8299.98,
+02/10/2025, YOU SOLD VANGUARD INDEX FDS VANGUARD TOTAL STK MKT ETF (VTI) (Cash), VTI, VANGUARD TOTAL STK MKT ETF,Cash,-5,260,,0.02,,1299.98,8281.48,02/11/2025
+
+
+
+"The data and information in this spreadsheet is provided to you solely for your use and is not for distribution. The spreadsheet is provided for informational purposes only, and is not intended to provide advice."
+
+"Brokerage services are provided by a synthetic broker for test purposes only."
+
+"Date downloaded 04/01/2025 9:14 AM ET"

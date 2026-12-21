@@ -1,0 +1,72 @@
+{
+  "_note": "Synthetic burn-down step lists. Each step list runs against a fresh database; snapshot steps embed the canonical register at that point. Regenerate snapshots with scripts/build_golden_register_snapshots.py.",
+  "scenarios": {
+    "t1_04_quiet_month_and_sweep_liquidation": {
+      "covers": ["T1-04"],
+      "steps": [
+        {"op": "create_account", "name": "E*TRADE Taxable", "account_type": "taxable"},
+        {"op": "opening_setup", "account": "E*TRADE Taxable", "as_of_date": "2025-08-01", "opening_cash_balance": 1000.0,
+         "opening_positions": [{"ticker": "VTI", "shares": 10.0, "cost_basis_total": 2000.0, "price_per_share": 200.0}]},
+        {"op": "parse_ofx", "file": "t1_04_quiet_month.qfx", "label": "direct parser on quiet month"},
+        {"op": "import_ofx", "account": "E*TRADE Taxable", "file": "t1_04_quiet_month.qfx"},
+        {"op": "snapshot", "label": "after quiet month"},
+        {"op": "import_ofx", "account": "E*TRADE Taxable", "file": "t1_04_sweep_liquidation.qfx"},
+        {"op": "preview_reconcile", "account": "E*TRADE Taxable", "as_of_date": "2025-10-31",
+         "record": {"has_statement_positions": "statement_positions_check.has_statement_positions",
+                    "mismatch_tickers": "statement_positions_check.mismatches[*].ticker"}}
+      ]
+    },
+    "t1_05_restore_then_rereconcile": {
+      "covers": ["T1-05"],
+      "steps": [
+        {"op": "create_account", "name": "Restore Brokerage", "account_type": "taxable"},
+        {"op": "opening_setup", "account": "Restore Brokerage", "as_of_date": "2025-09-01", "opening_cash_balance": 15000.0,
+         "opening_positions": [{"ticker": "VTI", "shares": 50.0, "cost_basis_total": 10000.0, "price_per_share": 200.0}]},
+        {"op": "create_transaction", "as": "manual_buy", "account": "Restore Brokerage", "posted_date": "2025-10-11", "payee": "Buy VTI",
+         "amount": -3750.0, "tx_type": "buy", "ticker": "VTI", "shares_delta": 15.0, "price_per_share": 250.0},
+        {"op": "import_ofx", "account": "Restore Brokerage", "file": "t1_05_buy.qfx"},
+        {"op": "reconcile", "account": "Restore Brokerage", "as_of_date": "2025-10-31", "target_cash_balance": 11248.5,
+         "target_positions": [{"ticker": "VTI", "target_shares": 65.0}]},
+        {"op": "snapshot", "label": "after first reconcile"},
+        {"op": "restore", "ref": "manual_buy"},
+        {"op": "snapshot", "label": "after restore"},
+        {"op": "preview_reconcile", "account": "Restore Brokerage", "as_of_date": "2025-10-31", "target_cash_balance": 11248.5,
+         "target_positions": [{"ticker": "VTI", "target_shares": 65.0}],
+         "record": {"has_downloaded_batch": "has_downloaded_batch", "matched_count": "matched|len"}},
+        {"op": "reconcile", "account": "Restore Brokerage", "as_of_date": "2025-10-31", "target_cash_balance": 11248.5,
+         "target_positions": [{"ticker": "VTI", "target_shares": 65.0}]}
+      ]
+    },
+    "t1_06_opening_gap_bridge_and_backfill": {
+      "covers": ["T1-06"],
+      "steps": [
+        {"op": "create_account", "name": "Split Gap Taxable", "account_type": "taxable"},
+        {"op": "opening_setup", "account": "Split Gap Taxable", "as_of_date": "2025-08-01", "opening_cash_balance": 5000.0,
+         "opening_positions": [{"ticker": "NVDA", "shares": 10.0, "cost_basis_total": 1000.0, "price_per_share": 100.0}]},
+        {"op": "import_ofx", "account": "Split Gap Taxable", "file": "t1_06_october.qfx"},
+        {"op": "preview_reconcile", "account": "Split Gap Taxable", "as_of_date": "2025-10-31", "target_cash_balance": 5001.0,
+         "target_positions": [{"ticker": "NVDA", "target_shares": 100.0}], "record": {"gap_detected": "gap_detected"}},
+        {"op": "reconcile", "account": "Split Gap Taxable", "as_of_date": "2025-10-31", "target_cash_balance": 5001.0,
+         "target_positions": [{"ticker": "NVDA", "target_shares": 100.0}]},
+        {"op": "snapshot", "label": "after October bridge reconcile"},
+        {"op": "import_ofx", "account": "Split Gap Taxable", "file": "t1_06_september.qfx"},
+        {"op": "reconcile", "account": "Split Gap Taxable", "as_of_date": "2025-09-30", "target_cash_balance": 5000.0}
+      ]
+    },
+    "t1_07_nfc_nfd_payee_search_and_rules": {
+      "covers": ["T1-07"],
+      "steps": [
+        {"op": "create_account", "name": "Unicode Checking", "account_type": "checking"},
+        {"op": "create_transaction", "account": "Unicode Checking", "posted_date": "2025-10-10", "payee": "CAF\u00c9 DU MONDE",
+         "amount": -12.5, "tx_type": "cash_out", "category": "dining"},
+        {"op": "create_transaction", "account": "Unicode Checking", "posted_date": "2025-10-11", "payee": "CAFE\u0301 DU MONDE",
+         "amount": -8.25, "tx_type": "cash_out", "category": "dining"},
+        {"op": "upsert_payee_rule", "payee": "CAF\u00c9 DU MONDE", "category": "dining", "normalized_payee": "Caf\u00e9 du Monde"},
+        {"op": "search", "account": "Unicode Checking", "search": "cafe\u0301", "label": "NFD query"},
+        {"op": "search", "account": "Unicode Checking", "search": "CAF\u00c9", "label": "NFC query"},
+        {"op": "match_payee_rule", "payee": "CAFE\u0301 DU MONDE", "label": "NFD payee"},
+        {"op": "match_payee_rule", "payee": "caf\u00e9 du monde", "label": "NFC lower payee"}
+      ]
+    }
+  }
+}

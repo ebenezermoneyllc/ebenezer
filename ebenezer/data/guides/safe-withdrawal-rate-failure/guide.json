@@ -1,0 +1,10 @@
+{
+  "slug": "safe-withdrawal-rate-failure",
+  "title": "Safe Withdrawal Rate Failure: What Running Out of Money Looks Like",
+  "track_id": "safe_withdrawals_and_guardrails",
+  "track_title": "Safe Withdrawals & Guardrails",
+  "order": 3,
+  "summary": "I examine all 827 overlapping 30-year retirements starting each month (1928–1996) to show when 5.0% and 6.0% withdrawal rates depleted, why inflation caused more shortfalls than stock crashes, and how the Year-15 checkpoint gives early warning.",
+  "reading_minutes": 9,
+  "related_tab": "projections"
+}

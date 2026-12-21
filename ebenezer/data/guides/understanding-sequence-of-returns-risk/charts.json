@@ -1,0 +1,339 @@
+{
+  "early_loss_sequence": {
+    "title": "Scenario 1: Early Loss Trap (-50%, 0%, 0%, 0%, +100%)",
+    "subtitle": "$1,000,000 starting portfolio with $100,000/yr withdrawals finishes at $100,000 despite a +100% Year-5 rebound",
+    "data": [
+      {
+        "type": "bar",
+        "name": "Portfolio Balance",
+        "x": [
+          "Start",
+          "Year 1",
+          "Year 2",
+          "Year 3",
+          "Year 4",
+          "Year 5"
+        ],
+        "y": [
+          1000000.0,
+          400000.0,
+          300000.0,
+          200000.0,
+          100000.0,
+          100000.0
+        ],
+        "text": [
+          "$1,000k",
+          "$400k",
+          "$300k",
+          "$200k",
+          "$100k",
+          "$100k"
+        ],
+        "textposition": "outside",
+        "marker": {
+          "color": "#d93025"
+        },
+        "hovertemplate": "%{x}: $%{y:,.0f}<extra></extra>"
+      }
+    ],
+    "layout": {
+      "height": 380,
+      "paper_bgcolor": "rgba(0, 0, 0, 0)",
+      "plot_bgcolor": "rgba(0, 0, 0, 0)",
+      "hovermode": "x unified",
+      "margin": {
+        "l": 72,
+        "r": 24,
+        "t": 32,
+        "b": 48
+      },
+      "font": {
+        "family": "\"Google Sans\", \"Product Sans\", Roboto, -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif",
+        "color": "#202124",
+        "size": 12
+      },
+      "legend": {
+        "orientation": "h",
+        "yanchor": "bottom",
+        "y": 1.02,
+        "xanchor": "left",
+        "x": 0,
+        "font": {
+          "size": 11
+        }
+      },
+      "xaxis": {
+        "gridcolor": "#f1f3f4",
+        "zeroline": false,
+        "title": "Retirement Timeline"
+      },
+      "yaxis": {
+        "gridcolor": "#e5e7eb",
+        "zeroline": true,
+        "title": "Portfolio Balance ($)",
+        "tickprefix": "$",
+        "range": [
+          0.0,
+          1200000.0
+        ],
+        "zerolinecolor": "#cbd5e1"
+      },
+      "showlegend": false
+    }
+  },
+  "early_gain_sequence": {
+    "title": "Scenario 2: Early Gain Buffer (+100%, 0%, 0%, 0%, -50%)",
+    "subtitle": "$1,000,000 starting portfolio with $100,000/yr withdrawals finishes at $700,000 after absorbing the identical -50% crash in Year 5",
+    "data": [
+      {
+        "type": "bar",
+        "name": "Portfolio Balance",
+        "x": [
+          "Start",
+          "Year 1",
+          "Year 2",
+          "Year 3",
+          "Year 4",
+          "Year 5"
+        ],
+        "y": [
+          1000000.0,
+          1900000.0,
+          1800000.0,
+          1700000.0,
+          1600000.0,
+          700000.0
+        ],
+        "text": [
+          "$1,000k",
+          "$1,900k",
+          "$1,800k",
+          "$1,700k",
+          "$1,600k",
+          "$700k"
+        ],
+        "textposition": "outside",
+        "marker": {
+          "color": "#006ba2"
+        },
+        "hovertemplate": "%{x}: $%{y:,.0f}<extra></extra>"
+      }
+    ],
+    "layout": {
+      "height": 380,
+      "paper_bgcolor": "rgba(0, 0, 0, 0)",
+      "plot_bgcolor": "rgba(0, 0, 0, 0)",
+      "hovermode": "x unified",
+      "margin": {
+        "l": 72,
+        "r": 24,
+        "t": 32,
+        "b": 48
+      },
+      "font": {
+        "family": "\"Google Sans\", \"Product Sans\", Roboto, -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif",
+        "color": "#202124",
+        "size": 12
+      },
+      "legend": {
+        "orientation": "h",
+        "yanchor": "bottom",
+        "y": 1.02,
+        "xanchor": "left",
+        "x": 0,
+        "font": {
+          "size": 11
+        }
+      },
+      "xaxis": {
+        "gridcolor": "#f1f3f4",
+        "zeroline": false,
+        "title": "Retirement Timeline"
+      },
+      "yaxis": {
+        "gridcolor": "#e5e7eb",
+        "zeroline": true,
+        "title": "Portfolio Balance ($)",
+        "tickprefix": "$",
+        "range": [
+          0.0,
+          2200000.0
+        ],
+        "zerolinecolor": "#cbd5e1"
+      },
+      "showlegend": false
+    }
+  },
+  "sequence_symmetry_vs_withdrawal_gap": {
+    "title": "Why Withdrawals Break Return Symmetry ($600,000 Sequence Gap)",
+    "subtitle": "Zero-withdrawal paths converge to $1,000,000 regardless of order; $100,000/yr withdrawals split $700,000 vs. $100,000",
+    "data": [
+      {
+        "type": "scatter",
+        "mode": "lines+markers",
+        "name": "Early Gain ($100k/yr Withdrawals)",
+        "x": [
+          "Start",
+          "Year 1",
+          "Year 2",
+          "Year 3",
+          "Year 4",
+          "Year 5"
+        ],
+        "y": [
+          1000000.0,
+          1900000.0,
+          1800000.0,
+          1700000.0,
+          1600000.0,
+          700000.0
+        ],
+        "line": {
+          "color": "#006ba2",
+          "width": 3.0
+        },
+        "marker": {
+          "size": 8,
+          "color": "#006ba2"
+        },
+        "hovertemplate": "%{x}: $%{y:,.0f}<extra>Early Gain ($100k/yr)</extra>"
+      },
+      {
+        "type": "scatter",
+        "mode": "lines+markers",
+        "name": "Early Loss ($100k/yr Withdrawals)",
+        "x": [
+          "Start",
+          "Year 1",
+          "Year 2",
+          "Year 3",
+          "Year 4",
+          "Year 5"
+        ],
+        "y": [
+          1000000.0,
+          400000.0,
+          300000.0,
+          200000.0,
+          100000.0,
+          100000.0
+        ],
+        "line": {
+          "color": "#d93025",
+          "width": 3.0
+        },
+        "marker": {
+          "size": 8,
+          "color": "#d93025"
+        },
+        "hovertemplate": "%{x}: $%{y:,.0f}<extra>Early Loss ($100k/yr)</extra>"
+      },
+      {
+        "type": "scatter",
+        "mode": "lines+markers",
+        "name": "Early Gain ($0 Withdrawals)",
+        "x": [
+          "Start",
+          "Year 1",
+          "Year 2",
+          "Year 3",
+          "Year 4",
+          "Year 5"
+        ],
+        "y": [
+          1000000.0,
+          2000000.0,
+          2000000.0,
+          2000000.0,
+          2000000.0,
+          1000000.0
+        ],
+        "line": {
+          "color": "#16a34a",
+          "width": 2.0,
+          "dash": "dot"
+        },
+        "marker": {
+          "size": 6,
+          "color": "#16a34a"
+        },
+        "hovertemplate": "%{x}: $%{y:,.0f}<extra>Early Gain ($0 Withdrawals)</extra>"
+      },
+      {
+        "type": "scatter",
+        "mode": "lines+markers",
+        "name": "Early Loss ($0 Withdrawals)",
+        "x": [
+          "Start",
+          "Year 1",
+          "Year 2",
+          "Year 3",
+          "Year 4",
+          "Year 5"
+        ],
+        "y": [
+          1000000.0,
+          500000.0,
+          500000.0,
+          500000.0,
+          500000.0,
+          1000000.0
+        ],
+        "line": {
+          "color": "#5f6368",
+          "width": 2.0,
+          "dash": "dash"
+        },
+        "marker": {
+          "size": 6,
+          "color": "#5f6368"
+        },
+        "hovertemplate": "%{x}: $%{y:,.0f}<extra>Early Loss ($0 Withdrawals)</extra>"
+      }
+    ],
+    "layout": {
+      "height": 380,
+      "paper_bgcolor": "rgba(0, 0, 0, 0)",
+      "plot_bgcolor": "rgba(0, 0, 0, 0)",
+      "hovermode": "x unified",
+      "margin": {
+        "l": 72,
+        "r": 24,
+        "t": 36,
+        "b": 52
+      },
+      "font": {
+        "family": "\"Google Sans\", \"Product Sans\", Roboto, -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, sans-serif",
+        "color": "#202124",
+        "size": 12
+      },
+      "legend": {
+        "orientation": "h",
+        "yanchor": "bottom",
+        "y": 1.02,
+        "xanchor": "left",
+        "x": 0,
+        "font": {
+          "size": 11
+        }
+      },
+      "xaxis": {
+        "gridcolor": "#f1f3f4",
+        "zeroline": false,
+        "title": "Retirement Timeline"
+      },
+      "yaxis": {
+        "gridcolor": "#e5e7eb",
+        "zeroline": true,
+        "title": "Portfolio Balance ($)",
+        "tickprefix": "$",
+        "range": [
+          0.0,
+          2200000.0
+        ],
+        "zerolinecolor": "#cbd5e1"
+      }
+    }
+  }
+}

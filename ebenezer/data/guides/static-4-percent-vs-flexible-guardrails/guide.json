@@ -1,0 +1,10 @@
+{
+  "slug": "static-4-percent-vs-flexible-guardrails",
+  "title": "Static 4% Withdrawals vs. Flexible Guardrails",
+  "track_id": "safe_withdrawals_and_guardrails",
+  "track_title": "Safe Withdrawals & Guardrails",
+  "order": 6,
+  "summary": "I compare rigid inflation-indexed 4% rules against Percent-of-Portfolio and Flexible Guardrails spending rules, showing how dynamic adjustments raise median retirement income without increasing depletion risk.",
+  "reading_minutes": 8,
+  "related_tab": "projections"
+}

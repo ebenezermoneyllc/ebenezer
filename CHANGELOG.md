@@ -1,0 +1,26 @@
+# Ebenezer Money Changelog
+
+*Functional Source License, Version 1.1, ALv2 Future License (`FSL-1.1-ALv2`) — Copyright © 2026 Ebenezer Money LLC.*
+
+I record notable user-facing changes for each public Ebenezer Money release in this file. When upgrading via `git pull`, consult the entries below alongside [`docs/DEPLOYMENT_OPERATIONS.md`](docs/DEPLOYMENT_OPERATIONS.md).
+
+---
+
+## v0.10.0 — Initial Public Beta (FSL-1.1-ALv2)
+
+Initial public Fair Source release (`FSL-1.1-ALv2`, converting to Apache 2.0 on the second anniversary of release) modeling U.S. federal and 50-state (+ D.C.) tax schedules in `USD`.
+
+### Unified Local SQLite Household Ledger & Read-Only Imports
+
+* **Single-Register Multi-Account SQLite WAL Ledger (`ebenezer/db/*`)**: Tracks checking, savings, cash, taxable brokerage, Traditional IRA/401(k), Roth IRA/401(k), HSA, credit card, loan/mortgage, and home/other asset accounts locally in `<data_dir>/files/*.db` with multi-leg split transactions (`transaction_splits`), paired inter-account transfers, chronological Average Cost basis, Day-0 opening setup, Statement-as-Truth reconciliation, and Big Purchases sinking-fund reserves (`capex_items`).
+* **Read-Only Statement Importers & Open Exit Paths**: Supports read-only imports from bank and brokerage `CSV`/`TSV` profiles (`Fidelity`, `Charles Schwab`, `Vanguard`, `Citi`, `Bank of America`, and generic CSV), `OFX`/`QFX` statements (including `<INVTRANLIST>` and `<INVPOS>`), `Quicken` Mac/Windows exports, `Moneydance` JSON archives, optional `SimpleFIN Bridge` feeds, and lossless 4-mode `ebenezer_backup_v1` JSON archives (`docs/BACKUP_JSON_SPEC.md`) plus itemized UTF-8 CSV exports.
+
+### Portfolio Tracking, Empirical Backtesting & Built-In Reports
+
+* **Multi-Portfolio Tracking & Next-Day Open (`t + 1`) Trend Backtesting (`ebenezer/finance/*`)**: Tracks named portfolios with actual Time-Weighted Return (`TWR`), Money-Weighted Return (`XIRR`), 30-day IRC §1091 cross-account wash-sale indicators, ex-dividend adjustment-lag warnings, **Market & Holdings Today**, and empirical backtests comparing Buy & Hold allocations against `50/200-Day Moving Average` (`MA`), `Single Moving Average` (`SMA`), and `Multi-Moving Average` (`MMA`) trend rules over common historical date windows.
+* **5 Built-In Declarative Accounting & Tax Reports (`ebenezer/reports/`)**: Ships **Spending & Income by Category**, **Cash Flow by Period**, **Payee Summary**, **Tax Deductions & Contributions** (Schedule A, Form 8889 HSA, Form 8606 non-deductible IRA basis, Schedule C/E, and retirement contributions/distributions backed by SQLite `category_rules` and `v_cashflow_entries`), and **Capital Gains & Realized Cost Basis** (`FIFO`, Specific-ID `LIFO` simulation, and `Average Cost` with explicit missing-basis flags and CSV export).
+
+### 5-Stage Lifecycle & 2026 U.S. Retirement Tax Simulator
+
+* **2026 Federal & 50-State Tax Engine**: Models 2026 OBBBA federal brackets across all four IRS filing statuses (`Single`, `MFJ`, `HOH`, `MFS`), pure-register Schedule A itemization with the `$40,000` SALT cap (`P.L. 119-21 §70120`) and `$750,000` IRC §163(h)(3) mortgage proration, additive age-65+ `$6,000` Senior Bonus phaseouts, 50-state + D.C. progressive brackets and planned retirement state relocation (`state_tax_tables.py`), Constant-Risk Household Tax Location (`asset_location.py`), empirical Taxable stock qualified dividends, LTCG stacking, `3.8%` NIIT, Social Security IRC §86 taxation, pre-65 ACA §36B `138%–400%` FPL cliffs, two-year Medicare Part B/D IRMAA lookbacks, pre-age-60 5-year Roth conversion ladders (`IRC §408A(d)(3)(F)`), HSA medical-first offsets (`IRC §223(f)`), Rule 72(t) SEPP, SECURE 2.0 RMDs (IRS Table III & Joint Life Table II), 10-year Inherited IRAs, and `40%` IRC §2001/§691(c) federal estate tax.
+* **Two-Stage Bellman Dynamic Programming & Closed-Loop Monte Carlo**: Solves multi-decade withdrawal and Roth conversion schedules backward from age 95 across `3D` and `4D` (+ Beneficiary IRA) reachable balance grids (`$1,000` Standard and `$250` High-Precision Stage-2 cliff refinement with cooperative cancellation) and replays policy surfaces closed-loop across 500 Monte Carlo paths (`stochastic_tax_engine.py`), paired with Sequence of Returns shock comparisons, `27` plain-English financial guides, `6` Stage 1–5 sample households, one-command native desktop launcher setup (`scripts/install_launcher.py --setup`), non-root Docker Compose, passcode-protected Tailscale/LAN access, and GitHub Actions CI.

@@ -1,0 +1,10 @@
+{
+  "slug": "safe-withdrawal-rate-for-shorter-retirements",
+  "title": "Safe Withdrawal Rates for Shorter Retirements (10–25 Years)",
+  "track_id": "safe_withdrawals_and_guardrails",
+  "track_title": "Safe Withdrawals & Guardrails",
+  "order": 5,
+  "summary": "I quantify how Safe Withdrawal Rates scale across 10, 15, 20, and 25-year horizons, showing why shorter retirement bridges until Social Security or later retirements can sustain 4.5% to 7.0%+ withdrawals.",
+  "reading_minutes": 9,
+  "related_tab": "projections"
+}

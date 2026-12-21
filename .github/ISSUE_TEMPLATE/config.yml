@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions, Setup Help & General Discussion
+    url: https://github.com/ebenezermoneyllc/ebenezer/discussions
+    about: Ask questions, share feedback, or discuss retirement and tax modeling in GitHub Discussions.
+  - name: Report a Security Vulnerability Privately
+    url: https://github.com/ebenezermoneyllc/ebenezer/security/advisories/new
+    about: Report security issues privately via GitHub Security Advisories or support@ebenezermoney.com (see SECURITY.md).

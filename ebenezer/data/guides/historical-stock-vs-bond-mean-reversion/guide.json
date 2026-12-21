@@ -1,0 +1,10 @@
+{
+  "slug": "historical-stock-vs-bond-mean-reversion",
+  "title": "Historical Total Return Mean Reversion: U.S. Stocks vs. Bonds (1928–2026)",
+  "track_id": "diversification_bonds_and_trend_rules",
+  "track_title": "Portfolio Diversification, Bonds, TIPS & Trend Rules",
+  "order": 3,
+  "summary": "I analyze nearly a century of dividend-reinvested U.S. equity and fixed-income total returns (1928–2026) across maturities and holding horizons to test spread mean reversion, volatility collapse, and risk-adjusted Sharpe and Sortino parity.",
+  "reading_minutes": 8,
+  "related_tab": "portfolios"
+}

@@ -1,0 +1,139 @@
+{
+  "scenario_id": "capitalone_card_csv",
+  "suite": "institutions",
+  "covers": [
+    "Capital One separate Debit/Credit columns"
+  ],
+  "step_results": [
+    {
+      "step_index": 0,
+      "op": "create_account",
+      "label": "create_account",
+      "account": "Capital One Quicksilver"
+    },
+    {
+      "step_index": 1,
+      "op": "import_csv",
+      "label": "import_csv",
+      "imported": 4,
+      "skipped": 0,
+      "matched_transfers": 0,
+      "preamble_rows_skipped": 0,
+      "warnings": [],
+      "errors": []
+    }
+  ],
+  "intermediate_snapshots": [],
+  "final_register": {
+    "accounts": [
+      {
+        "name": "Capital One Quicksilver",
+        "account_type": "credit_card",
+        "owner": "person_1",
+        "is_closed": false,
+        "cash_balance": 191.04,
+        "last_reconciled_date": "",
+        "last_download_ledger_bal": null,
+        "positions": []
+      }
+    ],
+    "rows": [
+      {
+        "row_key": "Capital One Quicksilver#001",
+        "account": "Capital One Quicksilver",
+        "posted_date": "2025-03-02",
+        "payee": "STARBUCKS STORE 00123",
+        "amount": -5.75,
+        "tx_type": "cash_out",
+        "category": "dining",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "8a89db49137d4c619703c9a9c6631ded0dbbe37b2d7e2f285070c1736074c450",
+        "raw_statement_fingerprint": "9f201cc3bc89d2f5b2da31f1c8ca9c38cec5cc3f4101d1e63ec09c548f138498",
+        "raw_statement_amount": -5.75,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "Capital One Quicksilver#002",
+        "account": "Capital One Quicksilver",
+        "posted_date": "2025-03-08",
+        "payee": "CAPITAL ONE AUTOPAY PYMT",
+        "amount": 250.0,
+        "tx_type": "cash_in",
+        "category": "payment_credit",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "59f8957f66d070e922d5c1d8e953b827a37849d6d50c0d70129d9b6b814c2498",
+        "raw_statement_fingerprint": "5b2f0fb6b7670cf849d37c18deb23308aecfc3afc396c6d31b5a3468733d68bf",
+        "raw_statement_amount": 250.0,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "Capital One Quicksilver#003",
+        "account": "Capital One Quicksilver",
+        "posted_date": "2025-03-14",
+        "payee": "TARGET 00012345",
+        "amount": -63.21,
+        "tx_type": "cash_out",
+        "category": "merchandise",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "0f4810bf6f115a6551795b213579e16a1424672777ae669563a7d5c229fbfedd",
+        "raw_statement_fingerprint": "53da3f52de83da339cd7f0c5fc8897aeba4f40a3a1b40e607a549342d6f71d75",
+        "raw_statement_amount": -63.21,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "Capital One Quicksilver#004",
+        "account": "Capital One Quicksilver",
+        "posted_date": "2025-03-20",
+        "payee": "TARGET REFUND",
+        "amount": 10.0,
+        "tx_type": "cash_in",
+        "category": "merchandise",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "downloaded",
+        "reconciled": false,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "c0a799af665cb7267ff87c5b7f44c6c18d15a711cae056d82b7fc1f7c72530aa",
+        "raw_statement_fingerprint": "20b844e5b261a93719c670a5f19627527de0e178a7045d76ac1e9d551c8aa242",
+        "raw_statement_amount": 10.0,
+        "transfer_link": null,
+        "splits": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,210 @@
+{
+  "_note": "Synthetic SimpleFIN Bridge /accounts response bodies served in order through httpx.MockTransport.",
+  "responses": {
+    "initial_sync": {
+      "errors": [],
+      "accounts": [
+        {
+          "org": {
+            "domain": "synthetic-bank.example",
+            "name": "Synthetic Bank",
+            "sfin-url": "https://bridge.simplefin.org/simplefin"
+          },
+          "id": "ACT-CHK-1",
+          "name": "Synthetic Checking",
+          "currency": "USD",
+          "balance": "4135.75",
+          "available-balance": "4135.75",
+          "balance-date": 1741971600,
+          "transactions": [
+            {
+              "id": "SF-CHK-001",
+              "posted": 1741021200,
+              "amount": "2500.00",
+              "description": "ACME CORP PAYROLL",
+              "transacted_at": 1741021200
+            },
+            {
+              "id": "SF-CHK-002",
+              "posted": 1741366800,
+              "amount": "-64.25",
+              "description": "CORNER GROCERY",
+              "transacted_at": 1741280400
+            },
+            {
+              "id": "SF-CHK-003",
+              "posted": 1741798800,
+              "amount": "-300.00",
+              "description": "SYNTH CARD PAYMENT",
+              "transacted_at": 1741798800
+            }
+          ]
+        },
+        {
+          "org": {
+            "domain": "synthetic-bank.example",
+            "name": "Synthetic Bank",
+            "sfin-url": "https://bridge.simplefin.org/simplefin"
+          },
+          "id": "ACT-CC-1",
+          "name": "Synthetic Card",
+          "currency": "USD",
+          "balance": "-142.10",
+          "available-balance": "-142.10",
+          "balance-date": 1741971600,
+          "transactions": [
+            {
+              "id": "SF-CC-001",
+              "posted": 1741194000,
+              "amount": "-42.10",
+              "description": "GAS STATION 77",
+              "transacted_at": 1741107600
+            },
+            {
+              "id": "SF-CC-002",
+              "posted": 1741798800,
+              "amount": "300.00",
+              "description": "PAYMENT THANK YOU",
+              "transacted_at": 1741798800
+            }
+          ]
+        }
+      ]
+    },
+    "resync_with_pending": {
+      "errors": [],
+      "accounts": [
+        {
+          "org": {
+            "domain": "synthetic-bank.example",
+            "name": "Synthetic Bank",
+            "sfin-url": "https://bridge.simplefin.org/simplefin"
+          },
+          "id": "ACT-CHK-1",
+          "name": "Synthetic Checking",
+          "currency": "USD",
+          "balance": "4117.35",
+          "available-balance": "4117.35",
+          "balance-date": 1742576400,
+          "transactions": [
+            {
+              "id": "SF-CHK-001",
+              "posted": 1741021200,
+              "amount": "2500.00",
+              "description": "ACME CORP PAYROLL",
+              "transacted_at": 1741021200
+            },
+            {
+              "id": "SF-CHK-002",
+              "posted": 1741366800,
+              "amount": "-64.25",
+              "description": "CORNER GROCERY",
+              "transacted_at": 1741280400
+            },
+            {
+              "id": "SF-CHK-003",
+              "posted": 1741798800,
+              "amount": "-300.00",
+              "description": "SYNTH CARD PAYMENT",
+              "transacted_at": 1741798800
+            },
+            {
+              "id": "SF-CHK-004",
+              "posted": 1742490000,
+              "amount": "-18.40",
+              "description": "CAFE PENDING",
+              "pending": true,
+              "transacted_at": 1742490000
+            }
+          ]
+        },
+        {
+          "org": {
+            "domain": "synthetic-bank.example",
+            "name": "Synthetic Bank",
+            "sfin-url": "https://bridge.simplefin.org/simplefin"
+          },
+          "id": "ACT-CC-1",
+          "name": "Synthetic Card",
+          "currency": "USD",
+          "balance": "-142.10",
+          "available-balance": "-142.10",
+          "balance-date": 1742576400,
+          "transactions": [
+            {
+              "id": "SF-CC-001",
+              "posted": 1741194000,
+              "amount": "-42.10",
+              "description": "GAS STATION 77",
+              "transacted_at": 1741107600
+            },
+            {
+              "id": "SF-CC-002",
+              "posted": 1741798800,
+              "amount": "300.00",
+              "description": "PAYMENT THANK YOU",
+              "transacted_at": 1741798800
+            }
+          ]
+        }
+      ]
+    },
+    "pending_zero_posted": {
+      "errors": [],
+      "accounts": [
+        {
+          "org": {
+            "domain": "synthetic-bank.example",
+            "name": "Synthetic Bank",
+            "sfin-url": "https://bridge.simplefin.org/simplefin"
+          },
+          "id": "ACT-CHK-1",
+          "name": "Synthetic Checking",
+          "currency": "USD",
+          "balance": "4107.36",
+          "available-balance": "4107.36",
+          "balance-date": 1742662800,
+          "transactions": [
+            {
+              "id": "SF-CHK-001",
+              "posted": 1741021200,
+              "amount": "2500.00",
+              "description": "ACME CORP PAYROLL",
+              "transacted_at": 1741021200
+            },
+            {
+              "id": "SF-CHK-002",
+              "posted": 1741366800,
+              "amount": "-64.25",
+              "description": "CORNER GROCERY",
+              "transacted_at": 1741280400
+            },
+            {
+              "id": "SF-CHK-003",
+              "posted": 1741798800,
+              "amount": "-300.00",
+              "description": "SYNTH CARD PAYMENT",
+              "transacted_at": 1741798800
+            },
+            {
+              "id": "SF-CHK-004",
+              "posted": 1742490000,
+              "amount": "-18.40",
+              "description": "CAFE PENDING",
+              "pending": true,
+              "transacted_at": 1742490000
+            },
+            {
+              "id": "SF-CHK-005",
+              "posted": 0,
+              "amount": "-9.99",
+              "description": "STREAMING PENDING",
+              "pending": true,
+              "transacted_at": 1742662800
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

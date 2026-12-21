@@ -1,0 +1,438 @@
+{
+  "scenario_id": "t1_05_restore_then_rereconcile",
+  "suite": "burndown",
+  "covers": [
+    "T1-05"
+  ],
+  "step_results": [
+    {
+      "step_index": 0,
+      "op": "create_account",
+      "label": "create_account",
+      "account": "Restore Brokerage"
+    },
+    {
+      "step_index": 1,
+      "op": "opening_setup",
+      "label": "opening_setup",
+      "anchor_date": "2025-09-01"
+    },
+    {
+      "step_index": 2,
+      "op": "create_transaction",
+      "label": "create_transaction"
+    },
+    {
+      "step_index": 3,
+      "op": "import_ofx",
+      "label": "import_ofx",
+      "imported": 1,
+      "skipped": 0,
+      "matched_transfers": 0,
+      "errors": []
+    },
+    {
+      "step_index": 4,
+      "op": "reconcile",
+      "label": "reconcile",
+      "reconciled_date": "2025-10-31"
+    },
+    {
+      "step_index": 5,
+      "op": "snapshot",
+      "label": "after first reconcile"
+    },
+    {
+      "step_index": 6,
+      "op": "restore",
+      "label": "restore"
+    },
+    {
+      "step_index": 7,
+      "op": "snapshot",
+      "label": "after restore"
+    },
+    {
+      "step_index": 8,
+      "op": "preview_reconcile",
+      "label": "preview_reconcile",
+      "recorded": {
+        "has_downloaded_batch": true,
+        "matched_count": 1
+      }
+    },
+    {
+      "step_index": 9,
+      "op": "reconcile",
+      "label": "reconcile",
+      "reconciled_date": "2025-10-31"
+    }
+  ],
+  "intermediate_snapshots": [
+    {
+      "step_index": 5,
+      "label": "after first reconcile",
+      "register": {
+        "accounts": [
+          {
+            "name": "Restore Brokerage",
+            "account_type": "taxable",
+            "owner": "person_1",
+            "is_closed": false,
+            "cash_balance": 11248.5,
+            "last_reconciled_date": "2025-10-31",
+            "last_download_ledger_bal": 11248.5,
+            "positions": [
+              {
+                "ticker": "VTI",
+                "shares": 65.0,
+                "cost_basis_total": 13751.5,
+                "avg_cost_per_share": 211.5615
+              }
+            ]
+          }
+        ],
+        "rows": [
+          {
+            "row_key": "Restore Brokerage#001",
+            "account": "Restore Brokerage",
+            "posted_date": "2025-09-01",
+            "payee": "Opening Cash Balance",
+            "amount": 15000.0,
+            "tx_type": "opening_cash",
+            "category": "opening",
+            "ticker": "",
+            "shares_delta": 0.0,
+            "price_per_share": 0.0,
+            "fee": 0.0,
+            "cost_basis_delta": 0.0,
+            "entry_source": "system_adjustment",
+            "reconciled": true,
+            "reconcile_status": "active",
+            "superseded_by_row_key": null,
+            "reconcile_bridge_window": "",
+            "fingerprint": "79b81573867ed89183cf60b2c4b257cb96742b2b251eed729b8ad79faaa127ac",
+            "raw_statement_fingerprint": "",
+            "raw_statement_amount": null,
+            "transfer_link": null,
+            "splits": []
+          },
+          {
+            "row_key": "Restore Brokerage#002",
+            "account": "Restore Brokerage",
+            "posted_date": "2025-09-01",
+            "payee": "Opening Shares — VTI",
+            "amount": 0.0,
+            "tx_type": "shares_in",
+            "category": "opening",
+            "ticker": "VTI",
+            "shares_delta": 50.0,
+            "price_per_share": 200.0,
+            "fee": 0.0,
+            "cost_basis_delta": 10000.0,
+            "entry_source": "system_adjustment",
+            "reconciled": true,
+            "reconcile_status": "active",
+            "superseded_by_row_key": null,
+            "reconcile_bridge_window": "",
+            "fingerprint": "bd269279e6781c7b2d9993ae6428b7aada5541ca7f5314c5e3ae9775251bc7e6",
+            "raw_statement_fingerprint": "",
+            "raw_statement_amount": null,
+            "transfer_link": null,
+            "splits": []
+          },
+          {
+            "row_key": "Restore Brokerage#003",
+            "account": "Restore Brokerage",
+            "posted_date": "2025-10-11",
+            "payee": "BOUGHT VTI",
+            "amount": -3751.5,
+            "tx_type": "buy",
+            "category": "investment",
+            "ticker": "VTI",
+            "shares_delta": 15.0,
+            "price_per_share": 250.0,
+            "fee": 1.5,
+            "cost_basis_delta": 3751.5,
+            "entry_source": "downloaded",
+            "reconciled": true,
+            "reconcile_status": "active",
+            "superseded_by_row_key": null,
+            "reconcile_bridge_window": "",
+            "fingerprint": "f9cfb8d6b276024609a05a6f8c34e3b35cc44d5c10900fa4e3e17286cde33f07",
+            "raw_statement_fingerprint": "3d51b55f53d1c49b28546e96b39498e146fec3b228f59c226cac69f802a5efb3",
+            "raw_statement_amount": -3751.5,
+            "transfer_link": null,
+            "splits": []
+          },
+          {
+            "row_key": "Restore Brokerage#004",
+            "account": "Restore Brokerage",
+            "posted_date": "2025-10-11",
+            "payee": "Buy VTI",
+            "amount": -3750.0,
+            "tx_type": "buy",
+            "category": "investment",
+            "ticker": "VTI",
+            "shares_delta": 15.0,
+            "price_per_share": 250.0,
+            "fee": 0.0,
+            "cost_basis_delta": 3750.0,
+            "entry_source": "user_entered",
+            "reconciled": false,
+            "reconcile_status": "superseded",
+            "superseded_by_row_key": "Restore Brokerage#003",
+            "reconcile_bridge_window": "",
+            "fingerprint": "9cee8a27b633f6d0647d5889e396dd125017a4de2e71f02bbfc346715c3a86ae",
+            "raw_statement_fingerprint": "",
+            "raw_statement_amount": null,
+            "transfer_link": null,
+            "splits": []
+          }
+        ]
+      }
+    },
+    {
+      "step_index": 7,
+      "label": "after restore",
+      "register": {
+        "accounts": [
+          {
+            "name": "Restore Brokerage",
+            "account_type": "taxable",
+            "owner": "person_1",
+            "is_closed": false,
+            "cash_balance": 7498.5,
+            "last_reconciled_date": "2025-10-31",
+            "last_download_ledger_bal": 11248.5,
+            "positions": [
+              {
+                "ticker": "VTI",
+                "shares": 80.0,
+                "cost_basis_total": 17501.5,
+                "avg_cost_per_share": 218.7688
+              }
+            ]
+          }
+        ],
+        "rows": [
+          {
+            "row_key": "Restore Brokerage#001",
+            "account": "Restore Brokerage",
+            "posted_date": "2025-09-01",
+            "payee": "Opening Cash Balance",
+            "amount": 15000.0,
+            "tx_type": "opening_cash",
+            "category": "opening",
+            "ticker": "",
+            "shares_delta": 0.0,
+            "price_per_share": 0.0,
+            "fee": 0.0,
+            "cost_basis_delta": 0.0,
+            "entry_source": "system_adjustment",
+            "reconciled": true,
+            "reconcile_status": "active",
+            "superseded_by_row_key": null,
+            "reconcile_bridge_window": "",
+            "fingerprint": "79b81573867ed89183cf60b2c4b257cb96742b2b251eed729b8ad79faaa127ac",
+            "raw_statement_fingerprint": "",
+            "raw_statement_amount": null,
+            "transfer_link": null,
+            "splits": []
+          },
+          {
+            "row_key": "Restore Brokerage#002",
+            "account": "Restore Brokerage",
+            "posted_date": "2025-09-01",
+            "payee": "Opening Shares — VTI",
+            "amount": 0.0,
+            "tx_type": "shares_in",
+            "category": "opening",
+            "ticker": "VTI",
+            "shares_delta": 50.0,
+            "price_per_share": 200.0,
+            "fee": 0.0,
+            "cost_basis_delta": 10000.0,
+            "entry_source": "system_adjustment",
+            "reconciled": true,
+            "reconcile_status": "active",
+            "superseded_by_row_key": null,
+            "reconcile_bridge_window": "",
+            "fingerprint": "bd269279e6781c7b2d9993ae6428b7aada5541ca7f5314c5e3ae9775251bc7e6",
+            "raw_statement_fingerprint": "",
+            "raw_statement_amount": null,
+            "transfer_link": null,
+            "splits": []
+          },
+          {
+            "row_key": "Restore Brokerage#003",
+            "account": "Restore Brokerage",
+            "posted_date": "2025-10-11",
+            "payee": "BOUGHT VTI",
+            "amount": -3751.5,
+            "tx_type": "buy",
+            "category": "investment",
+            "ticker": "VTI",
+            "shares_delta": 15.0,
+            "price_per_share": 250.0,
+            "fee": 1.5,
+            "cost_basis_delta": 3751.5,
+            "entry_source": "downloaded",
+            "reconciled": false,
+            "reconcile_status": "active",
+            "superseded_by_row_key": null,
+            "reconcile_bridge_window": "",
+            "fingerprint": "f9cfb8d6b276024609a05a6f8c34e3b35cc44d5c10900fa4e3e17286cde33f07",
+            "raw_statement_fingerprint": "3d51b55f53d1c49b28546e96b39498e146fec3b228f59c226cac69f802a5efb3",
+            "raw_statement_amount": -3751.5,
+            "transfer_link": null,
+            "splits": []
+          },
+          {
+            "row_key": "Restore Brokerage#004",
+            "account": "Restore Brokerage",
+            "posted_date": "2025-10-11",
+            "payee": "Buy VTI",
+            "amount": -3750.0,
+            "tx_type": "buy",
+            "category": "investment",
+            "ticker": "VTI",
+            "shares_delta": 15.0,
+            "price_per_share": 250.0,
+            "fee": 0.0,
+            "cost_basis_delta": 3750.0,
+            "entry_source": "user_entered",
+            "reconciled": false,
+            "reconcile_status": "active",
+            "superseded_by_row_key": null,
+            "reconcile_bridge_window": "",
+            "fingerprint": "9cee8a27b633f6d0647d5889e396dd125017a4de2e71f02bbfc346715c3a86ae",
+            "raw_statement_fingerprint": "",
+            "raw_statement_amount": null,
+            "transfer_link": null,
+            "splits": []
+          }
+        ]
+      }
+    }
+  ],
+  "final_register": {
+    "accounts": [
+      {
+        "name": "Restore Brokerage",
+        "account_type": "taxable",
+        "owner": "person_1",
+        "is_closed": false,
+        "cash_balance": 11248.5,
+        "last_reconciled_date": "2025-10-31",
+        "last_download_ledger_bal": 11248.5,
+        "positions": [
+          {
+            "ticker": "VTI",
+            "shares": 65.0,
+            "cost_basis_total": 13751.5,
+            "avg_cost_per_share": 211.5615
+          }
+        ]
+      }
+    ],
+    "rows": [
+      {
+        "row_key": "Restore Brokerage#001",
+        "account": "Restore Brokerage",
+        "posted_date": "2025-09-01",
+        "payee": "Opening Cash Balance",
+        "amount": 15000.0,
+        "tx_type": "opening_cash",
+        "category": "opening",
+        "ticker": "",
+        "shares_delta": 0.0,
+        "price_per_share": 0.0,
+        "fee": 0.0,
+        "cost_basis_delta": 0.0,
+        "entry_source": "system_adjustment",
+        "reconciled": true,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "79b81573867ed89183cf60b2c4b257cb96742b2b251eed729b8ad79faaa127ac",
+        "raw_statement_fingerprint": "",
+        "raw_statement_amount": null,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "Restore Brokerage#002",
+        "account": "Restore Brokerage",
+        "posted_date": "2025-09-01",
+        "payee": "Opening Shares — VTI",
+        "amount": 0.0,
+        "tx_type": "shares_in",
+        "category": "opening",
+        "ticker": "VTI",
+        "shares_delta": 50.0,
+        "price_per_share": 200.0,
+        "fee": 0.0,
+        "cost_basis_delta": 10000.0,
+        "entry_source": "system_adjustment",
+        "reconciled": true,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "bd269279e6781c7b2d9993ae6428b7aada5541ca7f5314c5e3ae9775251bc7e6",
+        "raw_statement_fingerprint": "",
+        "raw_statement_amount": null,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "Restore Brokerage#003",
+        "account": "Restore Brokerage",
+        "posted_date": "2025-10-11",
+        "payee": "BOUGHT VTI",
+        "amount": -3751.5,
+        "tx_type": "buy",
+        "category": "investment",
+        "ticker": "VTI",
+        "shares_delta": 15.0,
+        "price_per_share": 250.0,
+        "fee": 1.5,
+        "cost_basis_delta": 3751.5,
+        "entry_source": "downloaded",
+        "reconciled": true,
+        "reconcile_status": "active",
+        "superseded_by_row_key": null,
+        "reconcile_bridge_window": "",
+        "fingerprint": "f9cfb8d6b276024609a05a6f8c34e3b35cc44d5c10900fa4e3e17286cde33f07",
+        "raw_statement_fingerprint": "3d51b55f53d1c49b28546e96b39498e146fec3b228f59c226cac69f802a5efb3",
+        "raw_statement_amount": -3751.5,
+        "transfer_link": null,
+        "splits": []
+      },
+      {
+        "row_key": "Restore Brokerage#004",
+        "account": "Restore Brokerage",
+        "posted_date": "2025-10-11",
+        "payee": "Buy VTI",
+        "amount": -3750.0,
+        "tx_type": "buy",
+        "category": "investment",
+        "ticker": "VTI",
+        "shares_delta": 15.0,
+        "price_per_share": 250.0,
+        "fee": 0.0,
+        "cost_basis_delta": 3750.0,
+        "entry_source": "user_entered",
+        "reconciled": false,
+        "reconcile_status": "superseded",
+        "superseded_by_row_key": "Restore Brokerage#003",
+        "reconcile_bridge_window": "",
+        "fingerprint": "9cee8a27b633f6d0647d5889e396dd125017a4de2e71f02bbfc346715c3a86ae",
+        "raw_statement_fingerprint": "",
+        "raw_statement_amount": null,
+        "transfer_link": null,
+        "splits": []
+      }
+    ]
+  }
+}
