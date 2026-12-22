@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       run_full_suite:
-        description: "Run extended heavy DP, static-demo, and headless Chrome suites"
+        description: "Run full 100% release suite (4 backend shards + 3 Chrome GUI shards + static demo build)"
         type: boolean
         default: false
 
@@ -27,10 +27,11 @@ env:
   PYTHONUNBUFFERED: "1"
 
 jobs:
-  ci:
-    name: Lint, Brand Assets & Fast Core Test Suite (Python 3.12)
+  core-ci:
+    name: Core Gate — Lint, Brand Assets & Fast Suite (Python 3.12)
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.run_full_suite }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -67,6 +68,7 @@ jobs:
             tests/test_pydantic_fuzz_and_security.py \
             tests/test_user_input_bounds.py \
             tests/test_simplefin_secrets_and_csv_security.py \
+            tests/test_network_binding_passcode_and_csp.py \
             tests/test_backup_schema_migrators_and_compatibility.py \
             tests/test_ledger_transfer_pairing_and_concurrency.py \
             tests/test_split_transactions_and_mirrors.py \
@@ -93,6 +95,7 @@ jobs:
             tests/test_strategy_integrity.py \
             tests/test_state_tax_brackets.py \
             tests/test_tax_engine_regression.py \
+            tests/test_statutory_five_engine_parity_and_seams.py \
             tests/test_social_security_engine.py \
             tests/test_sepp_calculator.py \
             tests/test_schedule_a_salt_and_estate.py \
@@ -103,11 +106,41 @@ jobs:
         run: |
           python -m pytest -q tests/test_static_demo_build.py -k "lastmod_resolver or cli_defaults"
 
-  extended-release-suite:
-    name: Extended DP, Static Demo & Browser Suite (Manual Dispatch)
+  pr-affected:
+    name: PR Affected Tests & Tab-Scoped GUI Gate (Python 3.12)
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository with base history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: |
+            requirements.lock
+            pyproject.toml
+
+      - name: Install locked runtime and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --no-deps -r requirements.lock
+          python -m pip install -c requirements.lock -e ".[dev]"
+
+      - name: Run AST + Git-diff affected backend and GUI suites for PR changes
+        run: |
+          python scripts/run_affected_tests.py --base "origin/${{ github.base_ref }}" --gui -n "$(nproc)"
+
+  release-static-demo:
+    name: Full Release — Lint, Brand Assets & Static Demo Build
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_full_suite }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -127,7 +160,100 @@ jobs:
           python -m pip install --no-deps -r requirements.lock
           python -m pip install -c requirements.lock -e ".[dev]"
 
-      - name: Build minimal static demo & run extended suites
+      - name: Verify lint, brand assets & minimal static demo build
         run: |
+          python -m autoflake --check --recursive --remove-all-unused-imports --ignore-init-module-imports ebenezer scripts tests
+          python scripts/build_brand_assets.py --check
           python scripts/build_static_demo.py --site-url https://ebenezermoney.com --preset-mode minimal
-          python -m pytest -n auto --dist worksteal --durations=15 tests/test_sample_files.py tests/test_gui_reports.py tests/test_gui_inventory_and_copy.py
+
+  release-backend-shards:
+    name: Full Release — Backend, Tax & DP Suite (Shard ${{ matrix.shard }}/4)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_full_suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: |
+            requirements.lock
+            pyproject.toml
+
+      - name: Install locked runtime and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --no-deps -r requirements.lock
+          python -m pip install -c requirements.lock -e ".[dev]"
+
+      - name: Run parallel backend, DP, guide & license shard
+        run: |
+          python - <<'PY'
+          import pathlib, subprocess, sys
+          shard = ${{ matrix.shard }}
+          total = 4
+          files = sorted(str(p) for p in pathlib.Path("tests").rglob("test_*.py"))
+          selected = files[shard::total]
+          print(f"Backend shard {shard}/{total}: {len(selected)} test modules")
+          rc = subprocess.call([
+              sys.executable, "-m", "pytest",
+              "-n", "auto", "--dist", "worksteal",
+              "-m", "not gui", "--durations=10",
+              *selected,
+          ])
+          raise SystemExit(0 if rc == 5 else rc)
+          PY
+
+  release-gui-shards:
+    name: Full Release — Headless Chrome GUI & E2E Suite (Shard ${{ matrix.shard }}/3)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_full_suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: |
+            requirements.lock
+            pyproject.toml
+
+      - name: Install locked runtime and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --no-deps -r requirements.lock
+          python -m pip install -c requirements.lock -e ".[dev]"
+
+      - name: Run headless Chrome GUI & E2E shard
+        run: |
+          python - <<'PY'
+          import pathlib, subprocess, sys
+          shard = ${{ matrix.shard }}
+          total = 3
+          files = sorted(str(p) for p in pathlib.Path("tests").rglob("test_*.py"))
+          selected = files[shard::total]
+          print(f"GUI shard {shard}/{total}: {len(selected)} test modules")
+          rc = subprocess.call([
+              sys.executable, "-m", "pytest",
+              "-n", "2", "--dist", "worksteal",
+              "-m", "gui", "--durations=10",
+              *selected,
+          ])
+          raise SystemExit(0 if rc == 5 else rc)
+          PY
