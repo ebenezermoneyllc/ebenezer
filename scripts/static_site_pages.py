@@ -26,7 +26,8 @@ from ebenezer.markdown_renderer import render_markdown_to_html
 
 PRIMARY_SCENARIO_SLUG: str = "demo_data"
 DEFAULT_PUBLIC_SITE_ORIGIN: str = "https://ebenezermoney.com"
-GITHUB_REPO_URL: str = "https://github.com/ebenezermoneyllc/ebenezer"
+GITHUB_ORG_URL: str = "https://github.com/ebenezermoneyllc"
+GITHUB_REPO_URL: str = f"{GITHUB_ORG_URL}/ebenezer"
 GITHUB_DISCUSSIONS_URL: str = f"{GITHUB_REPO_URL}/discussions"
 GITHUB_ISSUES_URL: str = f"{GITHUB_REPO_URL}/issues"
 
@@ -478,7 +479,7 @@ def build_org_and_author_nodes(origin: str) -> List[Dict[str, Any]]:
             "name": PUBLISHER_NAME,
             "url": f"{base}/",
             "email": PUBLISHER_SUPPORT_EMAIL,
-            "sameAs": [GITHUB_REPO_URL],
+            "sameAs": [GITHUB_ORG_URL, GITHUB_REPO_URL],
             "logo": {
                 "@type": "ImageObject",
                 "url": f"{base}/static/brand/icon-512.png",
