@@ -58,7 +58,7 @@ jobs:
 
       - name: Run fast core backend, tax, register, importer, report & security suite
         run: |
-          python -m pytest -n auto --dist worksteal --durations=10 \
+          python -m pytest -n auto --dist worksteal -m "not gui" --durations=10 \
             tests/test_license_compliance.py \
             tests/test_brand_assets.py \
             tests/test_viz_config.py \
@@ -134,7 +134,7 @@ jobs:
 
       - name: Run AST + Git-diff affected backend and GUI suites for PR changes
         run: |
-          python scripts/run_affected_tests.py --base "origin/${{ github.base_ref }}" --gui -n "$(nproc)"
+          python scripts/run_affected_tests.py --base "origin/${{ github.base_ref }}" --gui -n 2
 
   release-static-demo:
     name: Full Release — Lint, Brand Assets & Static Demo Build
