@@ -1680,7 +1680,7 @@ def test_dp_tube_solve_inflation_rate_propagation_zero_vs_four_pct():
 # ---------------------------------------------------------------------------
 
 def test_execute_annual_decumulation_step_windfall_and_step7a_ltcg_overshoot_conservation():
-    # Set `ss_income == target_spend` so Step 4 `w_taxable == 0` and 100% of Medicare (`$2,400`)
+    # Set `ss_income == target_spend` so Step 4 `w_taxable == 0` and 100% of Medicare (`$2,434.80`)
     # is settled by Step 7a from Taxable brokerage (whereas when `ss_income >= target_spend + medicare`,
     # unspent SS cash settles Medicare directly with zero stock sale, as verified in Section 3).
     base_step = _run_step(
@@ -1960,8 +1960,8 @@ def test_execute_pre_retirement_working_step_surplus_and_shortfall_sepp():
         lookback_magi=280_000.0,
     )
     assert sr_row.irmaa_tier == 2
-    assert sr_row.irmaa_cost == pytest.approx(2_643.60, abs=0.01)
-    assert sr_row.health_cost == pytest.approx(2_400.0 + 2_643.60, abs=0.01)
+    assert sr_row.irmaa_cost == pytest.approx(2_884.80, abs=0.01)
+    assert sr_row.health_cost == pytest.approx(2_434.80 + 2_884.80, abs=0.01)
     assert sr_row.agi == pytest.approx((140_000.0 / 0.75) + 30_600.0, abs=0.01)
     grown_total = (300_000.0 + 200_000.0 + 100_000.0 + 100_000.0) * 0.80
     expected_end_total = (

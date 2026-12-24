@@ -124,16 +124,16 @@ MARGIN: float = 2.0
 
 
 # ---------------------------------------------------------------------------
-# Annual IRS Contribution Limits (2025/2026 Projections)
+# Annual IRS Contribution Limits (2026 — IRS Notice 2025-67 & Rev. Proc. 2025-19)
 # ---------------------------------------------------------------------------
-LIMIT_401K_SINGLE: float = 23_500.0
+LIMIT_401K_SINGLE: float = 24_500.0
 LIMIT_401K_MARRIED_JOINT: float = 2.0 * LIMIT_401K_SINGLE  # Combined baseline for married couple
-LIMIT_401K_CATCHUP_50_PLUS: float = 7_500.0
-LIMIT_IRA_SINGLE: float = 7_000.0
-LIMIT_IRA_MARRIED_JOINT: float = 14_000.0
-# 2026 IRS HSA contribution limits (Rev. Proc. 2025-19)
-LIMIT_HSA_SINGLE: float = 4_300.0
-LIMIT_HSA_FAMILY: float = 8_550.0
+LIMIT_401K_CATCHUP_50_PLUS: float = 8_000.0
+LIMIT_IRA_SINGLE: float = 7_500.0
+LIMIT_IRA_MARRIED_JOINT: float = 2.0 * LIMIT_IRA_SINGLE
+# 2026 IRS HSA contribution limits (Rev. Proc. 2025-19 §2.01)
+LIMIT_HSA_SINGLE: float = 4_400.0
+LIMIT_HSA_FAMILY: float = 8_750.0
 
 
 # ---------------------------------------------------------------------------
@@ -222,7 +222,7 @@ SOCIAL_SECURITY_COMBINED_INCOME_LIMITS: Dict[str, Tuple[float, float]] = {
 #      A worker can earn up to 4 credits per year ($1,890/credit in 2026, or
 #      $7,560/yr in earnings), meaning at least 10 years of qualifying work.
 #   2. OASDI Wage Base: Earnings above the annual maximum taxable wage base
-#      ($181,800 in 2026 / $176,100 in 2025) are not subject to Social Security
+#      ($184,500 in 2026 / $176,100 in 2025) are not subject to Social Security
 #      payroll tax and do not count toward retirement benefit calculations.
 #   3. AIME & Bend Points: Benefits evaluate the highest 35 years of capped
 #      earnings to determine Average Indexed Monthly Earnings (AIME). The Primary
@@ -232,7 +232,7 @@ SOCIAL_SECURITY_COMBINED_INCOME_LIMITS: Dict[str, Tuple[float, float]] = {
 #      FRA is 67 (100% of PIA), and Delayed Retirement Credits add 8% per year
 #      for claiming after FRA up to age 70 (max 124% of PIA).
 # ---------------------------------------------------------------------------
-SOCIAL_SECURITY_WAGE_BASE: float = 181_800.0  # 2026 OASDI Max Taxable Earnings Cap
+SOCIAL_SECURITY_WAGE_BASE: float = 184_500.0  # 2026 OASDI Max Taxable Earnings Cap
 SOCIAL_SECURITY_CAREER_YEARS_AIME: int = 35     # Highest 35 years used for AIME calculation
 SOCIAL_SECURITY_BEND_POINTS: Tuple[float, float] = (1286.0, 7749.0)  # 2026 monthly bend points
 SOCIAL_SECURITY_FULL_RETIREMENT_AGE: int = 67   # FRA for workers born 1960+
@@ -272,9 +272,9 @@ MEDICAID_FPL_NON_EXPANSION: float = 1.00   # 100%
 
 
 # ---------------------------------------------------------------------------
-# Medicare & IRMAA (2026 Projected Brackets)
+# Medicare & IRMAA (2026 CMS Published Brackets & Premiums)
 # ---------------------------------------------------------------------------
-MEDICARE_BASE_PREMIUM: float = 2400.0  # Approx Annual Part B + D Per Person
+MEDICARE_BASE_PREMIUM: float = 2434.80  # 2026 CMS Standard Medicare Part B ($202.90/mo * 12) Per Person
 IRMAA_TIERS: Dict[str, List[float]] = {
     FILING_STATUS_SINGLE: [109000.0, 137000.0, 171000.0, 205000.0, 500000.0],
     FILING_STATUS_HOH: [109000.0, 137000.0, 171000.0, 205000.0, 500000.0],
@@ -284,12 +284,12 @@ IRMAA_TIERS: Dict[str, List[float]] = {
 # MFS (lived with spouse) maps its two thresholds onto the 4th and 5th surcharge tiers.
 IRMAA_MFS_COST_TIER_INDICES: List[int] = [3, 4]
 # Statutory Part B + Part D annual IRMAA surcharges per person by tier under 42 U.S.C. §1395r(i) & §1395w-113(a)(7):
-# Tier 1: ($74.00/mo Part B + $13.70/mo Part D) * 12 = $1,052.40/yr
-# Tier 2: ($185.00/mo Part B + $35.30/mo Part D) * 12 = $2,643.60/yr
-# Tier 3: ($296.00/mo Part B + $57.00/mo Part D) * 12 = $4,236.00/yr
-# Tier 4: ($407.00/mo Part B + $78.60/mo Part D) * 12 = $5,827.20/yr
-# Tier 5: ($444.00/mo Part B + $85.80/mo Part D) * 12 = $6,357.60/yr
-IRMAA_COST_PER_PERSON: List[float] = [1052.40, 2643.60, 4236.00, 5827.20, 6357.60]
+# Tier 1: ($81.20/mo Part B + $14.50/mo Part D) * 12 = $1,148.40/yr
+# Tier 2: ($202.90/mo Part B + $37.50/mo Part D) * 12 = $2,884.80/yr
+# Tier 3: ($324.60/mo Part B + $60.40/mo Part D) * 12 = $4,620.00/yr
+# Tier 4: ($446.30/mo Part B + $83.30/mo Part D) * 12 = $6,355.20/yr
+# Tier 5: ($487.00/mo Part B + $91.00/mo Part D) * 12 = $6,936.00/yr
+IRMAA_COST_PER_PERSON: List[float] = [1148.40, 2884.80, 4620.00, 6355.20, 6936.00]
 
 # ---------------------------------------------------------------------------
 # State Social Security Taxation & State Tax Rule Helper (2026 Statutory Rules)
@@ -2050,7 +2050,7 @@ def evaluate_annual_friction_grid(
 #        annual growth rate g: S_t = starting_salary * (1 + g)^t.
 #      - Social Security Old-Age, Survivors, and Disability Insurance (OASDI)
 #        taxes and credited earnings are capped at the statutory annual wage base
-#        ($181,800 for 2026 / $176,100 for 2025). Any income above this cap is
+#        ($184,500 for 2026 / $176,100 for 2025). Any income above this cap is
 #        neither taxed for OASDI nor counted toward retirement benefits.
 #
 #   3. Average Indexed Monthly Earnings (AIME):

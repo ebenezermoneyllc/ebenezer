@@ -27,7 +27,7 @@ def test_calculate_aime_fewer_than_35_years():
 
 
 def test_calculate_aime_wage_cap():
-    # Earnings above OASDI cap of $181,800
+    # Earnings above OASDI cap of $184,500
     earnings = [300000.0] * 35
     expected_aime = (SOCIAL_SECURITY_WAGE_BASE * 35.0) / (35.0 * 12.0)
     assert pytest.approx(calculate_aime(earnings), 0.01) == expected_aime

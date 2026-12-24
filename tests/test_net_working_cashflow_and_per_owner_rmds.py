@@ -502,7 +502,7 @@ def test_staggered_couple_gross_up_bracket_fill_and_ssa_earnings_test() -> None:
     )
     assert row.fed_tax == pytest.approx(fed_tot - fed_wage_only, abs=0.05)
     assert row.state_tax == pytest.approx(st_tot - st_wage_only, abs=0.05)
-    # Net $90k take-home is NOT double-taxed; only incremental RMD tax + Medicare Part B ($2,400) come out
+    # Net $90k take-home is NOT double-taxed; only incremental RMD tax + Medicare Part B ($2,434.80) come out
     expected_surplus = 90_000.0 + expected_rmd - 70_000.0 - row.total_friction
     assert row.surplus_deposited_taxable == pytest.approx(expected_surplus, abs=0.05)
     assert s1.taxable_bal == pytest.approx(80_000.0 + expected_surplus, abs=0.05)

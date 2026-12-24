@@ -105,7 +105,7 @@ def test_hd_dp_avoids_2yr_lookback_irmaa_cliff_at_ages_63_64_and_maximizes_termi
     `$2,000,000` Traditional, `$500,000` Cash at 100% basis, `$60,000` spend, `$0` ACA).
     Converting inside the `22%` MFJ bracket above `$218,000` (`$218,000 .. $243,600`) saves at most
     `2% * $25,600 = $512` of tax vs `24%` legacy, while crossing `$218,000` at ages 63, 64, or 65
-    triggers `2 * $1,052.40 = $2,104.80` of Medicare IRMAA two years later (ages 65, 66, 67).
+    triggers `2 * $1,148.40 = $2,296.80` of Medicare IRMAA two years later (ages 65, 66, 67).
     The 2-year-lookback-aware Bellman DP must cap AGI `<= $218,000` at ages 63, 64, and 65 (incurring
     `$0` IRMAA across the entire horizon) while converting above `$218,000` in ages 66–67 where
     `age + 2 >= final_age` triggers no in-horizon IRMAA.

@@ -183,11 +183,11 @@ def test_healthcare_table_vintages():
     assert last_tier[0] == 4.00  # <= 400% FPL
     assert last_tier[1] == 0.0996  # 9.96% cap
 
-    # CMS 2026 Projected Part B + D IRMAA brackets
+    # CMS 2026 Published Part B + D IRMAA brackets
     assert IRMAA_TIERS[FILING_STATUS_SINGLE][0] == 109000.0
     assert IRMAA_TIERS[FILING_STATUS_MARRIED_JOINT][0] == 218000.0
     assert len(IRMAA_COST_PER_PERSON) == 5
-    assert IRMAA_COST_PER_PERSON[0] == 1052.40  # Tier 1 surcharge ($87.70/mo * 12)
+    assert IRMAA_COST_PER_PERSON[0] == 1148.40  # Tier 1 surcharge ($95.70/mo * 12)
 
     # Poverty Guidelines (Contiguous 48)
     assert POVERTY_GUIDELINES["contiguous_48"][1] == 15960.0

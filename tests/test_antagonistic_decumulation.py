@@ -63,7 +63,7 @@ def test_antagonistic_irmaa_cliff_discontinuity():
     """
     Validates the exact statutory cliff threshold for Medicare IRMAA under 42 U.S.C. §1395r(i)(3).
     A Single filer with MAGI of exactly $109,000.00 pays $0 surcharge (Tier 0).
-    A Single filer with MAGI of $109,000.01 triggers Tier 1 surcharge ($1,099.20/yr).
+    A Single filer with MAGI of $109,000.01 triggers Tier 1 surcharge ($1,148.40/yr).
     Also validates the Married Filing Separately (MFS) super-cliff at $109,000.01 (Tier 4 jump).
     """
     # Single Filer Cliff at $109,000.00
@@ -77,7 +77,7 @@ def test_antagonistic_irmaa_cliff_discontinuity():
         magi=109000.01, filing_status=FILING_STATUS_SINGLE, num_seniors=1
     )
     assert tier_over_bound == 1
-    assert cost_over_bound == IRMAA_COST_PER_PERSON[0]  # $1,099.20
+    assert cost_over_bound == IRMAA_COST_PER_PERSON[0]  # $1,148.40
     assert cost_over_bound > cost_at_bound
 
     # Comprehensive health costs verification for Single senior
@@ -109,7 +109,7 @@ def test_antagonistic_irmaa_cliff_discontinuity():
 
     # Married Filing Separately (MFS) Super-Cliff
     # At $109,000.00, MFS pays $0 surcharge.
-    # At $109,000.01, MFS jumps directly to Tier 4 surcharge ($4,946.40).
+    # At $109,000.01, MFS jumps directly to Tier 4 surcharge ($6,355.20).
     mfs_cost_0 = get_irmaa_tier_cost(109000.00, FILING_STATUS_MARRIED_SEP, num_seniors=1)[0]
     assert mfs_cost_0 == 0.0
 

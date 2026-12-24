@@ -21,8 +21,14 @@ from ebenezer.finance.tax_engine import (
     FILING_STATUS_MARRIED_SEP,
     IRMAA_COST_PER_PERSON,
     IRMAA_TIERS,
+    LIMIT_401K_CATCHUP_50_PLUS,
+    LIMIT_401K_MARRIED_JOINT,
+    LIMIT_401K_SINGLE,
     LIMIT_HSA_FAMILY,
     LIMIT_HSA_SINGLE,
+    LIMIT_IRA_MARRIED_JOINT,
+    LIMIT_IRA_SINGLE,
+    SOCIAL_SECURITY_WAGE_BASE,
     calculate_federal_tax,
     calculate_state_tax,
     calculate_aca_subsidy,
@@ -313,7 +319,7 @@ def test_regression_individual_tax_functions():
         filing_status=FILING_STATUS_SINGLE,
         num_seniors=1,
     )
-    assert irmaa_cost == 2643.60
+    assert irmaa_cost == 2884.80
     assert irmaa_tier == 2
 
     # Rule 72t Penalty: Age 50, $40k withdrawal, no SEPP
@@ -448,7 +454,7 @@ def test_mfs_irmaa_super_cliff():
     """
     Verifies statutory Married Filing Separately (MFS) IRMAA Super-Cliff:
     - MAGI <= $109,000 -> $0 surcharge (Tier 0)
-    - MAGI > $109,000 -> immediately triggers Tier 4 surcharge ($5,500/senior)
+    - MAGI > $109,000 -> immediately triggers Tier 4 surcharge ($6,355.20/senior)
     """
     # At or below threshold
     assert get_irmaa_tier_cost(109000.0, FILING_STATUS_MARRIED_SEP, 1)[0] == 0.0
@@ -457,9 +463,9 @@ def test_mfs_irmaa_super_cliff():
 
     # Above threshold: triggers Tier 4 rate
     cost_above = get_irmaa_tier_cost(109001.0, FILING_STATUS_MARRIED_SEP, 1)[0]
-    assert cost_above == 5827.20
+    assert cost_above == 6355.20
     cost_tier, tier_idx = get_irmaa_tier_cost(109001.0, FILING_STATUS_MARRIED_SEP, 1)
-    assert cost_tier == 5827.20 and tier_idx == 4
+    assert cost_tier == 6355.20 and tier_idx == 4
 
 
 def test_unused_deduction_offsets_capital_gains_irc_1h():
@@ -1050,8 +1056,16 @@ def test_hsa_limits_irmaa_cliff_distance_and_removed_static_roth_solver():
     import ebenezer.finance.tax_engine as tax_engine_mod
 
     assert not hasattr(tax_engine_mod, "solve_optimal_roth_conversion_window")
-    assert LIMIT_HSA_SINGLE == 4_300.0
-    assert LIMIT_HSA_FAMILY == 8_550.0
+    assert LIMIT_401K_SINGLE == 24_500.0
+    assert LIMIT_401K_MARRIED_JOINT == 49_000.0
+    assert LIMIT_401K_CATCHUP_50_PLUS == 8_000.0
+    assert LIMIT_IRA_SINGLE == 7_500.0
+    assert LIMIT_IRA_MARRIED_JOINT == 15_000.0
+    assert LIMIT_HSA_SINGLE == 4_400.0
+    assert LIMIT_HSA_FAMILY == 8_750.0
+    assert SOCIAL_SECURITY_WAGE_BASE == 184_500.0
+    assert MEDICARE_BASE_PREMIUM == 2434.80
+    assert IRMAA_COST_PER_PERSON == [1148.40, 2884.80, 4620.00, 6355.20, 6936.00]
 
     # MFJ below Tier 1 ($218,000) and right at Tier 1 ($218,000 is still Tier 0 because Tiers 1-4 are strictly >)
     cliff_mfj = get_next_irmaa_cliff_distance(200_000.0, FILING_STATUS_MARRIED_FILING_JOINTLY)

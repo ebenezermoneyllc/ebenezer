@@ -893,7 +893,7 @@ def test_capex_orphan_prevention_zero_magi_lookback_and_what_if_alignment(
         prior_1yr_magi=0.0,
         birth_year=cur_yr - 65,
     )
-    assert cone_zero_lb.p50[1] == pytest.approx(3_000_000.0 - 300_000.0 - 2_400.0, abs=1.0)
+    assert cone_zero_lb.p50[1] == pytest.approx(3_000_000.0 - 300_000.0 - 2_434.80, abs=1.0)
 
     # 3. What-If partnered plan_end_age + register-backed net_take_home_pay apply safety
     wi_db = tmp_path / "what_if_partner.db"

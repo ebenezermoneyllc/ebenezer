@@ -88,7 +88,7 @@ To test whether Social Security wipes out the Traditional advantage, I modeled a
 
 Across all six income tiers, both Traditional bars sit taller than the **Roth IRA (Taxed at Career Marginal Rate)** bar. At the $115k tier, Roth keeps **$78.00** per $100 saved, while **Traditional IRA (Early Retirement, $0 SS)** keeps **$85.68** (+$7.68 per $100).
 
-Adding a 35-year career Social Security benefit of $42,009/year leaves $72,991/year to withdraw from the IRA. Even as Social Security taxation phases in, **Traditional IRA (Age 67+ With FRA Social Security)** keeps **$79.33** per $100 (a 20.7% incremental tax rate), still ahead of Roth's $78.00. At $275k (35% career bracket), Roth keeps $65.00 versus $78.41 in early retirement and $74.52 with Social Security.
+Adding a 35-year career Social Security benefit of $42,009/year leaves $72,991/year to withdraw from the IRA. Even as Social Security taxation phases in, **Traditional IRA (Age 67+ With FRA Social Security)** keeps **$79.33** per $100 (a 20.7% incremental tax rate), still ahead of Roth's $78.00. At $275k (35% career bracket), Roth keeps $65.00 versus $78.41 in early retirement and $74.49 with Social Security.
 
 Social Security narrows the Traditional rate advantage, yet it does not reverse it on its own. The math swings toward Roth mainly when steady outside ordinary income fills your standard deduction and lower brackets first. Common examples include a large company pension, substantial rental income, or deferred compensation.
 

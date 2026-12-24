@@ -1,8 +1,8 @@
 ## Key Takeaways
 
-* **Row-by-row spreadsheets and fixed-bracket sweeps leave $788,000 to $918,000 on the table**: Across a 35-year retirement starting at age 60, working backward from age 95 finishes at **$4,727,843** in after-tax estate value versus **$3,809,372** with $0 early conversions and **$3,885,985** under a single-bracket gross-estate sweep.
-* **Testing one fixed tax bracket for every year misses real retirement phases**: A planner that picks one constant ceiling to maximize raw gross balances chooses the tiny 10% bracket ($57,000), leaves $1,950,463 in a pre-tax IRA, and triggers $42,247 in Medicare Income-Related Monthly Adjustment Amount (IRMAA) surcharges.
-* **Paying fewer total tax dollars can still leave you poorer**: Filling the 22% bracket every year cuts cumulative tax and healthcare bills to $789,054, yet forfeits $109,901 in pre-65 Affordable Care Act (ACA) credits and finishes **$788,476** behind the backward model.
+* **Row-by-row spreadsheets and fixed-bracket sweeps leave $794,000 to $922,000 on the table**: Across a 35-year retirement starting at age 60, working backward from age 95 finishes at **$4,722,655** in after-tax estate value versus **$3,800,771** with $0 early conversions and **$3,877,388** under a single-bracket gross-estate sweep.
+* **Testing one fixed tax bracket for every year misses real retirement phases**: A planner that picks one constant ceiling to maximize raw gross balances chooses the tiny 10% bracket ($57,000), leaves $1,949,614 in a pre-tax IRA, and triggers $46,102 in Medicare Income-Related Monthly Adjustment Amount (IRMAA) surcharges.
+* **Paying fewer total tax dollars can still leave you poorer**: Filling the 22% bracket every year cuts cumulative tax and healthcare bills to $792,678, yet forfeits $109,901 in pre-65 Affordable Care Act (ACA) credits and finishes **$794,492** behind the backward model.
 * **Use conversion models to pick your annual bracket target, then finalize dollars each December**: Grid spacing shifts exact dollar estimates near sharp tax cliffs, so treat model output as a target bracket ceiling verified against actual year-to-date income.
 
 ## Why Retirement Withdrawals Break Spreadsheet Logic
@@ -66,14 +66,14 @@ The chart below plots annual MAGI (vertical axis) from age 60 to age 95 (horizon
 
 Each strategy reacts differently to those three retirement milestones:
 
-* **Taxable-First Spreadsheet ($0 early conversions)**: Spends down the $350,000 taxable cushion first, keeping income low enough to collect **$98,841** in pre-65 ACA credits. Once untouched Traditional dollars compound at a 5% real return until age 75, forced RMDs peak at **$213,856/year** and push MAGI to **$355,641**. That surge crosses both IRMAA Tier 1 ($218,000) and Tier 2 ($274,000), adding **$42,247** in lifetime Medicare surcharges.
-* **Uniform Bracket-Sweep Planner (Gross Estate Goal)**: Tests every federal bracket ceiling from 0% upward across ages 60–74 and selects the **10% bracket ($57,000 gross ceiling)** to maximize raw ending dollars. It captures **$112,380** in ACA credits and converts just **$91,067** total. That choice leaves **$1,950,463** in the Traditional IRA at age 95, pushes peak RMDs to **$217,322** (peak MAGI **$360,931**), triggers **$42,247** in IRMAA, and finishes with **$0** in Roth.
-* **Greedy 1-Year Spreadsheet (fill 22% bracket)**: Locks MAGI at **$243,600** (the top of the 22% married bracket) every pre-RMD year. That line runs straight above both the $86,560 ACA cliff and the $218,000 IRMAA cliff, collecting **$0** in ACA subsidies and paying **$16,838** in Medicare surcharges.
+* **Taxable-First Spreadsheet ($0 early conversions)**: Spends down the $350,000 taxable cushion first, keeping income low enough to collect **$98,841** in pre-65 ACA credits. Once untouched Traditional dollars compound at a 5% real return until age 75, forced RMDs peak at **$213,761/year** and push MAGI to **$355,281**. That surge crosses both IRMAA Tier 1 ($218,000) and Tier 2 ($274,000), adding **$46,102** in lifetime Medicare surcharges.
+* **Uniform Bracket-Sweep Planner (Gross Estate Goal)**: Tests every federal bracket ceiling from 0% upward across ages 60–74 and selects the **10% bracket ($57,000 gross ceiling)** to maximize raw ending dollars. It captures **$112,380** in ACA credits and converts just **$91,067** total. That choice leaves **$1,949,614** in the Traditional IRA at age 95, pushes peak RMDs to **$217,227** (peak MAGI **$360,571**), triggers **$46,102** in IRMAA, and finishes with **$0** in Roth.
+* **Greedy 1-Year Spreadsheet (fill 22% bracket)**: Locks MAGI at **$243,600** (the top of the 22% married bracket) every pre-RMD year. That line runs straight above both the $86,560 ACA cliff and the $218,000 IRMAA cliff, collecting **$0** in ACA subsidies and paying **$18,374** in Medicare surcharges.
 * **Two-Stage Bellman DP Model**: Works backward from age 95 so target income shifts cleanly across every phase:
     1. **Ages 60–62 (400% FPL boundary)**: Converts $43,811 to $47,695 per year while parking MAGI at **$86,558** ($2 below the $86,560 cliff), capturing **$19,379/year** in ACA credits.
     2. **Ages 63–64 (Silver Cost-Sharing Reduction (CSR) band and Medicare lookback)**: Drops MAGI to **$42,318** at age 63 and **$33,930** at age 64. That captures **$25,298** and **$26,467** in low-deductible ACA credits (**$109,901** total pre-65) while keeping age-63 and age-64 tax returns clean for Medicare's 2-year lookback at ages 65 and 66.
     3. **Ages 65–74 (Medicare pre-RMD window)**: Once ACA coverage ends at age 65, conversions ramp up to **$217,998** of MAGI ($2 below IRMAA Tier 1), converting $76,098 to $156,798 per year with **$0** in lifetime IRMAA surcharges.
-    4. **Age 75+ (RMD window)**: After shifting **$2,888,179** into tax-free Roth accounts, peak forced RMDs fall **71.1%**, from $213,856 down to **$61,781**.
+    4. **Age 75+ (RMD window)**: After shifting **$2,887,707** into tax-free Roth accounts, peak forced RMDs fall **71.2%**, from $213,761 down to **$61,591**.
 
 Adapting your target bracket to each phase—instead of using one rule for 15 straight years—captures six-figure healthcare subsidies early and still clears out the future RMD tax spike.
 
@@ -85,28 +85,28 @@ Most retirees assume the best conversion plan is the one with the smallest lifet
 
 {{chart:cumulative_tax_and_healthcare_outlays}}
 
-The curve at the very bottom belongs to the **Greedy 22%-Fill** spreadsheet, which pays **$789,054** in cumulative tax and healthcare bills. The **Two-Stage Bellman DP Model** finishes higher in raw outlays at **$990,073**, while **Uniform Bracket-Sweep** reaches **$1,247,991** and **Taxable-First** reaches **$1,256,449**.
+The curve at the very bottom belongs to the **Greedy 22%-Fill** spreadsheet, which pays **$792,678** in cumulative tax and healthcare bills. The **Two-Stage Bellman DP Model** finishes higher in raw outlays at **$991,831**, while **Uniform Bracket-Sweep** reaches **$1,253,238** and **Taxable-First** reaches **$1,261,698**.
 
-At first glance, paying **$201,019** more in cumulative bills than the Greedy 22% rule looks like a loss. In reality, the backward model finishes **$788,476 richer** in after-tax wealth.
+At first glance, paying **$199,153** more in cumulative bills than the Greedy 22% rule looks like a loss. In reality, the backward model finishes **$794,492 richer** in after-tax wealth.
 
-Why? Holding MAGI below 400% FPL from ages 60 to 64 kept **$109,901** of ACA subsidies inside the portfolio instead of sending that cash to an insurer. Those preserved dollars compounded at a 5% real return for decades, allowing the backward model to convert **$2,888,179** of grown Traditional balances instead of **$2,389,878**. Minimizing raw, undiscounted tax bills is the wrong target; maximizing after-tax wealth is what funds retirement.
+Why? Holding MAGI below 400% FPL from ages 60 to 64 kept **$109,901** of ACA subsidies inside the portfolio instead of sending that cash to an insurer. Those preserved dollars compounded at a 5% real return for decades, allowing the backward model to convert **$2,887,707** of grown Traditional balances instead of **$2,389,878**. Minimizing raw, undiscounted tax bills is the wrong target; maximizing after-tax wealth is what funds retirement.
 
-### 2. +$918,471 (+24.1%) Over $0 Conversions and +$841,858 (+21.7%) Over Gross-Estate Sweeps
+### 2. +$921,884 (+24.3%) Over $0 Conversions and +$845,267 (+21.8%) Over Gross-Estate Sweeps
 
 To measure true spendable and inheritable wealth, the final chart tracks net after-tax estate value (vertical axis, log scale) from age 60 through age 95 (horizontal axis). Remaining Traditional IRA dollars are discounted by the couple's 24% heir tax rate, while Roth dollars receive the value of 10 years of tax-free post-death compounding.
 
 {{chart:after_tax_wealth_trajectories}}
 
-All four curves sit tightly clustered through the early 60s before pulling apart in the couple's 70s and 80s. The **Two-Stage Bellman DP Model** climbs steadily to **$4,727,843** at age 95. That finishes **$918,471 (+24.1%)** ahead of Taxable-First (**$3,809,372**), **$841,858 (+21.7%)** ahead of Uniform Bracket-Sweep (**$3,885,985**), and **$788,476 (+20.0%)** ahead of Greedy 22% Fill (**$3,939,367**).
+All four curves sit tightly clustered through the early 60s before pulling apart in the couple's 70s and 80s. The **Two-Stage Bellman DP Model** climbs steadily to **$4,722,655** at age 95. That finishes **$921,884 (+24.3%)** ahead of Taxable-First (**$3,800,771**), **$845,267 (+21.8%)** ahead of Uniform Bracket-Sweep (**$3,877,388**), and **$794,492 (+20.2%)** ahead of Greedy 22% Fill (**$3,928,163**).
 
 | Strategy | Pre-65 ACA Subsidies | Lifetime IRMAA Surcharges | Peak Forced RMD | Age-95 Roth Balance | Age-95 Net After-Tax Value |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Taxable-First ($0 Conversions)** | $98,841 | $42,247 | $213,856 | $0 | $3,809,372 |
-| **Uniform Bracket-Sweep (Gross Estate Goal)** | $112,380 | $42,247 | $217,322 | $0 | $3,885,985 |
-| **Greedy 1-Year (22% Bracket Fill)** | $0 | $16,838 | $0 | $3,511,615 | $3,939,367 |
-| **Two-Stage Bellman DP Model** | **$109,901** | **$0** | **$61,781** | **$4,214,476** | **$4,727,843** |
+| **Taxable-First ($0 Conversions)** | $98,841 | $46,102 | $213,761 | $0 | $3,800,771 |
+| **Uniform Bracket-Sweep (Gross Estate Goal)** | $112,380 | $46,102 | $217,227 | $0 | $3,877,388 |
+| **Greedy 1-Year (22% Bracket Fill)** | $0 | $18,374 | $0 | $3,501,628 | $3,928,163 |
+| **Two-Stage Bellman DP Model** | **$109,901** | **$0** | **$61,591** | **$4,209,852** | **$4,722,655** |
 
-Both passive approaches—skipping conversions entirely or locking into a single 10% bracket ceiling—leave roughly $842,000 to $918,000 behind. Even an aggressive 22% fill sacrifices nearly $788,500 by ignoring pre-65 ACA healthcare cliffs and Medicare's 2-year lookback.
+Both passive approaches—skipping conversions entirely or locking into a single 10% bracket ceiling—leave roughly $845,000 to $922,000 behind. Even an aggressive 22% fill sacrifices nearly $794,500 by ignoring pre-65 ACA healthcare cliffs and Medicare's 2-year lookback.
 
 ## Choosing Your Modeling Objective: You vs. Heirs vs. 100% Roth
 
@@ -114,11 +114,11 @@ Working backward from age 95 requires one value judgment: what is an unspent dol
 
 I ran this exact Colorado couple across all three objectives—and also tested a lower 12% heir tax bracket—to show how your goal changes conversion volume:
 
-* **1. Your Lifetime Portfolio (ignore heir taxes)**: Counts every ending dollar equally (`Traditional + Roth + Taxable`), with zero heir tax discount and zero post-death Roth bonus. Even on this pure gross-balance yardstick, working backward from age 95 still converts **$1,291,758** after age 65 to shrink RMD taxes and IRMAA. It finishes at **$4,442,084** gross (**$172,067** ahead of $0 conversions and **$87,988** ahead of the Uniform Bracket-Sweep Planner's $4,354,096), split across $1,378,609 Traditional, $1,734,495 Roth, and $1,328,981 Taxable.
-* **2. After-Tax Wealth to Heirs (default)**: Weighs your conversion tax rate today against your configured **Heir tax rate** plus 10 years of tax-free Roth growth after death. At a 24% heir rate, converting **$2,888,179** produces **$4,727,843** in after-tax heir value. Drop the heir rate to 12% and the model eases back to **$2,218,944** converted (**$4,509,777** after-tax), leaving $603,925 Traditional, $3,624,898 Roth, and $139,626 Taxable rather than paying 22%–24% today to save heirs 12% later.
-* **3. Tax-Free Roth Bequest**: Prioritizes leaving zero pre-tax IRA tax liability regardless of how low your heirs' bracket is. Even at a 12% heir rate, selecting this goal converts **$2,866,510** so Traditional ends at **$0** and heirs inherit **$4,214,470** in 100% tax-free Roth accounts.
+* **1. Your Lifetime Portfolio (ignore heir taxes)**: Counts every ending dollar equally (`Traditional + Roth + Taxable`), with zero heir tax discount and zero post-death Roth bonus. Even on this pure gross-balance yardstick, working backward from age 95 still converts **$1,291,589** after age 65 to shrink RMD taxes and IRMAA. It finishes at **$4,436,541** gross (**$175,328** ahead of $0 conversions and **$91,246** ahead of the Uniform Bracket-Sweep Planner's $4,345,295), split across $1,378,578 Traditional, $1,732,267 Roth, and $1,325,697 Taxable.
+* **2. After-Tax Wealth to Heirs (default)**: Weighs your conversion tax rate today against your configured **Heir tax rate** plus 10 years of tax-free Roth growth after death. At a 24% heir rate, converting **$2,887,707** produces **$4,722,655** in after-tax heir value. Drop the heir rate to 12% and the model eases back to **$2,215,836** converted (**$4,505,032** after-tax), leaving $606,166 Traditional, $3,617,802 Roth, and $140,424 Taxable rather than paying 22%–24% today to save heirs 12% later.
+* **3. Tax-Free Roth Bequest**: Prioritizes leaving zero pre-tax IRA tax liability regardless of how low your heirs' bracket is. Even at a 12% heir rate, selecting this goal converts **$2,866,689** so Traditional ends at **$0** and heirs inherit **$4,209,845** in 100% tax-free Roth accounts.
 
-Even if you ignore heir taxes completely, shifting target brackets between ACA years and Medicare years still beats a single-bracket gross-estate sweep by **$87,988**.
+Even if you ignore heir taxes completely, shifting target brackets between ACA years and Medicare years still beats a single-bracket gross-estate sweep by **$91,246**.
 
 ## Why Calculators Differ: The Digital-Photo Grid Analogy
 

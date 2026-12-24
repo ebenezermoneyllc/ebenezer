@@ -512,10 +512,10 @@ def test_projections_wealth_cones_scale_haircut_and_capex_crud(
           doc.getElementById("haircut-select")?.value === "0%" &&
           doc.getElementById("projections-override-bar") === null;
 
-        // Verify 2026 FPL ($15,960 / $21,640), IRMAA ($1,052 / $6,358), and $47,000 MFJ 401(k) in tax assumptions panel
+        // Verify 2026 FPL ($15,960 / $21,640), Medicare base ($2,434.80), IRMAA ($1,148 / $6,936), $49,000 MFJ 401(k), and $8,750 HSA Family in tax assumptions panel
         const taxAssumptionsTxt = doc.querySelector(".tax-assumptions-panel")?.textContent || "";
         checks.taxAssumptionsStatutoryParity =
-          ["$15,960", "$21,640", "$1,052", "$6,358", "$47,000"].every((t) => taxAssumptionsTxt.includes(t));
+          ["$15,960", "$21,640", "$2,434.80", "$1,148", "$6,936", "$49,000", "$8,750"].every((t) => taxAssumptionsTxt.includes(t));
 
         // Big Purchases accordion + #capex-edit-dialog (`[data-close-dialog]`, Add, Edit, Pause, Delete from dialog & row)
         const capexAcc = doc.getElementById("capex-accordion");

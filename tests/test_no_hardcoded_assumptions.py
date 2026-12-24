@@ -938,14 +938,20 @@ def test_statutory_2026_tax_reference_capex_active_delta_scorecard_and_js_zero_f
     from ebenezer.finance.tax_engine import get_tax_assumptions_reference
 
     ref = get_tax_assumptions_reference(2026)
-    assert ref["retirement"]["contribution_limits"]["401k_married_joint"] == 47_000.0
-    assert ref["retirement"]["contribution_limits"]["401k_catchup_50_plus"] == 7_500.0
+    assert ref["retirement"]["contribution_limits"]["401k_single"] == 24_500.0
+    assert ref["retirement"]["contribution_limits"]["401k_married_joint"] == 49_000.0
+    assert ref["retirement"]["contribution_limits"]["401k_catchup_50_plus"] == 8_000.0
+    assert ref["retirement"]["contribution_limits"]["ira_single"] == 7_500.0
+    assert ref["retirement"]["contribution_limits"]["ira_married_joint"] == 15_000.0
+    assert ref["retirement"]["contribution_limits"]["hsa_single"] == 4_400.0
+    assert ref["retirement"]["contribution_limits"]["hsa_family"] == 8_750.0
     assert ref["capital_loss_limit"]["married_filing_separately"] == 1_500.0
     fpl_48 = ref["healthcare"]["poverty_guidelines"]["contiguous_48"]
     assert fpl_48["1"] == 15_960
     assert fpl_48["1"] + fpl_48["additional_person"] == 21_640
-    assert round(ref["healthcare"]["irmaa_costs_per_person"][0]) == 1_052
-    assert round(ref["healthcare"]["irmaa_costs_per_person"][-1]) == 6_358
+    assert ref["healthcare"]["medicare_base_premium_annual"] == 2_434.80
+    assert round(ref["healthcare"]["irmaa_costs_per_person"][0]) == 1_148
+    assert round(ref["healthcare"]["irmaa_costs_per_person"][-1]) == 6_936
 
     for lbl in RETURN_HAIRCUT_LABELS.values():
         assert "return stress" in lbl

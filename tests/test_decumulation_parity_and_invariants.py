@@ -1196,8 +1196,8 @@ def test_voluntary_conversion_caps_before_inducing_insolvency_and_mc_ruin() -> N
 def test_depleted_year_nontaxable_windfall_conserves_cash_without_double_counting() -> None:
     """
     Regression guard: when a household with `$0` starting portfolio receives a `$30,000`
-    `nontaxable_inflow` against `$60,000` `target_spend` (and `$2,400` Medicare),
-    `actual_spend` equals `$27,600` (not double-counted `$57,600`) and
+    `nontaxable_inflow` against `$60,000` `target_spend` (and `$2,434.80` Medicare),
+    `actual_spend` equals `$27,565.20` (not double-counted `$57,565.20`) and
     `surplus_deposited_taxable` records `$30,000`.
     """
     profile = TaxPlanningProfile(
@@ -1218,8 +1218,8 @@ def test_depleted_year_nontaxable_windfall_conserves_cash_without_double_countin
         profile,
     )
     assert row.depleted is True
-    assert row.actual_spend == pytest.approx(27_600.0, abs=0.01)
-    assert row.shortfall == pytest.approx(32_400.0, abs=0.01)
+    assert row.actual_spend == pytest.approx(27_565.20, abs=0.01)
+    assert row.shortfall == pytest.approx(32_434.80, abs=0.01)
     assert row.surplus_deposited_taxable == pytest.approx(30_000.0, abs=0.01)
     verify_trajectory_invariants([row], profile)
 

@@ -29,6 +29,7 @@ from ebenezer.finance.tax_engine import (
     FILING_STATUS_MARRIED_JOINT,
     FILING_STATUS_MARRIED_SEP,
     FILING_STATUS_HOH,
+    MEDICARE_BASE_PREMIUM,
     STANDARD_DEDUCTION,
     NIIT_RATE,
     calculate_federal_tax,
@@ -368,9 +369,9 @@ def test_single_and_hoh_senior_count_fidelity():
         # 2 ACA members * $10,000 = $20,000 retail ACA premium
         aca_retail = 20000.0
         aca_net = max(0.0, aca_retail - fric_65.aca_subsidy)
-        # Medicare component must be exactly 1 senior base premium ($2,400), NOT 2 ($4,800)
+        # Medicare component must be exactly 1 senior base premium ($2,434.80), NOT 2 ($4,869.60)
         medicare_component = fric_65.health_cost - aca_net
-        assert pytest.approx(medicare_component, 0.01) == 2400.0
+        assert pytest.approx(medicare_component, 0.01) == MEDICARE_BASE_PREMIUM
 
     # In contrast, for Married Filing Jointly (MFJ):
     # Both spouses aged 65+ yields exactly 2 seniors:
@@ -387,8 +388,8 @@ def test_single_and_hoh_senior_count_fidelity():
         market_premium=10000.0,
         spouse_age_diff=0,
     )
-    # 2 seniors * $2,400 = $4,800 base Medicare premium, 0 ACA members
-    assert pytest.approx(fric_mfj_both65.health_cost, 0.01) == 4800.0
+    # 2 seniors * $2,434.80 = $4,869.60 base Medicare premium, 0 ACA members
+    assert pytest.approx(fric_mfj_both65.health_cost, 0.01) == 2.0 * MEDICARE_BASE_PREMIUM
     assert fric_mfj_both65.aca_subsidy == 0.0
 
     # MFJ split-age: Primary is 65, Spouse is 60 (diff = -5) -> exactly 1 senior, 1 ACA
@@ -408,6 +409,6 @@ def test_single_and_hoh_senior_count_fidelity():
     aca_1_member_retail = 10000.0
     aca_1_net = max(0.0, aca_1_member_retail - fric_mfj_split.aca_subsidy)
     medicare_1_senior = fric_mfj_split.health_cost - aca_1_net
-    assert pytest.approx(medicare_1_senior, 0.01) == 2400.0
+    assert pytest.approx(medicare_1_senior, 0.01) == MEDICARE_BASE_PREMIUM
 
 

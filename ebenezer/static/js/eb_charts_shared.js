@@ -303,6 +303,11 @@
     const sbLimits = sb.limits;
     const seniorPhasePct = Math.round(Number(sb.phaseout_rate_per_senior) * 100);
     const hc = taxRef.healthcare;
+    const medBaseVal = Number(hc.medicare_base_premium_annual);
+    const medBaseStr = medBaseVal.toLocaleString(undefined, {
+      minimumFractionDigits: Number.isInteger(medBaseVal) ? 0 : 2,
+      maximumFractionDigits: 2,
+    });
     const pg48 = hc.poverty_guidelines.contiguous_48;
     const fplSingle = Number(pg48["1"]);
     const fplCouple = fplSingle + Number(pg48.additional_person);
@@ -377,7 +382,7 @@
         <div class="tax-assump-card">
           <h4>Medicare &amp; Healthcare Costs (${yr})</h4>
           <ul>
-            <li><strong>Medicare Part B Base:</strong> $${Number(hc.medicare_base_premium_annual).toLocaleString()}/yr per person</li>
+            <li><strong>Medicare Part B Base:</strong> $${medBaseStr}/yr per person</li>
             <li><strong>IRMAA 2-Year Lookback:</strong> Tier 1 starts at $${irmaaMfjT1}k MFJ / $${irmaaSingleT1}k Single &amp; HOH (adds +$${irmaaMinCost.toLocaleString()}/yr per person up to +$${irmaaMaxCost.toLocaleString()}/yr at Tier ${irmaaCosts.length}; MFS jumps to Tier 4/5 surcharges above $${Math.round(Number((hc.irmaa_tiers.married_filing_separately || [109000])[0]) / 1000)}k)</li>
             <li><strong>${yr} Federal Poverty Level:</strong> $${fplSingle.toLocaleString()} (Single) / $${fplCouple.toLocaleString()} (Couple)</li>
             <li><strong>ACA Benchmark Silver:</strong> Capped between ${acaMinPct}% and ${acaMaxPct}% of household income up to 400% FPL ($0 credit on MFS)</li>
