@@ -66,7 +66,7 @@ from ebenezer.finance.beneficiary_sepp_engine import (
 )
 from ebenezer.finance.decumulation_cone_engine import (
     Stage1PolicySurface,
-    resolve_closed_loop_policy_action,
+    resolve_closed_loop_full_policy_action,
 )
 from ebenezer.finance.decumulation_step import (
     execute_annual_decumulation_step,
@@ -297,6 +297,7 @@ def simulate_single_path_decumulation(
     user_timezone: Optional[str] = None,
     policy_surface: Optional[Stage1PolicySurface] = None,
     do_conversions: bool = True,
+    preserve_stepup_schedule: Optional[Dict[int, bool]] = None,
 ) -> SinglePathDecumulationResult:
     """
     Executes a single stochastic decumulation path forward from `retirement_age` to `final_age`
@@ -620,78 +621,57 @@ def simulate_single_path_decumulation(
         y_rmd_ovr = initial_younger_rmd_base if y == 0 else None
         ben_rmd_ovr = initial_ben_rmd_bases if y == 0 else None
         cl_conv: Optional[float] = None
+        cl_trad_spend: Optional[float] = None
+        cl_preserve_stepup = False
         if policy_surface is not None:
-            if y == 0 and (
-                has_yr0_ytd
-                or p_rmd_ovr is not None
-                or y_rmd_ovr is not None
-                or ben_rmd_ovr is not None
-                or initial_primary_emp_rmd_base is not None
-                or initial_younger_emp_rmd_base is not None
-            ):
-                cl_conv, eff_ben_vol = resolve_closed_loop_policy_action(
-                    surface=policy_surface,
-                    acct_state=acct_state,
-                    age=age,
-                    cal_year=cal_year,
-                    final_age=final_age,
-                    profile=profile,
-                    schedules=schedules,
-                    r_trad=r_trad,
-                    r_roth=r_roth,
-                    r_taxable=r_taxable,
-                    lookback_magi=lb_magi,
-                    current_year_spend=current_year_spend,
-                    annual_bond_cash_income=annual_bond_cash_income,
-                    annual_qual_div_income=annual_qual_div_income,
-                    prim_sepp=prim_sepp,
-                    sp_sepp=sp_sepp,
-                    do_conversions=bool(do_conversions),
-                    det_ben_trad_start_bals=det_ben_trad_start_bals,
-                    is_year0=True,
-                    yr0_ytd_overrides={
-                        "primary_rmd_base_override": p_rmd_ovr,
-                        "younger_rmd_base_override": y_rmd_ovr,
-                        "primary_emp_rmd_base_override": initial_primary_emp_rmd_base,
-                        "younger_emp_rmd_base_override": initial_younger_emp_rmd_base,
-                        "ben_rmd_base_overrides": ben_rmd_ovr,
-                        "primary_qcd_ytd": initial_primary_qcd_ytd,
-                        "younger_qcd_ytd": initial_younger_qcd_ytd,
-                        "primary_rmd_ytd": initial_primary_rmd_ytd,
-                        "younger_rmd_ytd": initial_younger_rmd_ytd,
-                        "primary_emp_rmd_ytd": initial_primary_emp_rmd_ytd,
-                        "younger_emp_rmd_ytd": initial_younger_emp_rmd_ytd,
-                        "primary_roth_converted_ytd": initial_primary_roth_converted_ytd,
-                        "younger_roth_converted_ytd": initial_younger_roth_converted_ytd,
-                        "primary_sepp_ytd": p_sepp_ytd_0,
-                        "younger_sepp_ytd": y_sepp_ytd_0,
-                        "realized_ordinary_income_ytd": yr0_realized_ord_ytd,
-                        "apply_ytd_offsets": has_yr0_ytd,
-                    },
+            yr0_ovr_mc = (
+                {
+                    "primary_rmd_base_override": p_rmd_ovr,
+                    "younger_rmd_base_override": y_rmd_ovr,
+                    "primary_emp_rmd_base_override": initial_primary_emp_rmd_base,
+                    "younger_emp_rmd_base_override": initial_younger_emp_rmd_base,
+                    "ben_rmd_base_overrides": ben_rmd_ovr,
+                    "primary_qcd_ytd": initial_primary_qcd_ytd,
+                    "younger_qcd_ytd": initial_younger_qcd_ytd,
+                    "primary_rmd_ytd": initial_primary_rmd_ytd,
+                    "younger_rmd_ytd": initial_younger_rmd_ytd,
+                    "primary_emp_rmd_ytd": initial_primary_emp_rmd_ytd,
+                    "younger_emp_rmd_ytd": initial_younger_emp_rmd_ytd,
+                    "primary_roth_converted_ytd": initial_primary_roth_converted_ytd,
+                    "younger_roth_converted_ytd": initial_younger_roth_converted_ytd,
+                    "primary_sepp_ytd": p_sepp_ytd_0,
+                    "younger_sepp_ytd": y_sepp_ytd_0,
+                    "realized_ordinary_income_ytd": yr0_realized_ord_ytd,
+                    "apply_ytd_offsets": has_yr0_ytd,
+                }
+                if (
+                    y == 0
+                    and (
+                        has_yr0_ytd
+                        or p_rmd_ovr is not None
+                        or y_rmd_ovr is not None
+                        or ben_rmd_ovr is not None
+                        or initial_primary_emp_rmd_base is not None
+                        or initial_younger_emp_rmd_base is not None
+                    )
                 )
-            else:
-                cl_conv, eff_ben_vol = resolve_closed_loop_policy_action(
-                    policy_surface,
-                    acct_state,
-                    age,
-                    cal_year,
-                    final_age,
-                    profile,
-                    schedules,
-                    r_trad,
-                    r_roth,
-                    r_taxable,
-                    lb_magi,
-                    current_year_spend,
-                    annual_bond_cash_income,
-                    annual_qual_div_income,
-                    prim_sepp,
-                    sp_sepp,
-                    bool(do_conversions),
-                    det_ben_trad_start_bals,
-                    y == 0,
+                else None
+            )
+            cl_conv, eff_ben_vol, raw_cl_tw, cl_preserve_stepup = (
+                resolve_closed_loop_full_policy_action(
+                    policy_surface, acct_state, age, cal_year, final_age, profile, schedules,
+                    r_trad, r_roth, r_taxable, lb_magi, current_year_spend,
+                    annual_bond_cash_income, annual_qual_div_income, prim_sepp, sp_sepp,
+                    bool(do_conversions), det_ben_trad_start_bals, y == 0, yr0_ovr_mc,
                 )
+            )
+            cl_trad_spend = raw_cl_tw if raw_cl_tw > 0.0 else None
         else:
+            cl_preserve_stepup = bool(
+                preserve_stepup_schedule.get(age, False)
+                if preserve_stepup_schedule is not None
+                else False
+            )
             raw_ben_vol = schedules.ben_trad_withdrawal_at_age(age)
             if (
                 raw_ben_vol > 0.0
@@ -714,7 +694,9 @@ def simulate_single_path_decumulation(
             lookback_magi=lb_magi,
             sepp_limit=sepp_limit,
             planned_conversion=cl_conv,
+            planned_trad_withdrawal=cl_trad_spend,
             planned_ben_trad_withdrawal=eff_ben_vol,
+            preserve_taxable_for_stepup=cl_preserve_stepup,
             target_spend_override=current_year_spend,
             taxable_interest=annual_bond_cash_income,
             taxable_qualified_dividends=annual_qual_div_income,

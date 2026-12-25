@@ -3,7 +3,7 @@ Shared Bellman dynamic programming state helpers and Flexible Spending Guardrail
 for multi-account decumulation optimization.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 import math
 from typing import Any, Callable, Dict, Optional, Tuple, Union
@@ -18,6 +18,7 @@ from ebenezer.config import (
     DEFAULT_OPTIMIZATION_GOAL,
     DecumulationKeys,
     InvalidInputError,
+    OPTIMIZATION_GOAL_HEIRS,
     OPTIMIZATION_GOAL_ROTH_BEQUEST,
     OPTIMIZATION_GOAL_SELF,
     require_finite_float,
@@ -68,9 +69,11 @@ __all__ = [
     "TightDpGridEnvelopes",
     "VALID_DP_PRECISION_TIERS",
     "build_deterministic_guardrail_swr_schedule",
+    "build_stage1_basis_ratio_schedule",
     "calculate_senior_bonus",
     "compute_guardrail_target_spend",
     "compute_next_guardrail_swr",
+    "compute_retiree_effective_tax_rate",
     "compute_tight_dp_grid_envelopes",
     "get_registered_dp_tensor_cache_providers",
     "get_rmd_factor",
@@ -398,10 +401,18 @@ def compute_tight_dp_grid_envelopes(
     peak_w = sim_w
     peak_r = r_init
 
-    # 3) Reachable Taxable / Cash trajectory (covering both immediate and deferred Beneficiary draws)
+    # 3) Reachable Taxable / Cash trajectory (covering both immediate and deferred Beneficiary draws,
+    # plus IRC §1014 step-up Taxable preservation under `optimization_goal == "heirs"`).
     sim_cash_pooled = c_init + init_ben_total
     sim_cash_deferred = c_init
     sim_ben_deferred = dict(ben_bal_map)
+    track_stepup_cash = bool(
+        do_conversions
+        and profile.optimization_goal == OPTIMIZATION_GOAL_HEIRS
+        and (c_init > 0.0 or init_ben_total > 0.0)
+    )
+    sim_cash_stepup = c_init
+    sim_noncash_stepup = t_init + r_init + init_ben_total
     peak_cash_reachable = c_init + init_ben_total
 
     ytd_off_p0 = max(0.0, float(initial_primary_rmd_ytd) + float(initial_primary_qcd_ytd))
@@ -700,10 +711,24 @@ def compute_tight_dp_grid_envelopes(
             ),
         )
         rem_ben_deferred = sum(sim_ben_deferred.values())
+        if track_stepup_cash:
+            nc_grown = sim_noncash_stepup * (1.0 + yr_r_sleeve_max)
+            mand_nc_to_cash = min(nc_grown, rmd_cash_inflow + sepp_cash_yr + ben_mandatory_yr)
+            nc_after_mand = max(0.0, nc_grown - mand_nc_to_cash - yr_qcd_tot)
+            net_spend_need = max(0.0, yr_spend - yr_inflow - mand_nc_to_cash)
+            nc_spend_cover = min(nc_after_mand, net_spend_need)
+            sim_noncash_stepup = max(0.0, nc_after_mand - nc_spend_cover)
+            cash_spill = max(0.0, net_spend_need - nc_spend_cover)
+            excess_mand_in = max(0.0, yr_inflow + mand_nc_to_cash - yr_spend)
+            sim_cash_stepup = min(
+                max(sim_w, c_init + init_ben_total),
+                max(0.0, sim_cash_stepup * (1.0 + yr_r_sleeve_max) + excess_mand_in - cash_spill),
+            )
         peak_cash_reachable = max(
             peak_cash_reachable,
             sim_cash_pooled,
             sim_cash_deferred + rem_ben_deferred,
+            sim_cash_stepup if track_stepup_cash else 0.0,
         )
 
     wealth_bound = quantize_dp_ceiling(
@@ -749,17 +774,93 @@ def compute_tight_dp_grid_envelopes(
     )
 
 
+def compute_retiree_effective_tax_rate(rows: Sequence[Any]) -> float:
+    """
+    Computes the household's baseline retirement effective income tax rate
+    `min(0.37, max(0.0, sum(fed_tax + state_tax) / sum(magi)))` across `rows`
+    (`0.0` when `rows` is empty or `sum(magi) <= 1.0`).
+    """
+    if not rows:
+        return 0.0
+    total_inc_tax = 0.0
+    total_magi = 0.0
+    for r in rows:
+        if isinstance(r, Mapping):
+            fed = float(r[DecumulationKeys.FED_TAX])
+            st = float(r[DecumulationKeys.STATE_TAX])
+            mg = float(r[DecumulationKeys.MAGI])
+        else:
+            fed = float(r.fed_tax)
+            st = float(r.state_tax)
+            mg = float(r.magi)
+        total_inc_tax += fed + st
+        total_magi += mg
+    if total_magi <= 1.0:
+        return 0.0
+    return float(min(0.37, max(0.0, total_inc_tax / total_magi)))
+
+
+def build_stage1_basis_ratio_schedule(
+    start_index: int,
+    end_index: int,
+    initial_basis_ratio: float,
+    real_return: Union[float, Mapping[int, float]],
+    inflation_rate: float = 0.0,
+    *,
+    y_int_eff: Union[float, Mapping[int, float]] = 0.0,
+    y_div_eff: Union[float, Mapping[int, float]] = 0.0,
+) -> Dict[int, float]:
+    """
+    Builds a scale-invariant 1D Taxable cost-basis ratio schedule `b_ratio[idx]` across
+    `[start_index, end_index)` evolving reinvested taxable yield and real-dollar basis deflation:
+        `b_next = (b_curr + y_int_eff + y_div_eff) / (max(1e-6, 1 + r_tax_eff) * (1 + max(0, pi)))`
+    Capped at `1.0` when `r_tax_eff >= 0.0 and b_curr <= 1.0`, while preserving underwater
+    IRC §1012 cost basis (`> 1.0`) across negative-return drawdowns (`r_tax_eff < 0.0`).
+    """
+    s_idx = require_int(start_index, "start_index")
+    e_idx = require_int(end_index, "end_index")
+    if s_idx >= e_idx:
+        raise InvalidInputError(
+            f"start_index ({s_idx}) must be strictly less than end_index ({e_idx})."
+        )
+    b_cur = require_finite_float(initial_basis_ratio, "initial_basis_ratio", min_value=0.0)
+    inf_val = require_finite_float(inflation_rate, "inflation_rate")
+    inf_fac = 1.0 + max(0.0, inf_val)
+
+    def _lookup_step_val(src: Union[float, Mapping[int, float]], idx: int, label: str, *, min_v: Optional[float] = None) -> float:
+        if isinstance(src, Mapping):
+            if idx not in src:
+                raise InvalidInputError(f"{label} mapping is missing required index {idx}.")
+            return require_finite_float(src[idx], f"{label}[{idx}]", min_value=min_v)
+        return require_finite_float(src, label, min_value=min_v)
+
+    schedule: Dict[int, float] = {s_idx: float(b_cur)}
+    for idx in range(s_idx, e_idx - 1):
+        r_k = _lookup_step_val(real_return, idx, "real_return")
+        yi_k = _lookup_step_val(y_int_eff, idx, "y_int_eff", min_v=0.0)
+        yd_k = _lookup_step_val(y_div_eff, idx, "y_div_eff", min_v=0.0)
+        denom = max(1e-6, 1.0 + r_k) * inf_fac
+        b_next = max(0.0, (b_cur + yi_k + yd_k) / denom)
+        if r_k >= 0.0 and b_cur <= 1.0:
+            b_next = min(1.0, b_next)
+        b_cur = b_next
+        schedule[idx + 1] = float(b_cur)
+    return schedule
+
+
 def resolve_dp_terminal_valuation(
     real_return: float,
     legacy_tax_rate: float,
     optimization_goal: str = DEFAULT_OPTIMIZATION_GOAL,
+    *,
+    retiree_eff_tax_rate: float = 0.0,
 ) -> Tuple[str, float, float]:
     """
     Resolves Bellman DP terminal valuation parameters `(eff_goal, dp_trad_tax_rate, dp_roth_factor)`.
 
-    - `'self'`: `dp_trad_tax_rate = 0.0`, `dp_roth_factor = 1.0` -> `T + R + C` (maximizes your own
-      lifetime spendable wealth and minimizes lifetime tax/RMD/ACA/IRMAA friction with zero post-death
-      10-year Roth heir bonus and zero heir tax discount).
+    - `'self'` (Option A): `dp_trad_tax_rate = retiree_eff_tax_rate`, `dp_roth_factor = 1.0`
+      (maximizes Ending Spendable Value net of the retiree's own baseline retirement effective
+      income tax rate with `1.0x` Roth, zero post-death heir bonus, and zero estate tax).
     - `'heirs'`: `dp_trad_tax_rate = legacy_tax_rate`, `dp_roth_factor = roth_inheritance_value_factor(...)`.
     - `'roth_bequest'`: `dp_trad_tax_rate = max(legacy_tax_rate, ROTH_BEQUEST_TRAD_PENALTY)`,
       `dp_roth_factor = roth_inheritance_value_factor(...)`.
@@ -769,8 +870,11 @@ def resolve_dp_terminal_valuation(
     leg_val = require_finite_float(
         legacy_tax_rate, "legacy_tax_rate", min_value=0.0, max_value=1.0
     )
+    ret_val = require_finite_float(
+        retiree_eff_tax_rate, "retiree_eff_tax_rate", min_value=0.0, max_value=1.0
+    )
     if eff_goal == OPTIMIZATION_GOAL_SELF:
-        return eff_goal, 0.0, 1.0
+        return eff_goal, ret_val, 1.0
     if eff_goal == OPTIMIZATION_GOAL_ROTH_BEQUEST:
         dp_trad_tax_rate = max(leg_val, ROTH_BEQUEST_TRAD_PENALTY)
         dp_roth_factor = float(roth_inheritance_value_factor(r_val, dp_trad_tax_rate, years=10))

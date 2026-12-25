@@ -16,98 +16,56 @@ import threading
 from typing import Any, Callable, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 from ebenezer.config import (
-    ACCOUNT_TYPE_ROTH,
-    CALC_DEFAULT_CHANGE_CAP_LOWER,
-    CALC_DEFAULT_CHANGE_CAP_UPPER,
-    CALC_DEFAULT_INFLATION_RATE,
-    CALC_DEFAULT_SWR_ADJUSTMENT,
-    CALC_DEFAULT_WITHDRAWAL_FLOOR,
-    DEFAULT_BOND_REAL_RETURN_PCT,
-    DEFAULT_BOND_VOLATILITY_PCT,
-    DEFAULT_CASH_REAL_RETURN_PCT,
-    DEFAULT_CASH_VOLATILITY_PCT,
-    DEFAULT_MC_SEED,
-    DEFAULT_OPTIMIZATION_GOAL,
-    DecumulationKeys,
+    ACCOUNT_TYPE_ROTH, CALC_DEFAULT_CHANGE_CAP_LOWER, CALC_DEFAULT_CHANGE_CAP_UPPER,
+    CALC_DEFAULT_INFLATION_RATE, CALC_DEFAULT_SWR_ADJUSTMENT, CALC_DEFAULT_WITHDRAWAL_FLOOR,
+    DEFAULT_BOND_REAL_RETURN_PCT, DEFAULT_BOND_VOLATILITY_PCT, DEFAULT_CASH_REAL_RETURN_PCT,
+    DEFAULT_CASH_VOLATILITY_PCT, DEFAULT_MC_SEED, DEFAULT_OPTIMIZATION_GOAL, DecumulationKeys,
+    OPTIMIZATION_GOAL_SELF,
 )
 from ebenezer.progress_tracker import OperationCancelledError, check_progress_cancelled
 from ebenezer.finance.asset_location import (
-    ASSET_LOCATION_MODE_UNIFORM,
-    normalize_asset_location_mode,
+    ASSET_LOCATION_MODE_UNIFORM, normalize_asset_location_mode,
 )
 from ebenezer.finance.decumulation_models import (
-    AccountState,
-    AnnualTrajectoryRow,
-    BeneficiaryAccountSpec,
-    RetirementSchedules,
-    StochasticDecumulationConeResult,
-    TaxPlanningProfile,
-    filter_active_expiring_beneficiary_trad,
-    has_active_expiring_beneficiary_trad,
-    normalize_age_qcd_schedule,
-    normalize_age_schedule,
+    AccountState, AnnualTrajectoryRow, BeneficiaryAccountSpec, RetirementSchedules,
+    StochasticDecumulationConeResult, TaxPlanningProfile, filter_active_expiring_beneficiary_trad,
+    has_active_expiring_beneficiary_trad, normalize_age_qcd_schedule, normalize_age_schedule,
     validate_guardrail_params,
 )
 from ebenezer.finance.beneficiary_sepp_engine import compute_year0_ytd_step_context
 from ebenezer.finance.decumulation_cone_engine import Stage1PolicySurface
 from ebenezer.finance.naive_decumulation import simulate_naive_bridge_withdrawal
 from ebenezer.finance.dp_common import (
-    DP_PRECISION_HIGH,
-    DP_PRECISION_NOT_APPLICABLE,
-    DP_PRECISION_STANDARD,
-    build_deterministic_guardrail_swr_schedule,
-    compute_guardrail_target_spend,
-    compute_tight_dp_grid_envelopes,
-    normalize_dp_precision,
-    normalize_spending_policy,
-    quantize_dp_ceiling,
-    register_dp_tensor_cache_providers,
-    resolve_dp_precision_config,
-    resolve_dp_terminal_valuation,
-    resolve_guardrail_year_spend,
+    DP_PRECISION_HIGH, DP_PRECISION_NOT_APPLICABLE, DP_PRECISION_STANDARD,
+    build_deterministic_guardrail_swr_schedule, compute_guardrail_target_spend,
+    compute_retiree_effective_tax_rate, compute_tight_dp_grid_envelopes,
+    normalize_dp_precision, normalize_spending_policy, quantize_dp_ceiling,
+    register_dp_tensor_cache_providers, resolve_dp_precision_config,
+    resolve_dp_terminal_valuation, resolve_guardrail_year_spend,
 )
 from ebenezer.finance import dp_stage1_tensor
 from ebenezer.finance.dp_stage1_tensor import solve_backward_induction
 from ebenezer.finance.dp_beneficiary_window import (
-    BeneficiaryWindow4DResult,
-    WindowYearSpec,
-    compute_beneficiary_4d_grid_bounds,
+    BeneficiaryWindow4DResult, WindowYearSpec, compute_beneficiary_4d_grid_bounds,
     solve_beneficiary_window_4d,
 )
 from ebenezer.finance.dp_backward_optimizer import run_tube_solve_withdrawal
 from ebenezer.finance.stochastic_tax_engine import simulate_stochastic_decumulation_cone
 from ebenezer.finance.tax_engine import (
-    DEFAULT_LEGACY_TAX_RATE,
-    FILING_STATUS_MARRIED_JOINT,
-    ROTH_PENALTY_FREE_AGE,
-    OwnerSeppSchedule,
-    ScheduleADeductionInputs,
-    build_owner_sepp_schedules,
-    calculate_beneficiary_rmd_divisor,
-    normalize_filing_status,
+    DEFAULT_LEGACY_TAX_RATE, FILING_STATUS_MARRIED_JOINT, ROTH_PENALTY_FREE_AGE,
+    OwnerSeppSchedule, ScheduleADeductionInputs, build_owner_sepp_schedules,
+    calculate_beneficiary_rmd_divisor, normalize_filing_status,
 )
 
 __all__ = [
-    "BEN4D_HIGH_CACHE",
-    "BEN4D_STANDARD_CACHE",
-    "BoundedSingleFlightLruCache",
-    "CacheStats",
-    "STAGE1_HIGH_CACHE",
-    "STAGE1_STANDARD_CACHE",
-    "SingleFlightState",
-    "WORKING_SEAM_ANCHOR_CACHE",
-    "build_quantized_ben4d_request",
-    "build_quantized_stage1_request",
-    "cached_retirement_solve",
-    "cached_stochastic_cone",
-    "clear_all_decumulation_caches",
-    "get_stage1_cache_stats",
-    "resolve_cached_ben4d_window",
-    "resolve_cached_stage1_surface",
-    "resolve_cached_working_seam_anchor",
-    "resolve_effective_retirement_dp_precision",
-    "resolve_retirement_policy_surface",
-    "single_flight_lru_cache",
+    "BEN4D_HIGH_CACHE", "BEN4D_STANDARD_CACHE", "BoundedSingleFlightLruCache", "CacheStats",
+    "STAGE1_HIGH_CACHE", "STAGE1_STANDARD_CACHE", "SingleFlightState",
+    "WORKING_SEAM_ANCHOR_CACHE", "build_quantized_ben4d_request",
+    "build_quantized_stage1_request", "cached_retirement_solve", "cached_stochastic_cone",
+    "clear_all_decumulation_caches", "get_stage1_cache_stats", "resolve_cached_ben4d_window",
+    "resolve_cached_stage1_surface", "resolve_cached_working_seam_anchor",
+    "resolve_effective_retirement_dp_precision", "resolve_retirement_policy_surface",
+    "resolve_stage1_retiree_eff_tax_rate", "single_flight_lru_cache",
 ]
 
 CacheStats = namedtuple("CacheStats", ["hits", "misses", "maxsize", "currsize"])
@@ -538,6 +496,11 @@ def build_quantized_stage1_request(
     q_real_return = round(float(stage1_kwargs["real_return"]), 6)
     q_inflation = round(float(stage1_kwargs["inflation_rate"]), 6)
     q_legacy_tax = round(float(stage1_kwargs["legacy_tax_rate"]), 6)
+    q_ret_eff_tax = (
+        round(max(0.0, min(0.37, float(stage1_kwargs.get("retiree_eff_tax_rate", 0.0)))), 3)
+        if opt_goal == OPTIMIZATION_GOAL_SELF
+        else 0.0
+    )
     raw_rhf = stage1_kwargs.get("roth_heir_factor")
     q_roth_heir = round(float(raw_rhf), 6) if raw_rhf is not None else None
     q_supp_scalar = max(0.0, _round_quantum(float(stage1_kwargs.get("supplemental_income", 0.0)), 500.0))
@@ -628,6 +591,7 @@ def build_quantized_stage1_request(
         q_inflation,
         opt_goal,
         q_legacy_tax,
+        q_ret_eff_tax,
         q_roth_heir,
         ext_sb,
         p_end,
@@ -697,6 +661,7 @@ def build_quantized_stage1_request(
         "avoid_medicaid": avoid_med,
         "legacy_tax_rate": q_legacy_tax,
         "optimization_goal": opt_goal,
+        "retiree_eff_tax_rate": q_ret_eff_tax,
         "roth_heir_factor": q_roth_heir,
         "grid_max_trad": q_max_trad,
         "grid_max_roth": q_max_roth,
@@ -834,6 +799,7 @@ def build_quantized_ben4d_request(
     roth_heir_factor: Optional[float],
     optimization_goal: Optional[str],
     taxable_basis_pct: float,
+    retiree_eff_tax_rate: float = 0.0,
     initial_roth_contrib_basis: Optional[float] = None,
     net_spend_by_year: Optional[Dict[int, float]] = None,
 ) -> Tuple[Tuple[Any, ...], Dict[str, Any]]:
@@ -891,8 +857,19 @@ def build_quantized_ben4d_request(
     q_yb = round(max(0.0, float(profile.y_bond)), 6) if profile.y_bond is not None else None
     q_yc = round(max(0.0, float(profile.y_cash)), 6) if profile.y_cash is not None else None
     q_yd = round(max(0.0, float(profile.y_stock_div)), 6)
+    q_ret_eff_4d = (
+        round(max(0.0, min(0.37, float(retiree_eff_tax_rate))), 3)
+        if optimization_goal == OPTIMIZATION_GOAL_SELF
+        else 0.0
+    )
+    q_prof_leg = (
+        q_ret_eff_4d
+        if optimization_goal == OPTIMIZATION_GOAL_SELF
+        else round(float(profile.legacy_tax_rate), 6)
+    )
     q_profile = replace(
         profile,
+        legacy_tax_rate=q_prof_leg,
         cash_percent_cash=q_cash_pct,
         taxable_interest_yield_rate=q_yield,
         younger_spouse_trad_share=q_yng_share,
@@ -996,6 +973,7 @@ def build_quantized_ben4d_request(
         tuple(sorted(q_ben_bals.items())),
         tuple(sorted(q_rmd_bases.items())),
         q_leg_rate,
+        q_ret_eff_4d,
         q_rhf,
         optimization_goal,
         q_basis_pct,
@@ -1014,6 +992,7 @@ def build_quantized_ben4d_request(
         "legacy_tax_rate": q_leg_rate,
         "roth_heir_factor": q_rhf,
         "optimization_goal": optimization_goal,
+        "retiree_eff_tax_rate": q_ret_eff_4d,
         "taxable_basis_pct": q_basis_pct,
         "initial_roth_contrib_basis": q_init_rb,
         "net_spend_by_year": dict(q_net_spend_tuple) if q_net_spend_tuple else None,
@@ -1151,6 +1130,7 @@ def resolve_cached_ben4d_window(
     roth_heir_factor: Optional[float],
     optimization_goal: Optional[str],
     taxable_basis_pct: float,
+    retiree_eff_tax_rate: float = 0.0,
     initial_roth_contrib_basis: Optional[float] = None,
     net_spend_by_year: Optional[Dict[int, float]] = None,
     cancel_check: Optional[Callable[[], None]] = None,
@@ -1165,23 +1145,14 @@ def resolve_cached_ben4d_window(
 
     if req_tier == DP_PRECISION_STANDARD and allow_sticky_promotion:
         high_4d_key, _ = build_quantized_ben4d_request(
-            tier=DP_PRECISION_HIGH,
-            year_specs=year_specs,
-            profile=profile,
-            expiring_trad_specs=expiring_trad_specs,
-            init_trad_bal=init_trad_bal,
-            init_roth_bal=init_roth_bal,
-            init_cash_bal=init_cash_bal,
-            init_ben_balances=init_ben_balances,
-            init_rmd_bases=init_rmd_bases,
-            post_ben_age=post_ben_age,
-            stage1_cache_key=stage1_cache_key,
-            grid_t_3d_max=gt_max,
-            grid_r_3d_max=gr_max,
-            grid_c_3d_max=gc_max,
-            legacy_tax_rate=legacy_tax_rate,
-            roth_heir_factor=roth_heir_factor,
-            optimization_goal=optimization_goal,
+            tier=DP_PRECISION_HIGH, year_specs=year_specs, profile=profile,
+            expiring_trad_specs=expiring_trad_specs, init_trad_bal=init_trad_bal,
+            init_roth_bal=init_roth_bal, init_cash_bal=init_cash_bal,
+            init_ben_balances=init_ben_balances, init_rmd_bases=init_rmd_bases,
+            post_ben_age=post_ben_age, stage1_cache_key=stage1_cache_key,
+            grid_t_3d_max=gt_max, grid_r_3d_max=gr_max, grid_c_3d_max=gc_max,
+            legacy_tax_rate=legacy_tax_rate, roth_heir_factor=roth_heir_factor,
+            optimization_goal=optimization_goal, retiree_eff_tax_rate=retiree_eff_tax_rate,
             taxable_basis_pct=taxable_basis_pct,
             initial_roth_contrib_basis=initial_roth_contrib_basis,
             net_spend_by_year=net_spend_by_year,
@@ -1191,23 +1162,14 @@ def resolve_cached_ben4d_window(
             return cached_4d_high, DP_PRECISION_HIGH
 
     ben4d_key, q_4d_kwargs = build_quantized_ben4d_request(
-        tier=req_tier,
-        year_specs=year_specs,
-        profile=profile,
-        expiring_trad_specs=expiring_trad_specs,
-        init_trad_bal=init_trad_bal,
-        init_roth_bal=init_roth_bal,
-        init_cash_bal=init_cash_bal,
-        init_ben_balances=init_ben_balances,
-        init_rmd_bases=init_rmd_bases,
-        post_ben_age=post_ben_age,
-        stage1_cache_key=stage1_cache_key,
-        grid_t_3d_max=gt_max,
-        grid_r_3d_max=gr_max,
-        grid_c_3d_max=gc_max,
-        legacy_tax_rate=legacy_tax_rate,
-        roth_heir_factor=roth_heir_factor,
-        optimization_goal=optimization_goal,
+        tier=req_tier, year_specs=year_specs, profile=profile,
+        expiring_trad_specs=expiring_trad_specs, init_trad_bal=init_trad_bal,
+        init_roth_bal=init_roth_bal, init_cash_bal=init_cash_bal,
+        init_ben_balances=init_ben_balances, init_rmd_bases=init_rmd_bases,
+        post_ben_age=post_ben_age, stage1_cache_key=stage1_cache_key,
+        grid_t_3d_max=gt_max, grid_r_3d_max=gr_max, grid_c_3d_max=gc_max,
+        legacy_tax_rate=legacy_tax_rate, roth_heir_factor=roth_heir_factor,
+        optimization_goal=optimization_goal, retiree_eff_tax_rate=retiree_eff_tax_rate,
         taxable_basis_pct=taxable_basis_pct,
         initial_roth_contrib_basis=initial_roth_contrib_basis,
         net_spend_by_year=net_spend_by_year,
@@ -1226,6 +1188,19 @@ def resolve_cached_ben4d_window(
         ),
     )
     return win_res, req_tier
+
+
+def resolve_stage1_retiree_eff_tax_rate(
+    *, optimization_goal: str, real_return: float, legacy_tax_rate: float,
+    naive_kwargs: Dict[str, Any],
+) -> float:
+    """Computes `retiree_eff_tax_rate` from the deterministic naive baseline strictly when `optimization_goal == 'self'`."""
+    eff_goal, _, _ = resolve_dp_terminal_valuation(
+        float(real_return), legacy_tax_rate, optimization_goal=optimization_goal
+    )
+    if eff_goal != OPTIMIZATION_GOAL_SELF:
+        return 0.0
+    return compute_retiree_effective_tax_rate(simulate_naive_bridge_withdrawal(**naive_kwargs))
 
 
 register_dp_tensor_cache_providers(resolve_cached_stage1_surface, resolve_cached_ben4d_window)
@@ -1348,11 +1323,70 @@ def _prepare_retirement_stage1_and_ben4d_context(
         dict(medical_spend_items) if medical_spend_items else None,
         "age_medical_spend_schedule",
     )
-    eff_goal, dp_trad_tax_rate, dp_roth_factor = resolve_dp_terminal_valuation(
-        float(real_return), legacy_tax_rate, optimization_goal=optimization_goal
-    )
     actual_by = int(birth_year) if birth_year is not None else (int(current_year) - int(retirement_age))
     eff_sby = int(spouse_birth_year) if (is_mfj and spouse_birth_year is not None) else None
+    ret_eff_rate = resolve_stage1_retiree_eff_tax_rate(
+        optimization_goal=optimization_goal, real_return=float(real_return),
+        legacy_tax_rate=legacy_tax_rate,
+        naive_kwargs={
+            "trad_bal": trad_bal, "roth_bal": roth_bal, "cash_bal": cash_bal,
+            "target_spend": base_spend, "retirement_age": retirement_age, "final_age": final_age,
+            "real_return": float(real_return), "filing_status": norm_fs, "state": state,
+            "household_size": household_size, "market_premium": per_person_market_premium,
+            "cash_percent_cash": cash_percent_cash, "avoid_medicaid": eff_avoid_med,
+            "spouse_age_diff": eff_spouse_age_diff, "younger_spouse_trad_share": eff_yng_share,
+            "ss_benefit": ss_benefit, "ss_benefit_start_age": ss_benefit_start_age,
+            "spouse_ss_benefit": eff_sp_ss_ben, "spouse_ss_start_age": eff_sp_ss_start,
+            "ss_pia_1": ss_pia_1, "ss_pia_2": (ss_pia_2 if is_mfj else 0.0),
+            "state_tax_rate": state_tax_rate, "current_year": current_year,
+            "enable_sepp": enable_sepp, "taxable_basis_pct": taxable_basis_pct,
+            "inflation_rate": float(inflation_rate), "age_spend_schedule": spend_sched,
+            "age_nontaxable_inflow_schedule": nontax_sched,
+            "age_supplemental_income_schedule": supp_sched,
+            "prior_2yr_magi": prior_2yr_magi, "prior_1yr_magi": prior_1yr_magi,
+            "birth_year": actual_by, "spouse_birth_year": eff_sby,
+            "extend_senior_bonus": extend_senior_bonus,
+            "primary_end_age": primary_end_age, "spouse_end_age": spouse_end_age,
+            "initial_primary_sepp": initial_primary_sepp,
+            "initial_spouse_sepp": initial_spouse_sepp,
+            "initial_primary_rmd_base": initial_primary_rmd_base,
+            "initial_younger_rmd_base": initial_younger_rmd_base,
+            "initial_primary_emp_rmd_base": initial_primary_emp_rmd_base,
+            "initial_younger_emp_rmd_base": initial_younger_emp_rmd_base,
+            "taxable_interest_yield_rate": taxable_interest_yield_rate,
+            "spending_policy": norm_policy, "swr_adjustment": val_swr_adj,
+            "change_cap_upper": val_cap_up, "change_cap_lower": val_cap_down,
+            "withdrawal_floor": val_floor, "beneficiary_specs": beneficiary_specs,
+            "initial_ben_balances": initial_ben_balances,
+            "initial_ben_rmd_bases": initial_ben_rmd_bases, "age_qcd_schedule": qcd_sched,
+            "primary_qcd_ineligible_share": primary_qcd_ineligible_share,
+            "younger_qcd_ineligible_share": younger_qcd_ineligible_share,
+            "initial_primary_qcd_ytd": initial_primary_qcd_ytd,
+            "initial_younger_qcd_ytd": initial_younger_qcd_ytd,
+            "initial_primary_rmd_ytd": initial_primary_rmd_ytd,
+            "initial_younger_rmd_ytd": initial_younger_rmd_ytd,
+            "initial_primary_emp_rmd_ytd": initial_primary_emp_rmd_ytd,
+            "initial_younger_emp_rmd_ytd": initial_younger_emp_rmd_ytd,
+            "initial_primary_roth_converted_ytd": initial_primary_roth_converted_ytd,
+            "initial_younger_roth_converted_ytd": initial_younger_roth_converted_ytd,
+            "initial_primary_sepp_ytd": initial_primary_sepp_ytd,
+            "initial_younger_sepp_ytd": initial_younger_sepp_ytd,
+            "primary_is_person_2": primary_is_person_2, "local_tax_rate": local_tax_rate,
+            "flat_state_tax_rate_override": flat_state_tax_rate_override,
+            "future_state": future_state, "future_state_year": future_state_year,
+            "schedule_a": schedule_a, "schedule_a_by_year": schedule_a_by_year,
+            "extend_salt_cap": extend_salt_cap, "asset_location_mode": asset_location_mode,
+            "w_stock": w_stock, "w_bond": w_bond, "w_cash": w_cash,
+            "r_bond": r_bond, "r_cash": r_cash, "y_bond": y_bond, "y_cash": y_cash,
+            "y_stock_div": y_stock_div, "initial_roth_contrib_basis": initial_roth_contrib_basis,
+            "initial_unseasoned_conversions": initial_unseasoned_conversions,
+            "initial_hsa_bal": initial_hsa_bal, "age_medical_spend_schedule": med_sched,
+        },
+    )
+    eff_goal, dp_trad_tax_rate, dp_roth_factor = resolve_dp_terminal_valuation(
+        float(real_return), legacy_tax_rate, optimization_goal=optimization_goal,
+        retiree_eff_tax_rate=ret_eff_rate,
+    )
 
     profile = TaxPlanningProfile(
         filing_status=norm_fs,
@@ -1496,6 +1530,7 @@ def _prepare_retirement_stage1_and_ben4d_context(
         "avoid_medicaid": eff_avoid_med,
         "legacy_tax_rate": legacy_tax_rate,
         "optimization_goal": eff_goal,
+        "retiree_eff_tax_rate": ret_eff_rate,
         "roth_heir_factor": dp_roth_factor,
         "grid_max_trad": tight_env.max_trad,
         "grid_max_roth": tight_env.max_roth,
@@ -1765,6 +1800,7 @@ def _prepare_retirement_stage1_and_ben4d_context(
     return {
         "profile": profile,
         "eff_goal": eff_goal,
+        "retiree_eff_tax_rate": ret_eff_rate,
         "dp_trad_tax_rate": dp_trad_tax_rate,
         "dp_roth_factor": dp_roth_factor,
         "tight_env": tight_env,
@@ -1993,23 +2029,15 @@ def resolve_effective_retirement_dp_precision(
 
     if prep["has_expiring_ben_trad"] and prep["win_specs"]:
         high_4d_key, _ = build_quantized_ben4d_request(
-            tier=DP_PRECISION_HIGH,
-            year_specs=prep["win_specs"],
-            profile=prep["profile"],
-            expiring_trad_specs=prep["expiring_specs"],
-            init_trad_bal=trad_bal,
-            init_roth_bal=prep["init_roth_plus_hsa"],
-            init_cash_bal=cash_bal,
-            init_ben_balances=prep["init_ben_bal_map"],
-            init_rmd_bases=prep["init_ben_rmd_map"],
-            post_ben_age=prep["post_ben_age"],
-            stage1_cache_key=high_s1_key,
-            grid_t_3d_max=tight_env.max_trad,
-            grid_r_3d_max=tight_env.max_roth,
-            grid_c_3d_max=tight_env.max_cash,
-            legacy_tax_rate=legacy_tax_rate,
-            roth_heir_factor=prep["dp_roth_factor"],
-            optimization_goal=prep["eff_goal"],
+            tier=DP_PRECISION_HIGH, year_specs=prep["win_specs"], profile=prep["profile"],
+            expiring_trad_specs=prep["expiring_specs"], init_trad_bal=trad_bal,
+            init_roth_bal=prep["init_roth_plus_hsa"], init_cash_bal=cash_bal,
+            init_ben_balances=prep["init_ben_bal_map"], init_rmd_bases=prep["init_ben_rmd_map"],
+            post_ben_age=prep["post_ben_age"], stage1_cache_key=high_s1_key,
+            grid_t_3d_max=tight_env.max_trad, grid_r_3d_max=tight_env.max_roth,
+            grid_c_3d_max=tight_env.max_cash, legacy_tax_rate=legacy_tax_rate,
+            roth_heir_factor=prep["dp_roth_factor"], optimization_goal=prep["eff_goal"],
+            retiree_eff_tax_rate=prep["retiree_eff_tax_rate"],
             taxable_basis_pct=taxable_basis_pct,
             initial_roth_contrib_basis=prep["eff_s1_roth_basis"],
             net_spend_by_year=prep["net_spend_by_year"],
@@ -2221,21 +2249,15 @@ def resolve_retirement_policy_surface(
 
     ben4d_probe_kwargs: Optional[Dict[str, Any]] = (
         {
-            "year_specs": win_specs,
-            "profile": prep["profile"],
+            "year_specs": win_specs, "profile": prep["profile"],
             "expiring_trad_specs": prep["expiring_specs"],
-            "init_trad_bal": trad_bal,
-            "init_roth_bal": prep["init_roth_plus_hsa"],
-            "init_cash_bal": cash_bal,
-            "init_ben_balances": prep["init_ben_bal_map"],
-            "init_rmd_bases": prep["init_ben_rmd_map"],
-            "post_ben_age": prep["post_ben_age"],
-            "grid_t_3d_max": tight_env.max_trad,
-            "grid_r_3d_max": tight_env.max_roth,
-            "grid_c_3d_max": tight_env.max_cash,
-            "legacy_tax_rate": legacy_tax_rate,
-            "roth_heir_factor": prep["dp_roth_factor"],
-            "optimization_goal": prep["eff_goal"],
+            "init_trad_bal": trad_bal, "init_roth_bal": prep["init_roth_plus_hsa"],
+            "init_cash_bal": cash_bal, "init_ben_balances": prep["init_ben_bal_map"],
+            "init_rmd_bases": prep["init_ben_rmd_map"], "post_ben_age": prep["post_ben_age"],
+            "grid_t_3d_max": tight_env.max_trad, "grid_r_3d_max": tight_env.max_roth,
+            "grid_c_3d_max": tight_env.max_cash, "legacy_tax_rate": legacy_tax_rate,
+            "roth_heir_factor": prep["dp_roth_factor"], "optimization_goal": prep["eff_goal"],
+            "retiree_eff_tax_rate": prep["retiree_eff_tax_rate"],
             "taxable_basis_pct": taxable_basis_pct,
             "initial_roth_contrib_basis": prep["eff_s1_roth_basis"],
             "net_spend_by_year": prep["net_spend_by_year"],
@@ -2310,55 +2332,42 @@ def resolve_retirement_policy_surface(
             win_4d, _ = resolve_cached_ben4d_window(
                 dp_precision=active_tier,
                 v_3d_post=s1_surface["value_tables"].get(prep["post_ben_age"]),
-                grid_t_3d=s1_surface["grid_trad"],
-                grid_r_3d=s1_surface["grid_roth"],
-                grid_c_3d=s1_surface["grid_cash"],
-                stage1_cache_key=active_s1_key,
-                year_specs=win_specs,
-                profile=prep["profile"],
+                grid_t_3d=s1_surface["grid_trad"], grid_r_3d=s1_surface["grid_roth"],
+                grid_c_3d=s1_surface["grid_cash"], stage1_cache_key=active_s1_key,
+                year_specs=win_specs, profile=prep["profile"],
                 expiring_trad_specs=prep["expiring_specs"],
-                init_trad_bal=trad_bal,
-                init_roth_bal=prep["init_roth_plus_hsa"],
-                init_cash_bal=cash_bal,
-                init_ben_balances=prep["init_ben_bal_map"],
-                init_rmd_bases=prep["init_ben_rmd_map"],
-                post_ben_age=prep["post_ben_age"],
-                legacy_tax_rate=legacy_tax_rate,
-                roth_heir_factor=prep["dp_roth_factor"],
+                init_trad_bal=trad_bal, init_roth_bal=prep["init_roth_plus_hsa"],
+                init_cash_bal=cash_bal, init_ben_balances=prep["init_ben_bal_map"],
+                init_rmd_bases=prep["init_ben_rmd_map"], post_ben_age=prep["post_ben_age"],
+                legacy_tax_rate=legacy_tax_rate, roth_heir_factor=prep["dp_roth_factor"],
                 optimization_goal=prep["eff_goal"],
+                retiree_eff_tax_rate=prep["retiree_eff_tax_rate"],
                 taxable_basis_pct=taxable_basis_pct,
                 initial_roth_contrib_basis=prep["eff_s1_roth_basis"],
                 net_spend_by_year=prep["net_spend_by_year"],
             )
 
     ref_map = (
-        {
-            int(a_r): (float(tg), float(rg), float(cg), float(cv), float(bv))
-            for a_r, tg, rg, cg, cv, bv in ref_state_items
-        }
+        {int(item_r[0]): tuple(item_r[1:]) for item_r in ref_state_items}
         if ref_state_items
         else None
     )
     prof_s = prep["profile"]
+    is_self_surf = prep["eff_goal"] == OPTIMIZATION_GOAL_SELF
     return Stage1PolicySurface(
-        grid_trad=s1_surface["grid_trad"],
-        grid_roth=s1_surface["grid_roth"],
-        grid_cash=s1_surface["grid_cash"],
-        policy_tables=s1_surface["policy_tables"],
+        grid_trad=s1_surface["grid_trad"], grid_roth=s1_surface["grid_roth"],
+        grid_cash=s1_surface["grid_cash"], policy_tables=s1_surface["policy_tables"],
         value_tables=s1_surface.get("value_tables"),
-        win_4d=win_4d,
-        expiring_ben_trad_ids=prep["expiring_ids"],
-        mean_real_return=float(real_return),
-        dp_trad_tax_rate=prep["dp_trad_tax_rate"],
-        dp_roth_factor=prep["dp_roth_factor"],
-        net_spend_by_age=prep["net_spend_by_age"],
-        reference_trajectory=ref_map,
-        asset_location_mode=prof_s.asset_location_mode,
-        w_stock=prof_s.w_stock,
-        w_bond=prof_s.w_bond,
-        w_cash=prof_s.w_cash,
-        mean_r_bond=prof_s.r_bond,
-        mean_r_cash=prof_s.r_cash,
+        trad_spend_tables=s1_surface.get("trad_spend_tables"),
+        preserve_stepup_tables=s1_surface.get("preserve_stepup_tables"),
+        progressive_heir_tax=(not is_self_surf),
+        include_estate_tax=(False if is_self_surf else None),
+        win_4d=win_4d, expiring_ben_trad_ids=prep["expiring_ids"],
+        mean_real_return=float(real_return), dp_trad_tax_rate=prep["dp_trad_tax_rate"],
+        dp_roth_factor=prep["dp_roth_factor"], net_spend_by_age=prep["net_spend_by_age"],
+        reference_trajectory=ref_map, asset_location_mode=prof_s.asset_location_mode,
+        w_stock=prof_s.w_stock, w_bond=prof_s.w_bond, w_cash=prof_s.w_cash,
+        mean_r_bond=prof_s.r_bond, mean_r_cash=prof_s.r_cash,
     )
 
 

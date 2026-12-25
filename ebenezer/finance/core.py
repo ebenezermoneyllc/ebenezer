@@ -6,9 +6,10 @@ from __future__ import annotations
 
 from datetime import date
 import math
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 import numpy as np
 import pandas as pd
+from pydantic import BaseModel
 
 from ebenezer.config import (
     MAX_FAILURE_PATH_LINES,
@@ -16,6 +17,7 @@ from ebenezer.config import (
     RETURN_HAIRCUT_LABELS,
     TRADING_DAYS_PER_YEAR,
     VALID_RETURN_HAIRCUTS,
+    require_finite_float,
     require_int,
 )
 
@@ -709,3 +711,281 @@ def extract_cone_failure_overlay(
         q_pos = np.round(np.linspace(0, failure_count - 1, num=cap)).astype(int)
         chosen = [ordered[int(pos)] for pos in q_pos]
     return failure_count, n_runs, failure_min, failure_max, [_round_vec(failed_rows[k]) for k in chosen]
+
+
+class PercentileCone(BaseModel):
+    """Percentile wealth trajectory over time."""
+
+    years: List[int]
+    p1: List[float]
+    p5: List[float]
+    p10: List[float]
+    p25: List[float]
+    p50: List[float]
+    p75: List[float]
+    p90: List[float]
+    p99: List[float]
+    survival_rate: float
+    median_terminal_wealth: float
+    terminal_wealth_p1: Optional[float] = None
+    terminal_wealth_p10: float
+    terminal_wealth_p25: Optional[float] = None
+    terminal_wealth_p75: Optional[float] = None
+    terminal_wealth_p90: float
+    terminal_wealth_p99: Optional[float] = None
+    depletion_probability: float
+    mean_depletion_year: Optional[float] = None
+    failure_count: int = 0
+    total_runs: int = 0
+    failure_min: Optional[List[float]] = None
+    failure_max: Optional[List[float]] = None
+    failure_sample_paths: Optional[List[List[float]]] = None
+
+
+ZERO_VOL_THRESHOLD: float = 1e-6
+
+
+def generate_lognormal_returns(
+    cagr: float,
+    volatility: float,
+    horizon_years: int,
+    runs: int,
+    seed: Optional[Union[int, np.random.Generator]] = 42,
+) -> np.ndarray:
+    """Generates annual return paths with geometric median CAGR equal to `cagr` and log volatility `volatility`."""
+    cagr_f, vol_f = float(cagr), float(volatility)
+    if vol_f <= ZERO_VOL_THRESHOLD:
+        return np.full((runs, horizon_years), cagr_f, dtype=np.float64)
+    rng = seed if isinstance(seed, np.random.Generator) else np.random.default_rng(seed)
+    return (
+        np.exp(
+            rng.normal(
+                loc=float(np.log(max(1e-6, 1.0 + cagr_f))),
+                scale=vol_f,
+                size=(runs, horizon_years),
+            )
+        )
+        - 1.0
+    )
+
+
+def simulate_decumulation_cone(
+    cagr: float,
+    volatility: float,
+    initial_balance: float,
+    annual_withdrawal: float,
+    horizon_years: int,
+    runs: int = 5000,
+    seed: Optional[int] = 42,
+) -> PercentileCone:
+    """Simulates Monte Carlo decumulation trajectories and extracts percentile wealth cones."""
+    returns_matrix = generate_lognormal_returns(
+        cagr=cagr, volatility=volatility, horizon_years=horizon_years, runs=runs, seed=seed
+    )
+    trajectories = np.zeros((runs, horizon_years + 1))
+    trajectories[:, 0] = initial_balance
+    depletion_years: List[int] = []
+    for r_idx in range(runs):
+        balances, _, fail_idx = simulate_balance_trajectory(
+            returns_real=returns_matrix[r_idx],
+            initial_balance=initial_balance,
+            withdrawal_per_period=annual_withdrawal,
+            failure_threshold=0.0,
+        )
+        if fail_idx is not None:
+            depletion_years.append(fail_idx + 1)
+        trajectories[r_idx, :] = np.maximum(balances, 0.0)
+    p1, p5, p10, p25, p50, p75, p90, p99 = (
+        np.percentile(trajectories, q, axis=0).tolist() for q in (1, 5, 10, 25, 50, 75, 90, 99)
+    )
+    survived = trajectories[:, -1] > 0.0
+    survival_rate = float(np.mean(survived) * 100.0)
+    depletion_prob = float((1.0 - np.mean(survived)) * 100.0)
+    mean_depletion = float(np.mean(depletion_years)) if depletion_years else None
+    fail_cnt, tot_runs, fail_min, fail_max, fail_paths = extract_cone_failure_overlay(trajectories)
+    return PercentileCone(
+        years=list(range(horizon_years + 1)),
+        p1=p1,
+        p5=p5,
+        p10=p10,
+        p25=p25,
+        p50=p50,
+        p75=p75,
+        p90=p90,
+        p99=p99,
+        survival_rate=round(survival_rate, 2),
+        median_terminal_wealth=round(float(p50[-1]), 2),
+        terminal_wealth_p1=round(float(p1[-1]), 2),
+        terminal_wealth_p10=round(float(p10[-1]), 2),
+        terminal_wealth_p25=round(float(p25[-1]), 2),
+        terminal_wealth_p75=round(float(p75[-1]), 2),
+        terminal_wealth_p90=round(float(p90[-1]), 2),
+        terminal_wealth_p99=round(float(p99[-1]), 2),
+        depletion_probability=round(depletion_prob, 2),
+        mean_depletion_year=round(mean_depletion, 1) if mean_depletion else None,
+        failure_count=fail_cnt,
+        total_runs=tot_runs,
+        failure_min=fail_min,
+        failure_max=fail_max,
+        failure_sample_paths=fail_paths,
+    )
+
+
+def run_historical_monte_carlo_cones(
+    initial_balance: float,
+    cagr_decimal: float,
+    sigma_decimal: float,
+    annual_cash_flow: float,
+    lumpy_flows: Optional[np.ndarray] = None,
+    horizon_years: int = 30,
+    runs: int = 250,
+    seed: Optional[int] = 42,
+) -> Dict[str, Any]:
+    """Simulates Monte Carlo projected balance cones with annual cash flows and big-purchase outlays."""
+    horizon, n_runs = max(1, int(horizon_years)), max(1, int(runs))
+    annual_returns = generate_lognormal_returns(
+        cagr=max(-0.95, float(cagr_decimal)),
+        volatility=max(0.0, float(sigma_decimal)),
+        horizon_years=horizon,
+        runs=n_runs,
+        seed=seed,
+    )
+    lump_arr = (
+        np.asarray(lumpy_flows, dtype=float) if lumpy_flows is not None else np.zeros(0, dtype=float)
+    )
+    paths = np.zeros((n_runs, horizon + 1), dtype=float)
+    survived = np.ones(n_runs, dtype=bool)
+    ann_cf = float(annual_cash_flow)
+    paths[:, 0] = max(0.0, float(initial_balance))
+    for yr in range(horizon):
+        lump = float(lump_arr[yr]) if yr < len(lump_arr) else 0.0
+        grown = paths[:, yr] * (1.0 + annual_returns[:, yr]) + ann_cf + lump
+        survived &= grown > 0.0
+        paths[:, yr + 1] = np.where(survived, grown, 0.0)
+    years_axis = list(range(horizon + 1))
+    survival_rate_pct = round(float(np.mean(survived)) * 100.0, 2)
+    p10, p25, p50, p75, p90 = (
+        [round(float(v), 2) for v in np.percentile(paths, q, axis=0)]
+        for q in (10, 25, 50, 75, 90)
+    )
+    return {
+        "years": years_axis,
+        "p10": p10,
+        "p25": p25,
+        "p50_median": p50,
+        "p75": p75,
+        "p90": p90,
+        "survival_rate_pct": survival_rate_pct,
+        "terminal_median_wealth": p50[-1],
+        "terminal_p10_wealth": p10[-1],
+        "runs": n_runs,
+    }
+
+
+def normalize_nonneg_sequence(
+    seq: Sequence[float],
+    expected_len: int,
+    label: str,
+) -> List[float]:
+    """Validates a finite non-negative float sequence of length `expected_len`."""
+    if isinstance(seq, (str, bytes)) or not isinstance(seq, Sequence):
+        raise ValueError(f"{label} must be a sequence of non-negative finite floats.")
+    if len(seq) != expected_len:
+        raise ValueError(f"{label} length ({len(seq)}) must equal horizon_years ({expected_len}).")
+    return [require_finite_float(val, f"{label}[{idx}]", min_value=0.0) for idx, val in enumerate(seq)]
+
+
+def bisect_monotone_cagr_root(
+    needs_higher_rate_fn: Callable[[float], bool],
+    unachievable_msg: str,
+    *,
+    low: float = -0.50,
+    high: float = 5.00,
+    steps: int = 80,
+) -> float:
+    """Bisects `[low, high]` for `steps` iterations to locate the minimum viable real CAGR."""
+    if needs_higher_rate_fn(high):
+        raise ValueError(unachievable_msg)
+    mid = 0.0
+    for _ in range(steps):
+        mid = (low + high) / 2.0
+        low, high = (mid, high) if needs_higher_rate_fn(mid) else (low, mid)
+    return round(float(mid), 4)
+
+
+def bisect_survival_cagr_with_step_up(
+    eval_survival_fn: Callable[[float], float],
+    tgt_surv: float,
+    vol_val: float,
+    *,
+    low: float = -0.50,
+    high: float = 5.00,
+) -> float:
+    """Bisects `[low, high]` over 25 steps plus 1-bp ceiling step-ups to satisfy `tgt_surv`."""
+    hi_bound, best_cagr = high, None
+    for _ in range(25):
+        mid = (low + high) / 2.0
+        if eval_survival_fn(mid) >= tgt_surv:
+            best_cagr = high = mid
+        else:
+            low = mid
+    if best_cagr is None:
+        raise ValueError(
+            f"Target survival rate {tgt_surv:.1f}% is unachievable at volatility "
+            f"{vol_val * 100:.1f}% within search bounds (CAGR up to {hi_bound * 100:.0f}%)."
+        )
+    res_cagr, step = math.ceil(best_cagr * 10000.0) / 10000.0, 0
+    check_surv = eval_survival_fn(res_cagr)
+    while check_surv < tgt_surv and step < 50:
+        res_cagr, step = round(res_cagr + 0.0001, 4), step + 1
+        check_surv = eval_survival_fn(res_cagr)
+    if check_surv < tgt_surv:
+        raise ValueError(
+            f"Failed to achieve target survival rate {tgt_surv:.1f}% after step-up adjustment "
+            f"(achieved {check_surv:.2f}% at CAGR {res_cagr * 100:.2f}%)."
+        )
+    return round(float(res_cagr), 4)
+
+
+def calculate_zero_vol_breakeven_cagr(
+    initial_balance: float,
+    annual_withdrawal: float,
+    horizon_years: int,
+    *,
+    net_withdrawals: Optional[Sequence[float]] = None,
+) -> float:
+    """Computes exact deterministic zero-volatility return required to avoid depletion."""
+    init_bal = require_finite_float(initial_balance, "initial_balance", gt=0.0)
+    ann_wd = require_finite_float(annual_withdrawal, "annual_withdrawal", min_value=0.0)
+    horizon = require_int(horizon_years, "horizon_years", min_value=1)
+    if net_withdrawals is not None:
+        w_vec = normalize_nonneg_sequence(net_withdrawals, horizon, "net_withdrawals")
+        total_w = sum(w_vec)
+        if total_w == 0.0 or abs(total_w - init_bal) <= 1e-9:
+            return 0.0
+        return bisect_monotone_cagr_root(
+            lambda rate: sum(
+                w_val * ((1.0 + rate) ** (-(idx + 1)))
+                for idx, w_val in enumerate(w_vec)
+                if w_val > 0.0
+            )
+            > init_bal,
+            f"Scheduled withdrawals exceed maximum sustainable present value at 500% real return over {horizon} years.",
+        )
+    if ann_wd == 0.0 or abs((ann_wd / init_bal) * horizon - 1.0) <= 1e-12:
+        return 0.0
+    withdrawal_rate = ann_wd / init_bal
+    return bisect_monotone_cagr_root(
+        lambda rate: (
+            (1.0 / horizon)
+            if abs(rate) < 1e-9
+            else (rate / (1.0 - (1.0 + rate) ** (-horizon)))
+        )
+        < withdrawal_rate,
+        f"Withdrawal rate {withdrawal_rate * 100.0:.2f}% exceeds maximum sustainable annuity factor at 500% real return over {horizon} years.",
+    )
+
+
+def calculate_volatility_tax(required_cagr: float, zero_vol_breakeven: float) -> float:
+    """Computes non-negative return drag `max(0.0, required_cagr - zero_vol_breakeven)`."""
+    return max(0.0, float(required_cagr) - float(zero_vol_breakeven))

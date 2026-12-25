@@ -380,12 +380,22 @@ def test_m1_stage1_rmd_taxable_interest_and_ltcg_parity_with_step_engine():
     )
     best_step_at = max(
         float(terminal_after_tax_value(r.trad_bal, r.roth_bal, r.taxable_bal, 0.24, 1.0))
-        for conv in range(0, 100_001, 500)
+        for preserve_su, tw_cands in (
+            (False, (0.0,)),
+            (True, tuple(float(w) for w in range(0, 75_001, 500))),
+        )
+        for tw_v in tw_cands
+        for conv in (range(0, 100_001, 500) if tw_v == 0.0 else (0,))
         for _, r in [
             execute_annual_decumulation_step(
                 st_ltcg,
                 YearCashFlowInputs(
-                    year=CURRENT_YEAR, age=62, target_spend=50_000.0, planned_conversion=float(conv)
+                    year=CURRENT_YEAR,
+                    age=62,
+                    target_spend=50_000.0,
+                    planned_conversion=float(conv),
+                    planned_trad_withdrawal=tw_v,
+                    preserve_taxable_for_stepup=preserve_su,
                 ),
                 prof_ltcg,
             )

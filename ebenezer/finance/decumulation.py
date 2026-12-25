@@ -76,6 +76,7 @@ from ebenezer.finance.tax_engine import (
     DEFAULT_LEGACY_TAX_RATE,
     FILING_STATUS_MARRIED_JOINT,
     adjust_ss_benefit_for_claim_age,
+    calculate_terminal_deferred_trad_tax,
     fold_single_filer_owner_amounts,
     normalize_filing_status,
     resolve_effective_has_partner,
@@ -1073,6 +1074,8 @@ def _scale_summary_to_nominal(
     has_retirement_years: Optional[bool] = None,
     nominal_cone_median_terminal_wealth: float = 0.0,
     legacy_tax_rate: float = DEFAULT_LEGACY_TAX_RATE,
+    *,
+    is_mfj: bool = False,
 ) -> Dict[str, Any]:
     last_opt_yr = int(real_opt_steps[-1][DecumulationKeys.YEAR]) if real_opt_steps else base_year
     term_factor = _inflation_factor(last_opt_yr, base_year, inflation_rate)
@@ -1109,36 +1112,53 @@ def _scale_summary_to_nominal(
         if nom_naive_steps
         else 0.0
     )
-    opt_def_tax = (
-        round(
-            max(
-                0.0,
-                (
-                    float(nom_opt_steps[-1][DecumulationKeys.TRAD_BAL])
-                    + float(nom_opt_steps[-1].get("ben_trad_bal", 0.0))
-                )
-                * float(legacy_tax_rate),
-            ),
+    if "optimal_ending_deferred_tax" in summary_dict:
+        opt_def_tax = round(
+            max(0.0, float(summary_dict["optimal_ending_deferred_tax"]) * term_factor), 2
+        )
+    elif nom_opt_steps:
+        nom_opt_t = (
+            float(nom_opt_steps[-1][DecumulationKeys.TRAD_BAL])
+            + float(nom_opt_steps[-1].get("ben_trad_bal", 0.0))
+        )
+        nom_opt_tot = float(nom_opt_steps[-1][DecumulationKeys.TOTAL_BAL])
+        inv_tf = 1.0 / max(1e-9, term_factor)
+        opt_def_tax = round(
+            calculate_terminal_deferred_trad_tax(
+                nom_opt_t * inv_tf,
+                nom_opt_tot * inv_tf,
+                float(legacy_tax_rate),
+                is_mfj=is_mfj,
+            )
+            * term_factor,
             2,
         )
-        if nom_opt_steps
-        else 0.0
-    )
-    naive_def_tax = (
-        round(
-            max(
-                0.0,
-                (
-                    float(nom_naive_steps[-1][DecumulationKeys.TRAD_BAL])
-                    + float(nom_naive_steps[-1].get("ben_trad_bal", 0.0))
-                )
-                * float(legacy_tax_rate),
-            ),
+    else:
+        opt_def_tax = 0.0
+
+    if "naive_ending_deferred_tax" in summary_dict:
+        naive_def_tax = round(
+            max(0.0, float(summary_dict["naive_ending_deferred_tax"]) * term_factor), 2
+        )
+    elif nom_naive_steps:
+        nom_naive_t = (
+            float(nom_naive_steps[-1][DecumulationKeys.TRAD_BAL])
+            + float(nom_naive_steps[-1].get("ben_trad_bal", 0.0))
+        )
+        nom_naive_tot = float(nom_naive_steps[-1][DecumulationKeys.TOTAL_BAL])
+        inv_tf = 1.0 / max(1e-9, term_factor)
+        naive_def_tax = round(
+            calculate_terminal_deferred_trad_tax(
+                nom_naive_t * inv_tf,
+                nom_naive_tot * inv_tf,
+                float(legacy_tax_rate),
+                is_mfj=is_mfj,
+            )
+            * term_factor,
             2,
         )
-        if nom_naive_steps
-        else 0.0
-    )
+    else:
+        naive_def_tax = 0.0
     health_opt = round(sum(float(r.get(DecumulationKeys.HEALTH_COST, 0.0)) for r in nom_opt_steps), 2)
     health_naive = round(sum(float(r.get(DecumulationKeys.HEALTH_COST, 0.0)) for r in nom_naive_steps), 2)
     fric_opt = round(sum(float(r.get(DecumulationKeys.TOTAL_FRICTION, 0.0)) for r in nom_opt_steps), 2)
@@ -1995,7 +2015,12 @@ def simulate_retirement_decumulation(
     real_naive_gross = round(float(raw_naive_rows[-1].total_bal), 2) if raw_naive_rows else 0.0
     real_opt_def_tax = (
         round(
-            max(0.0, (float(raw_opt_rows[-1].trad_bal) + float(raw_opt_rows[-1].ben_trad_bal)) * float(leg_rate)),
+            calculate_terminal_deferred_trad_tax(
+                float(raw_opt_rows[-1].trad_bal) + float(raw_opt_rows[-1].ben_trad_bal),
+                float(raw_opt_rows[-1].total_bal),
+                float(leg_rate),
+                is_mfj=ctx.has_partner,
+            ),
             2,
         )
         if raw_opt_rows
@@ -2003,7 +2028,12 @@ def simulate_retirement_decumulation(
     )
     real_naive_def_tax = (
         round(
-            max(0.0, (float(raw_naive_rows[-1].trad_bal) + float(raw_naive_rows[-1].ben_trad_bal)) * float(leg_rate)),
+            calculate_terminal_deferred_trad_tax(
+                float(raw_naive_rows[-1].trad_bal) + float(raw_naive_rows[-1].ben_trad_bal),
+                float(raw_naive_rows[-1].total_bal),
+                float(leg_rate),
+                is_mfj=ctx.has_partner,
+            ),
             2,
         )
         if raw_naive_rows
@@ -2074,6 +2104,7 @@ def simulate_retirement_decumulation(
             nominal_cone_dict.get(DecumulationKeys.MEDIAN_TERMINAL_WEALTH, 0.0)
         ),
         legacy_tax_rate=leg_rate,
+        is_mfj=ctx.has_partner,
     )
     nominal_sorr_dict = _scale_sorr_to_nominal(sorr_scenarios, base_year, inflation_rate)
 

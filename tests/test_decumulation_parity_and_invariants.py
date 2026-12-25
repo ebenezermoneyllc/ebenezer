@@ -618,11 +618,17 @@ def test_bellman_dp_optimal_replay_parity(scenario_id: str, cfg: ReplayParitySce
         int(r.age): float(r.w_trad + r.paid_trad)
         for r in dp_rows
         if (
-            r.age < 60
-            and (r.spouse_age is None or r.spouse_age < 60)
-            and r.actual_conversion <= 1e-6
-            and (r.w_trad + r.paid_trad) > 0.0
+            (
+                r.age < 60
+                and (r.spouse_age is None or r.spouse_age < 60)
+                and r.actual_conversion <= 1e-6
+                and (r.w_trad + r.paid_trad) > 0.0
+            )
+            or (r.preserve_taxable_for_stepup and r.w_trad > r.forced_rmd + 1e-6)
         )
+    }
+    preserve_stepup_schedule = {
+        int(r.age): True for r in dp_rows if r.preserve_taxable_for_stepup
     }
 
     sleeve_returns = np.full((n_years, 3), r_val, dtype=float)
@@ -666,6 +672,7 @@ def test_bellman_dp_optimal_replay_parity(scenario_id: str, cfg: ReplayParitySce
         spouse_age_diff=cfg.spouse_age_diff,
         younger_spouse_trad_share=cfg.younger_spouse_trad_share,
         current_year=2026,
+        preserve_stepup_schedule=preserve_stepup_schedule,
     )
 
     _assert_rows_match_within_cent(

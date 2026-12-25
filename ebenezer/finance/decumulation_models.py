@@ -1225,6 +1225,7 @@ class YearCashFlowInputs:
     schedule_a_override: Optional[ScheduleADeductionInputs] = None
     max_primary_conversion: Optional[float] = None
     max_younger_conversion: Optional[float] = None
+    preserve_taxable_for_stepup: bool = False
 
     def __post_init__(self) -> None:
         if isinstance(self.year, bool) or not isinstance(self.year, numbers.Integral):
@@ -1455,6 +1456,10 @@ class YearCashFlowInputs:
         ):
             raise InvalidInputError(
                 f"schedule_a_override must be ScheduleADeductionInputs or None; got {self.schedule_a_override!r}."
+            )
+        if not isinstance(self.preserve_taxable_for_stepup, bool):
+            raise InvalidInputError(
+                f"preserve_taxable_for_stepup must be a bool; got {self.preserve_taxable_for_stepup!r}."
             )
 
 
@@ -1883,6 +1888,7 @@ class RetirementSchedules:
         taxable_qualified_dividends: Optional[float] = None,
         medical_outflow: Optional[float] = None,
         schedule_a_override: Optional[ScheduleADeductionInputs] = None,
+        preserve_taxable_for_stepup: bool = False,
     ) -> YearCashFlowInputs:
         conv = self.conversion_at_age(age) if planned_conversion is None else planned_conversion
         trad_w = (
@@ -1947,6 +1953,7 @@ class RetirementSchedules:
                 self.medical_at_age(age) if medical_outflow is None else medical_outflow
             ),
             schedule_a_override=schedule_a_override,
+            preserve_taxable_for_stepup=preserve_taxable_for_stepup,
         )
 
 
@@ -2455,6 +2462,7 @@ class AnnualTrajectoryRow:
     taxable_qualified_dividends: float = 0.0
     roth_contrib_basis: float = 0.0
     roth_recapture_penalty: float = 0.0
+    preserve_taxable_for_stepup: bool = False
 
     @classmethod
     def depleted_from_inflows(

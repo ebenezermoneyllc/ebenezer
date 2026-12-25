@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
-from ebenezer.config import require_finite_float
+from ebenezer.config import OPTIMIZATION_GOAL_SELF, require_finite_float
 from ebenezer.progress_tracker import (
     check_progress_cancelled,
     is_dp_progress_enabled,
@@ -33,6 +33,7 @@ from ebenezer.finance.decumulation_models import (
 )
 from ebenezer.finance.dp_common import (
     DP_ENVELOPE_QUANTUM,
+    build_stage1_basis_ratio_schedule,
     quantize_dp_ceiling,
     resolve_dp_terminal_valuation,
 )
@@ -67,6 +68,7 @@ from ebenezer.finance.tax_engine import (
     evaluate_annual_friction_grid,
     get_irmaa_tier_cost_vectorized,
     normalize_filing_status,
+    progressive_heir_marginal_tax_rate,
     terminal_after_tax_value,
 )
 
@@ -508,6 +510,7 @@ def solve_beneficiary_window_4d(
     max_b_override: Optional[float] = None,
     initial_roth_contrib_basis: Optional[float] = None,
     net_spend_by_year: Optional[Dict[int, float]] = None,
+    retiree_eff_tax_rate: float = 0.0,
     cancel_check: Optional[Callable[[], None]] = None,
     emit_progress: bool = False,
 ) -> BeneficiaryWindow4DResult:
@@ -520,10 +523,11 @@ def solve_beneficiary_window_4d(
         raise ValueError("year_specs must be non-empty for solve_beneficiary_window_4d.")
 
     if optimization_goal is not None:
-        _, dp_trad_tax_rate, resolved_roth_factor = resolve_dp_terminal_valuation(
+        eff_goal_4d, dp_trad_tax_rate, resolved_roth_factor = resolve_dp_terminal_valuation(
             float(year_specs[-1].r_ret),
             legacy_tax_rate,
             optimization_goal=optimization_goal,
+            retiree_eff_tax_rate=retiree_eff_tax_rate,
         )
         dp_roth_factor = (
             require_finite_float(roth_heir_factor, "roth_heir_factor", min_value=0.0)
@@ -531,12 +535,14 @@ def solve_beneficiary_window_4d(
             else resolved_roth_factor
         )
     else:
+        eff_goal_4d = profile.optimization_goal
         dp_trad_tax_rate = float(legacy_tax_rate)
         dp_roth_factor = (
             require_finite_float(roth_heir_factor, "roth_heir_factor", min_value=0.0)
             if roth_heir_factor is not None
             else 1.0
         )
+    is_self_4d = eff_goal_4d == OPTIMIZATION_GOAL_SELF
 
     horizon = len(year_specs)
     start_year = int(year_specs[0].cal_year)
@@ -601,7 +607,14 @@ def solve_beneficiary_window_4d(
     else:
         v_post_3d = np.asarray(
             terminal_after_tax_value(
-                T3, R3, C3, dp_trad_tax_rate, dp_roth_factor, is_mfj=profile.is_mfj
+                T3,
+                R3,
+                C3,
+                dp_trad_tax_rate,
+                dp_roth_factor,
+                is_mfj=profile.is_mfj,
+                progressive_heir_tax=(not is_self_4d),
+                include_estate_tax=(False if is_self_4d else None),
             ),
             dtype=np.float64,
         )
@@ -617,6 +630,39 @@ def solve_beneficiary_window_4d(
 
     T4, R4, C4, B4 = np.meshgrid(grid_t, grid_r, grid_c, grid_b, indexing="ij")
     base_basis_ratio_4d = max(0.0, float(taxable_basis_pct) / 100.0)
+    use_sleeve_loc_4d = profile.uses_sleeve_asset_location
+    r_tax_4d_map: Dict[int, float] = {}
+    y_int_4d_map: Dict[int, float] = {}
+    y_div_4d_map: Dict[int, float] = {}
+    rep_c_4d = max(1.0, 0.5 * max_c_4d)
+    for ys_b in year_specs:
+        cy_b = int(ys_b.cal_year)
+        rk_b = float(ys_b.r_ret)
+        if use_sleeve_loc_4d:
+            rep_l4 = allocate_household_sleeves_across_buckets(
+                trad_bal=0.5 * max_t_4d, roth_bal=0.5 * max_r_4d, taxable_bal=rep_c_4d,
+                r_portfolio=rk_b, w_stock=profile.w_stock, w_bond=profile.w_bond, w_cash=profile.w_cash,
+                r_bond=profile.r_bond, r_cash=profile.r_cash,
+                y_bond=profile.y_bond if profile.y_bond is not None else 0.0,
+                y_cash=profile.y_cash if profile.y_cash is not None else 0.0,
+                y_stock_div=profile.y_stock_div, mode=profile.asset_location_mode,
+            )
+            r_tax_4d_map[cy_b] = float(rep_l4.r_taxable_eff)
+            y_int_4d_map[cy_b] = (
+                max(0.0, float(rep_l4.taxable_ordinary_interest) / rep_c_4d)
+                if (profile.y_bond is not None or profile.y_cash is not None)
+                else profile.effective_taxable_interest_yield_rate(rk_b)
+            )
+            y_div_4d_map[cy_b] = max(0.0, float(rep_l4.taxable_qualified_dividends) / rep_c_4d)
+        else:
+            r_tax_4d_map[cy_b] = rk_b
+            y_int_4d_map[cy_b] = profile.effective_taxable_interest_yield_rate(rk_b)
+            y_div_4d_map[cy_b] = 0.0
+    basis_ratio_by_yr_4d = build_stage1_basis_ratio_schedule(
+        start_index=start_year, end_index=post_ben_year, initial_basis_ratio=base_basis_ratio_4d,
+        real_return=r_tax_4d_map, inflation_rate=profile.inflation_rate,
+        y_int_eff=y_int_4d_map, y_div_eff=y_div_4d_map,
+    )
 
     v_4d_tables: Dict[int, np.ndarray] = {}
     policy_ben_vol_tables: Dict[int, np.ndarray] = {}
@@ -624,7 +670,11 @@ def solve_beneficiary_window_4d(
 
     v_next_4d: Optional[np.ndarray] = None
     eff_leg_net = max(0.25, 1.0 - max(0.0, min(0.75, float(dp_trad_tax_rate))))
-    use_sleeve_loc_4d = profile.uses_sleeve_asset_location
+    ceil_b_slope = (
+        (1.0 - float(dp_trad_tax_rate))
+        if is_self_4d
+        else (1.0 - float(progressive_heir_marginal_tax_rate(max_t_4d, dp_trad_tax_rate)))
+    )
     eff_net_spend_by_yr: Dict[int, float] = {}
     for ys_n in year_specs:
         eff_net_spend_by_yr[int(ys_n.cal_year)] = max(
@@ -703,7 +753,7 @@ def solve_beneficiary_window_4d(
             tax_int = np.maximum(0.0, C4 * y_rate_4d) if y_rate_4d > 0.0 else np.zeros_like(C4)
             c_grown = np.maximum(0.0, C4 * (1.0 + r_k)) + nontax_add_4d
             qual_div_4d = 0.0
-        c_basis_4d = C4 * base_basis_ratio_4d + tax_int + qual_div_4d + nontax_add_4d
+        c_basis_4d = C4 * basis_ratio_by_yr_4d[cal_yr] + tax_int + qual_div_4d + nontax_add_4d
         gf_4d = np.where(
             c_grown > 1e-9,
             np.clip(1.0 - c_basis_4d / np.maximum(c_grown, 1e-9), 0.0, 1.0),
@@ -1135,7 +1185,7 @@ def solve_beneficiary_window_4d(
                             step_r=step_r,
                             step_c=step_c,
                         )
-                        + next_b * (1.0 - float(dp_trad_tax_rate))
+                        + next_b * ceil_b_slope
                     )
                 else:
                     cand_val = np.asarray(
@@ -1146,6 +1196,8 @@ def solve_beneficiary_window_4d(
                             dp_trad_tax_rate,
                             dp_roth_factor,
                             is_mfj=profile.is_mfj,
+                            progressive_heir_tax=(not is_self_4d),
+                            include_estate_tax=(False if is_self_4d else None),
                         ),
                         dtype=np.float64,
                     )

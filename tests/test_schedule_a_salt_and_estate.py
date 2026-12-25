@@ -41,6 +41,7 @@ from ebenezer.finance.tax_engine import (
     STANDARD_DEDUCTION,
     ScheduleADeductionInputs,
     calculate_federal_tax,
+    calculate_progressive_heir_trad_tax,
     calculate_senior_bonus,
     calculate_state_tax,
     compute_schedule_a_itemized_deduction,
@@ -511,14 +512,15 @@ def test_federal_estate_tax_irc2001_and_irc691c_ird_deduction_in_terminal_value(
     leg = 0.24
     hvf = float(roth_inheritance_value_factor(0.05, leg, years=10))
 
-    # 1. At or below $15M Single / $30M MFJ: $0 estate tax
+    # 1. At or below $15M Single / $30M MFJ: $0 estate tax (progressive 10-year SECURE 2.0 heir tax)
+    exp_trad_tax_5m = float(calculate_progressive_heir_trad_tax(5_000_000.0, leg))
     for non_mfj in (FILING_STATUS_SINGLE, FILING_STATUS_MARRIED_SEP, FILING_STATUS_HOH):
         val_at_15m = terminal_after_tax_value(
             5_000_000.0, 5_000_000.0, 5_000_000.0, leg, hvf, filing_status=non_mfj
         )
         assert isinstance(val_at_15m, float)
         assert val_at_15m == pytest.approx(
-            5_000_000.0 * (1.0 - leg) + 5_000_000.0 * hvf + 5_000_000.0, abs=1e-6
+            (5_000_000.0 - exp_trad_tax_5m) + 5_000_000.0 * hvf + 5_000_000.0, abs=1e-6
         )
 
     # $25M MFJ <= $30M MFJ exemption -> $0 estate tax; $25M Single -> $10M excess taxed!
@@ -532,25 +534,30 @@ def test_federal_estate_tax_irc2001_and_irc691c_ird_deduction_in_terminal_value(
     assert val_25m_single == pytest.approx(25_000_000.0 - 0.40 * 10_000_000.0, abs=1e-6)
 
     # 2. IRC §691(c) IRD boundary A: E >= trad_bal ($5M Trad + $20M Taxable = $25M Single, E = $10M >= $5M)
+    # D_ird = 0.40 * $5M = $2M -> T_taxable_ird = $3M (in 35% SECURE 2.0 10-year marginal band at 24% base!)
     val_ird_full = terminal_after_tax_value(
         5_000_000.0, 0.0, 20_000_000.0, leg, 1.0, is_mfj=False
     )
-    # Adding $1M more Traditional when E > trad_bal retains 0.60 * (1 - leg) = 0.456 per dollar
+    # Adding $1M more Traditional -> T=$6M, E=$11M, D_ird=$2.4M, T_taxable_ird=$3.6M (still in 35% band: 0.60 * 0.65 = 0.39)
     val_ird_plus_1m = terminal_after_tax_value(
         6_000_000.0, 0.0, 20_000_000.0, leg, 1.0, is_mfj=False
     )
-    assert (val_ird_plus_1m - val_ird_full) == pytest.approx(1_000_000.0 * 0.60 * (1.0 - leg), abs=1e-4)
+    assert (val_ird_plus_1m - val_ird_full) == pytest.approx(1_000_000.0 * 0.60 * (1.0 - 0.35), abs=1e-4)
 
     # 3. IRC §691(c) IRD boundary B: 0 < E < trad_bal ($12M Trad + $6M Taxable = $18M Single, E = $3M < $12M)
-    # Only the $3M estate-taxed slice receives the §691(c) IRD credit (0.24 * 0.40 * $3M = $288,000),
-    # NEVER 0.24 * 0.40 * $12M!
+    # Only the $3M estate-taxed slice receives the §691(c) IRD deduction (D_ird = 0.40 * $3M = $1.2M -> T_taxable_ird = $10.8M)
     val_ird_partial = terminal_after_tax_value(
         12_000_000.0, 0.0, 6_000_000.0, leg, 1.0, is_mfj=False
     )
-    expected_partial = 12_000_000.0 * (1.0 - leg) + 6_000_000.0 - (0.40 * 3_000_000.0) + (leg * 0.40 * 3_000_000.0)
+    expected_partial = (
+        12_000_000.0
+        - float(calculate_progressive_heir_trad_tax(10_800_000.0, leg))
+        + 6_000_000.0
+        - (0.40 * 3_000_000.0)
+    )
     assert val_ird_partial == pytest.approx(expected_partial, abs=1e-4)
 
-    # 4. Omitted when legacy_tax_rate == 0.0 ("self" goal) unless include_estate_tax=True
+    # 4. Omitted when legacy_tax_rate == 0.0, or flat discount when progressive_heir_tax=False ("self" goal)
     assert terminal_after_tax_value(20_000_000.0, 10_000_000.0, 10_000_000.0, 0.0, 1.0, is_mfj=False) == pytest.approx(
         40_000_000.0
     )
@@ -558,8 +565,14 @@ def test_federal_estate_tax_irc2001_and_irc691c_ird_deduction_in_terminal_value(
         20_000_000.0, 10_000_000.0, 10_000_000.0, 0.0, 1.0, is_mfj=False, include_estate_tax=True
     ) == pytest.approx(40_000_000.0 - 0.40 * 25_000_000.0)
     assert terminal_after_tax_value(
-        20_000_000.0, 10_000_000.0, 10_000_000.0, leg, 1.0, is_mfj=False, include_estate_tax=False
+        20_000_000.0, 10_000_000.0, 10_000_000.0, leg, 1.0,
+        is_mfj=False, include_estate_tax=False, progressive_heir_tax=False,
     ) == pytest.approx(20_000_000.0 * (1.0 - leg) + 20_000_000.0)
+    assert terminal_after_tax_value(
+        20_000_000.0, 10_000_000.0, 10_000_000.0, leg, 1.0, is_mfj=False, include_estate_tax=False
+    ) == pytest.approx(
+        20_000_000.0 - float(calculate_progressive_heir_trad_tax(20_000_000.0, leg)) + 20_000_000.0
+    )
 
     # 5. Pre-death Roth conversion estate-tax reduction proof above $30,000,000 MFJ:
     # Household at $32M Trad + $4M Taxable = $36M MFJ (`E = $6M`), heir rate 37%, retiree converts $2M
@@ -627,7 +640,8 @@ def test_federal_estate_tax_irc2001_and_irc691c_ird_deduction_in_terminal_value(
     # At T=$12.5M, R=$10M, C=$0 -> Gross $22.5M (<= $30M MFJ exemption, so $0 estate tax!)
     hvf_04 = float(roth_inheritance_value_factor(0.04, 0.24, years=10))
     assert float(s1_mfj["value_tables"][90][1, 1, 0]) == pytest.approx(
-        12_500_000.0 * 0.76 + 10_000_000.0 * hvf_04, abs=1e-3
+        (12_500_000.0 - float(calculate_progressive_heir_trad_tax(12_500_000.0, 0.24))) + 10_000_000.0 * hvf_04,
+        abs=1e-3,
     )
 
     # Validation guards
@@ -819,13 +833,14 @@ def test_estate_tax_cross_view_ui_cone_summary_and_ben4d_unexpired_parity() -> N
         max_b_override=5_000_000.0,
     )
     # At T=$10M, R=$0, C=$10M, B=$5M (0 spend, 0 return, 0 mandatory pre-RBD RMD, 0 voluntary draw),
-    # keeping B=$5M untouched yields terminal_after_tax_value($15M, $0, $10M, 0.24, 1.0) = $18,360,000
+    # keeping B=$5M untouched yields terminal_after_tax_value($15M, $0, $10M, 0.24, 1.0)
+    # where E = $10M, D_ird = $4M -> T_taxable_ird = $11M -> $17,158,997.50
     expected_no_draw = float(
         terminal_after_tax_value(15_000_000.0, 0.0, 10_000_000.0, 0.24, 1.0, is_mfj=False)
     )
-    assert expected_no_draw == pytest.approx(18_360_000.0)
-    # Voluntary draw in TX at 37% top federal marginal rate (> 24% heir rate) cannot exceed $19.88M
-    # pre-estate linear overestimate; exact optimal 4D value with 40% estate tax is < $19.1M
+    assert expected_no_draw == pytest.approx(
+        15_000_000.0 - float(calculate_progressive_heir_trad_tax(11_000_000.0, 0.24)) + 10_000_000.0 - 4_000_000.0
+    )
     val_corner = float(win_single.v_4d_tables[2026][-1, 0, -1, -1])
     assert val_corner >= expected_no_draw - 1.0
     assert val_corner < 19_100_000.0

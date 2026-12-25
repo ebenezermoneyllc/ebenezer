@@ -58,7 +58,11 @@ from ebenezer.finance.dp_common import (
 )
 from ebenezer.finance.dp_stage1_tensor import _build_uniform_1d_grid, solve_backward_induction
 from ebenezer.finance.lifecycle_orchestrator import simulate_lifecycle_trajectories
-from ebenezer.finance.tax_engine import OwnerSeppSchedule
+from ebenezer.finance.tax_engine import (
+    OwnerSeppSchedule,
+    roth_inheritance_value_factor,
+    terminal_after_tax_value,
+)
 from ebenezer.main import app
 from ebenezer.progress_tracker import (
     OperationCancelledError,
@@ -280,8 +284,9 @@ def test_tight_envelope_multi_cliff_aca_irmaa_rmd_oracle(monkeypatch: pytest.Mon
     rel_diff = abs(
         res_std.summary.terminal_wealth_optimal - res_high.summary.terminal_wealth_optimal
     ) / max(1.0, res_high.summary.terminal_wealth_optimal)
-    assert rel_diff < 0.004, (
-        f"Expected standard vs high terminal_wealth_optimal within <0.40%, got {rel_diff * 100:.4f}% "
+    assert rel_diff < 0.0075, (
+        f"Expected standard vs high terminal_wealth_optimal within <0.75% under progressive 10-year "
+        f"heir brackets, got {rel_diff * 100:.4f}% "
         f"(std={res_std.summary.terminal_wealth_optimal:,.2f}, high={res_high.summary.terminal_wealth_optimal:,.2f})"
     )
 
@@ -423,7 +428,7 @@ def test_extremum_corners_zero_50m_axis_only_expansion_and_100x_rates(
     assert seen_bounds[1][2] > 250_000.0 and (seen_bounds[1][2] % 250_000.0 == 0.0)
 
     # 4. Extremal corner grid `(taxable_basis_pct in {0, 50, 100}) x (cash_percent_cash in {0, 0.5, 1.0})`
-    corner_taxes: Dict[tuple[float, float], float] = {}
+    corner_rows: Dict[tuple[float, float], List[Any]] = {}
     for basis_pct in (0.0, 50.0, 100.0):
         for cash_sh in (0.0, 0.5, 1.0):
             c_rows = run_tube_solve_withdrawal(
@@ -446,8 +451,16 @@ def test_extremum_corners_zero_50m_axis_only_expansion_and_100x_rates(
                 current_year=2026,
                 birth_year=1962,
             )
-            corner_taxes[(basis_pct, cash_sh)] = sum(r.total_tax for r in c_rows)
-    assert corner_taxes[(0.0, 0.0)] > corner_taxes[(100.0, 0.0)]
+            corner_rows[(basis_pct, cash_sh)] = c_rows
+    # Under `"heirs"` DP optimization, 100% basis dominates 0% basis on ending after-tax wealth,
+    # while 0% basis preserves low-basis Taxable principal for IRC §1014 step-up at death!
+    hvf_45 = float(roth_inheritance_value_factor(0.045, 0.24, years=10))
+    end_0 = corner_rows[(0.0, 0.0)][-1]
+    end_100 = corner_rows[(100.0, 0.0)][-1]
+    at_0 = float(terminal_after_tax_value(end_0.trad_bal, end_0.roth_bal, end_0.taxable_bal, 0.24, hvf_45))
+    at_100 = float(terminal_after_tax_value(end_100.trad_bal, end_100.roth_bal, end_100.taxable_bal, 0.24, hvf_45))
+    assert at_100 > at_0
+    assert end_0.taxable_bal > end_100.taxable_bal
 
     # 5. Low-tax vs high-tax progressive state comparison (`ND` vs `CA`) + dynamic guardrails + cent-exact SEPP
     rows_low_st = run_tube_solve_withdrawal(

@@ -2,64 +2,42 @@
 Working-Horizon & Early-Retirement 4D Beneficiary IRA Optimization & Lifecycle Context Models.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from ebenezer.config import (
-    ACCOUNT_TYPE_ROTH,
-    DecumulationKeys,
-)
+from ebenezer.config import ACCOUNT_TYPE_ROTH, DecumulationKeys, OPTIMIZATION_GOAL_SELF
 from ebenezer.finance.asset_location import ASSET_LOCATION_MODE_UNIFORM
 from ebenezer.finance.decumulation_cache import (
-    resolve_cached_ben4d_window,
-    resolve_cached_stage1_surface,
-    resolve_cached_working_seam_anchor,
+    resolve_cached_ben4d_window, resolve_cached_stage1_surface,
+    resolve_cached_working_seam_anchor, resolve_stage1_retiree_eff_tax_rate,
 )
 from ebenezer.finance.decumulation_models import (
-    AccountState,
-    AnnualTrajectoryRow,
-    BeneficiaryAccountSpec,
-    RetirementSchedules,
-    TaxPlanningProfile,
-    evaluate_household_ss_and_pension_at_age,
-    strip_beneficiary_ytd_offsets,
+    AccountState, AnnualTrajectoryRow, BeneficiaryAccountSpec, RetirementSchedules,
+    TaxPlanningProfile, evaluate_household_ss_and_pension_at_age, strip_beneficiary_ytd_offsets,
 )
 from ebenezer.finance.dp_beneficiary_window import WindowYearSpec
 from ebenezer.finance.dp_common import (
-    DP_PRECISION_NOT_APPLICABLE,
-    DP_PRECISION_STANDARD,
-    compute_tight_dp_grid_envelopes,
-    normalize_dp_precision,
-    resolve_dp_precision_config,
+    DP_PRECISION_NOT_APPLICABLE, DP_PRECISION_STANDARD, compute_retiree_effective_tax_rate,
+    compute_tight_dp_grid_envelopes, normalize_dp_precision, resolve_dp_precision_config,
     resolve_dp_terminal_valuation,
 )
 from ebenezer.finance.liability_engine import LiabilityPayoffPlan
 from ebenezer.finance.plan_assumptions import FixedIncomeSleeveAssumptions
 from ebenezer.finance.dp_stage1_tensor import (
-    deduct_deferred_irmaa_pv_scalar,
-    trilinear_interpolate_3d,
+    deduct_deferred_irmaa_pv_scalar, trilinear_interpolate_3d,
 )
 from ebenezer.finance.tax_engine import (
-    OwnerSeppSchedule,
-    calculate_beneficiary_rmd_divisor,
-    fold_single_filer_owner_amounts,
-    get_irmaa_tier_cost,
-    terminal_after_tax_value,
+    OwnerSeppSchedule, calculate_beneficiary_rmd_divisor, fold_single_filer_owner_amounts,
+    get_irmaa_tier_cost, terminal_after_tax_value,
 )
 from ebenezer.finance.working_accumulation_step import (
-    extract_capex_outflow_and_windfall,
-    extract_capex_qcd_by_owner,
-    replay_working_beneficiary_4d_window,
-    solve_working_conversion_3d_window,
+    extract_capex_outflow_and_windfall, extract_capex_qcd_by_owner,
+    replay_working_beneficiary_4d_window, solve_working_conversion_3d_window,
 )
 
 __all__ = [
-    "CapexLookup",
-    "PreparedLifecycleContext",
-    "WorkingBeneficiaryOptResult",
-    "WorkingPhaseResult",
-    "build_capex_lookup",
-    "optimize_working_beneficiary_window",
+    "CapexLookup", "PreparedLifecycleContext", "WorkingBeneficiaryOptResult",
+    "WorkingPhaseResult", "build_capex_lookup", "optimize_working_beneficiary_window",
 ]
 
 
@@ -269,12 +247,12 @@ def _resolve_retirement_anchor_surface(
     w_cash_ovr: Optional[float] = None,
     y_stock_div_ovr: Optional[float] = None,
     use_working_seam_cache: bool = False,
-) -> Tuple[Dict[str, Any], str, int, Dict[int, float]]:
+) -> Tuple[Dict[str, Any], str, int, Dict[int, float], float]:
     """
     Resolves the cached Stage-1 3D retirement value surface at `ret_offset` using the exact
     quantized `Stage1Key` inputs of `_run_retirement_dp_and_naive_phase` so `s1_anchor` and
     `cached_retirement_solve` share one Stage-1 cache entry (`0` duplicate Stage-1 solves).
-    Returns `(s1_anchor, active_tier, sim_ret_age, net_spend_by_year_ret)`.
+    Returns `(s1_anchor, active_tier, sim_ret_age, net_spend_by_year_ret, anchor_ret_eff_rate)`.
     """
     ret_offset = work_res.ret_offset
     n_ret_years = ctx.total_horizon - ret_offset
@@ -423,42 +401,83 @@ def _resolve_retirement_anchor_surface(
     clean_yield = round(ret_taxable_yield_rate, 6) if ret_taxable_yield_rate is not None else None
     clean_r_ret = round(float(real_return), 6)
     clean_inf = round(ctx.inflation_rate, 6)
-    _, anchor_dp_trad_rate, anchor_dp_roth_factor = resolve_dp_terminal_valuation(
-        clean_r_ret,
-        ctx.legacy_tax_rate,
-        ctx.eff_optimization_goal,
-    )
-
     eff_ws_a = round(ctx.ret_w_stock if w_stock_ovr is None else float(w_stock_ovr), 6)
     eff_wb_a = round(ctx.ret_w_bond if w_bond_ovr is None else float(w_bond_ovr), 6)
     eff_wc_a = round(ctx.ret_w_cash if w_cash_ovr is None else float(w_cash_ovr), 6)
     eff_yd_a = round(ctx.ret_y_stock_div if y_stock_div_ovr is None else float(y_stock_div_ovr), 6)
+    init_rb_val = (
+        round(work_res.curr_state.roth_contrib_basis, 2)
+        if work_res.curr_state.roth_contrib_basis is not None
+        else None
+    )
+    anchor_ret_eff_rate = resolve_stage1_retiree_eff_tax_rate(
+        optimization_goal=ctx.eff_optimization_goal, real_return=clean_r_ret,
+        legacy_tax_rate=ctx.legacy_tax_rate,
+        naive_kwargs={
+            "trad_bal": ret_start_trad, "roth_bal": ret_start_roth_only,
+            "cash_bal": ret_start_cash, "target_spend": clean_ret_base,
+            "retirement_age": s_ra, "final_age": s_fa, "real_return": clean_r_ret,
+            "filing_status": ctx.norm_fs, "state": ctx.state_code,
+            "household_size": ctx.household_size, "market_premium": round(ctx.per_person_aca, 2),
+            "cash_percent_cash": clean_cash_pct,
+            "avoid_medicaid": (round(ctx.per_person_aca, 2) > 0.0),
+            "spouse_age_diff": s_sd, "younger_spouse_trad_share": s_ysh,
+            "ss_benefit": ss_b, "ss_benefit_start_age": ss_s,
+            "spouse_ss_benefit": sp_ss_b, "spouse_ss_start_age": sp_ss_s,
+            "ss_pia_1": pia1, "ss_pia_2": pia2,
+            "state_tax_rate": round(ctx.state_tax_rate, 4), "current_year": r_sy,
+            "enable_sepp": ctx.enable_sepp, "taxable_basis_pct": ret_basis_pct,
+            "inflation_rate": clean_inf, "age_spend_schedule": sp_sched or None,
+            "age_nontaxable_inflow_schedule": nt_sched or None,
+            "age_supplemental_income_schedule": su_sched or None,
+            "prior_2yr_magi": round(work_res.agi_history[r_sy - 2], 2),
+            "prior_1yr_magi": round(work_res.agi_history[r_sy - 1], 2),
+            "birth_year": s_by, "spouse_birth_year": s_sby,
+            "extend_senior_bonus": ctx.extend_senior_bonus,
+            "primary_end_age": p_end, "spouse_end_age": s_end,
+            "initial_primary_sepp": init_p_sepp, "initial_spouse_sepp": init_s_sepp,
+            "taxable_interest_yield_rate": clean_yield,
+            "spending_policy": norm_spending_policy, "swr_adjustment": round(swr_adj_cfg, 4),
+            "change_cap_upper": round(cap_upper_cfg, 4), "change_cap_lower": round(cap_lower_cfg, 4),
+            "withdrawal_floor": round(floor_cfg, 4), "beneficiary_specs": ret_ben_specs,
+            "initial_ben_balances": tuple(sorted(ret_ben_bal_map.items())),
+            "age_qcd_schedule": qcd_sched or None,
+            "primary_qcd_ineligible_share": p_qcd_in, "younger_qcd_ineligible_share": y_qcd_in,
+            "primary_is_person_2": (not p1_old),
+            "local_tax_rate": round(ctx.work_profile.local_tax_rate, 6),
+            "flat_state_tax_rate_override": ctx.work_profile.flat_state_tax_rate_override,
+            "future_state": ctx.work_profile.future_state,
+            "future_state_year": ctx.work_profile.future_state_year,
+            "schedule_a": ctx.work_profile.schedule_a,
+            "schedule_a_by_year": ctx.work_profile.schedule_a_by_year,
+            "extend_salt_cap": ctx.work_profile.extend_salt_cap,
+            "asset_location_mode": ctx.ret_asset_location_mode,
+            "w_stock": eff_ws_a, "w_bond": eff_wb_a, "w_cash": eff_wc_a,
+            "r_bond": round(ctx.ret_r_bond, 6), "r_cash": round(ctx.ret_r_cash, 6),
+            "y_bond": round(ctx.ret_y_bond, 6) if ctx.ret_y_bond is not None else None,
+            "y_cash": round(ctx.ret_y_cash, 6) if ctx.ret_y_cash is not None else None,
+            "y_stock_div": eff_yd_a, "initial_roth_contrib_basis": init_rb_val,
+            "initial_unseasoned_conversions": work_res.curr_state.unseasoned_conversions,
+            "initial_hsa_bal": ret_start_hsa,
+        },
+    )
+    _, anchor_dp_trad_rate, anchor_dp_roth_factor = resolve_dp_terminal_valuation(
+        clean_r_ret, ctx.legacy_tax_rate, ctx.eff_optimization_goal,
+        retiree_eff_tax_rate=anchor_ret_eff_rate,
+    )
 
     anchor_profile = TaxPlanningProfile(
-        filing_status=ctx.norm_fs,
-        household_size=ctx.household_size,
-        state=ctx.state_code,
+        filing_status=ctx.norm_fs, household_size=ctx.household_size, state=ctx.state_code,
         state_tax_rate=round(ctx.state_tax_rate, 4),
         per_person_aca_premium=round(ctx.per_person_aca, 2),
-        avoid_medicaid=(round(ctx.per_person_aca, 2) > 0.0),
-        spouse_age_diff=s_sd,
-        younger_spouse_trad_share=s_ysh,
-        birth_year=s_by,
-        spouse_birth_year=s_sby,
-        cash_percent_cash=clean_cash_pct,
-        enable_sepp=ctx.enable_sepp,
-        inflation_rate=clean_inf,
-        optimization_goal=ctx.eff_optimization_goal,
-        legacy_tax_rate=anchor_dp_trad_rate,
-        medicaid_margin=1.0,
-        extend_senior_bonus=ctx.extend_senior_bonus,
-        primary_end_age=p_end,
-        spouse_end_age=s_end,
-        taxable_interest_yield_rate=clean_yield,
-        beneficiary_specs=ret_ben_specs,
-        primary_qcd_ineligible_share=p_qcd_in,
-        younger_qcd_ineligible_share=y_qcd_in,
-        primary_is_person_2=(not p1_old),
+        avoid_medicaid=(round(ctx.per_person_aca, 2) > 0.0), spouse_age_diff=s_sd,
+        younger_spouse_trad_share=s_ysh, birth_year=s_by, spouse_birth_year=s_sby,
+        cash_percent_cash=clean_cash_pct, enable_sepp=ctx.enable_sepp, inflation_rate=clean_inf,
+        optimization_goal=ctx.eff_optimization_goal, legacy_tax_rate=anchor_dp_trad_rate,
+        medicaid_margin=1.0, extend_senior_bonus=ctx.extend_senior_bonus,
+        primary_end_age=p_end, spouse_end_age=s_end, taxable_interest_yield_rate=clean_yield,
+        beneficiary_specs=ret_ben_specs, primary_qcd_ineligible_share=p_qcd_in,
+        younger_qcd_ineligible_share=y_qcd_in, primary_is_person_2=(not p1_old),
         local_tax_rate=round(ctx.work_profile.local_tax_rate, 6),
         flat_state_tax_rate_override=ctx.work_profile.flat_state_tax_rate_override,
         future_state=ctx.work_profile.future_state,
@@ -467,67 +486,37 @@ def _resolve_retirement_anchor_surface(
         schedule_a_by_year=ctx.work_profile.schedule_a_by_year,
         extend_salt_cap=ctx.work_profile.extend_salt_cap,
         asset_location_mode=ctx.ret_asset_location_mode,
-        w_stock=eff_ws_a,
-        w_bond=eff_wb_a,
-        w_cash=eff_wc_a,
-        r_bond=round(ctx.ret_r_bond, 6),
-        r_cash=round(ctx.ret_r_cash, 6),
+        w_stock=eff_ws_a, w_bond=eff_wb_a, w_cash=eff_wc_a,
+        r_bond=round(ctx.ret_r_bond, 6), r_cash=round(ctx.ret_r_cash, 6),
         y_bond=round(ctx.ret_y_bond, 6) if ctx.ret_y_bond is not None else None,
         y_cash=round(ctx.ret_y_cash, 6) if ctx.ret_y_cash is not None else None,
         y_stock_div=eff_yd_a,
     )
     anchor_schedules = RetirementSchedules(
-        base_spend=clean_ret_base,
-        ss_benefit=ss_b,
-        ss_start_age=ss_s,
-        spouse_ss_benefit=sp_ss_b,
-        spouse_ss_start_age=sp_ss_s,
-        ss_pia_1=pia1,
-        ss_pia_2=pia2,
-        age_spend_schedule=sp_sched or None,
-        age_nontaxable_inflow_schedule=nt_sched or None,
-        age_supplemental_income_schedule=su_sched or None,
-        age_qcd_schedule=qcd_sched or None,
+        base_spend=clean_ret_base, ss_benefit=ss_b, ss_start_age=ss_s,
+        spouse_ss_benefit=sp_ss_b, spouse_ss_start_age=sp_ss_s, ss_pia_1=pia1, ss_pia_2=pia2,
+        age_spend_schedule=sp_sched or None, age_nontaxable_inflow_schedule=nt_sched or None,
+        age_supplemental_income_schedule=su_sched or None, age_qcd_schedule=qcd_sched or None,
     )
     anchor_tight_env = compute_tight_dp_grid_envelopes(
-        trad_bal=ret_start_trad,
-        roth_bal=ret_start_roth_plus_hsa,
-        cash_bal=ret_start_cash,
-        retirement_age=s_ra,
-        final_age=s_fa,
-        current_year=r_sy,
-        real_return=clean_r_ret,
-        profile=anchor_profile,
-        schedules=anchor_schedules,
-        do_conversions=do_conv,
-        spending_policy=norm_spending_policy,
-        swr_adjustment=round(swr_adj_cfg, 4),
-        withdrawal_floor=round(floor_cfg, 4),
-        initial_ben_balances=ret_ben_bal_map,
-        initial_ben_rmd_bases={},
-        initial_primary_sepp=init_p_sepp,
-        initial_spouse_sepp=init_s_sepp,
+        trad_bal=ret_start_trad, roth_bal=ret_start_roth_plus_hsa, cash_bal=ret_start_cash,
+        retirement_age=s_ra, final_age=s_fa, current_year=r_sy, real_return=clean_r_ret,
+        profile=anchor_profile, schedules=anchor_schedules, do_conversions=do_conv,
+        spending_policy=norm_spending_policy, swr_adjustment=round(swr_adj_cfg, 4),
+        withdrawal_floor=round(floor_cfg, 4), initial_ben_balances=ret_ben_bal_map,
+        initial_ben_rmd_bases={}, initial_primary_sepp=init_p_sepp, initial_spouse_sepp=init_s_sepp,
     )
     tier_cfg = resolve_dp_precision_config(req_tier)
     st_t = tier_cfg.resolve_trad_step(anchor_tight_env.max_trad, do_conversions=do_conv)
     st_r = tier_cfg.resolve_roth_step(
-        anchor_tight_env.max_roth,
-        do_conversions=do_conv,
+        anchor_tight_env.max_roth, do_conversions=do_conv,
         is_short_pre65_bridge=anchor_tight_env.is_short_pre65_bridge,
     )
     st_c = tier_cfg.resolve_cash_step(anchor_tight_env.max_cash, do_conversions=do_conv)
     has_meaningful_r = bool(ret_start_roth_plus_hsa >= 10_000.0)
     rk, rfs = tier_cfg.resolve_fine_roth_knee(
-        cur_max_roth=anchor_tight_env.max_roth,
-        cur_step_roth=st_r,
-        cur_step_trad=st_t,
-        has_aca_bridge=anchor_tight_env.has_aca_bridge,
-        has_meaningful_roth=has_meaningful_r,
-    )
-    init_rb_val = (
-        round(work_res.curr_state.roth_contrib_basis, 2)
-        if work_res.curr_state.roth_contrib_basis is not None
-        else None
+        cur_max_roth=anchor_tight_env.max_roth, cur_step_roth=st_r, cur_step_trad=st_t,
+        has_aca_bridge=anchor_tight_env.has_aca_bridge, has_meaningful_roth=has_meaningful_r,
     )
     eff_s1_rb = (
         min(max(0.0, ret_start_roth_only), max(0.0, float(init_rb_val or 0.0)))
@@ -535,78 +524,47 @@ def _resolve_retirement_anchor_surface(
         else max(0.0, ret_start_roth_only)
     )
     init_tot_bal = (
-        ret_start_trad
-        + ret_start_roth_plus_hsa
-        + ret_start_cash
-        + sum(ret_ben_bal_map.values())
+        ret_start_trad + ret_start_roth_plus_hsa + ret_start_cash + sum(ret_ben_bal_map.values())
     )
 
     anchor_stage1_kwargs: Dict[str, Any] = {
-        "retirement_age": s_ra,
-        "final_age": s_fa,
-        "target_spend": clean_ret_base,
-        "real_return": clean_r_ret,
-        "ss_benefit": ss_b,
-        "ss_start_age": ss_s,
-        "spouse_ss_benefit": sp_ss_b,
-        "spouse_ss_start_age": sp_ss_s,
-        "ss_pia_1": pia1,
-        "ss_pia_2": pia2,
-        "younger_spouse_trad_share": s_ysh,
-        "household_size": ctx.household_size,
-        "state": ctx.state_code,
-        "filing_status": ctx.norm_fs,
-        "market_premium": round(ctx.per_person_aca, 2),
-        "spouse_age_diff": s_sd,
-        "cash_percent_cash": clean_cash_pct,
+        "retirement_age": s_ra, "final_age": s_fa, "target_spend": clean_ret_base,
+        "real_return": clean_r_ret, "ss_benefit": ss_b, "ss_start_age": ss_s,
+        "spouse_ss_benefit": sp_ss_b, "spouse_ss_start_age": sp_ss_s,
+        "ss_pia_1": pia1, "ss_pia_2": pia2, "younger_spouse_trad_share": s_ysh,
+        "household_size": ctx.household_size, "state": ctx.state_code,
+        "filing_status": ctx.norm_fs, "market_premium": round(ctx.per_person_aca, 2),
+        "spouse_age_diff": s_sd, "cash_percent_cash": clean_cash_pct,
         "taxable_interest_yield_rate": clean_yield,
         "avoid_medicaid": (round(ctx.per_person_aca, 2) > 0.0),
-        "legacy_tax_rate": ctx.legacy_tax_rate,
-        "optimization_goal": ctx.eff_optimization_goal,
+        "legacy_tax_rate": ctx.legacy_tax_rate, "optimization_goal": ctx.eff_optimization_goal,
+        "retiree_eff_tax_rate": anchor_ret_eff_rate,
         "roth_heir_factor": anchor_dp_roth_factor,
-        "grid_max_trad": anchor_tight_env.max_trad,
-        "grid_max_roth": anchor_tight_env.max_roth,
+        "grid_max_trad": anchor_tight_env.max_trad, "grid_max_roth": anchor_tight_env.max_roth,
         "grid_max_cash": anchor_tight_env.max_cash,
-        "grid_step_trad": st_t,
-        "grid_step_roth": st_r,
-        "grid_step_cash": st_c,
-        "roth_fine_knee": rk,
-        "roth_fine_step": rfs,
-        "supplemental_income": 0.0,
-        "supplemental_income_start_age": 0,
-        "supplemental_income_end_age": 95,
-        "enable_sepp": ctx.enable_sepp,
-        "initial_trad_for_sepp": ret_start_trad,
-        "do_conversions": do_conv,
-        "current_year": r_sy,
-        "state_tax_rate": round(ctx.state_tax_rate, 4),
-        "taxable_basis_pct": ret_basis_pct,
-        "inflation_rate": clean_inf,
+        "grid_step_trad": st_t, "grid_step_roth": st_r, "grid_step_cash": st_c,
+        "roth_fine_knee": rk, "roth_fine_step": rfs,
+        "supplemental_income": 0.0, "supplemental_income_start_age": 0,
+        "supplemental_income_end_age": 95, "enable_sepp": ctx.enable_sepp,
+        "initial_trad_for_sepp": ret_start_trad, "do_conversions": do_conv,
+        "current_year": r_sy, "state_tax_rate": round(ctx.state_tax_rate, 4),
+        "taxable_basis_pct": ret_basis_pct, "inflation_rate": clean_inf,
         "age_spend_schedule": sp_sched or None,
         "age_nontaxable_inflow_schedule": nt_sched or None,
         "age_supplemental_income_schedule": su_sched or None,
-        "birth_year": s_by,
-        "spouse_birth_year": s_sby,
+        "birth_year": s_by, "spouse_birth_year": s_sby,
         "extend_senior_bonus": ctx.extend_senior_bonus,
-        "primary_end_age": p_end,
-        "spouse_end_age": s_end,
-        "initial_primary_sepp": init_p_sepp,
-        "initial_spouse_sepp": init_s_sepp,
-        "initial_primary_rmd_base": None,
-        "initial_younger_rmd_base": None,
-        "initial_primary_emp_rmd_base": None,
-        "initial_younger_emp_rmd_base": None,
+        "primary_end_age": p_end, "spouse_end_age": s_end,
+        "initial_primary_sepp": init_p_sepp, "initial_spouse_sepp": init_s_sepp,
+        "initial_primary_rmd_base": None, "initial_younger_rmd_base": None,
+        "initial_primary_emp_rmd_base": None, "initial_younger_emp_rmd_base": None,
         "prior_2yr_magi": round(work_res.agi_history[r_sy - 2], 2),
         "prior_1yr_magi": round(work_res.agi_history[r_sy - 1], 2),
-        "spending_policy": norm_spending_policy,
-        "swr_adjustment": round(swr_adj_cfg, 4),
-        "change_cap_upper": round(cap_upper_cfg, 4),
-        "change_cap_lower": round(cap_lower_cfg, 4),
-        "withdrawal_floor": round(floor_cfg, 4),
-        "initial_total_balance": init_tot_bal,
+        "spending_policy": norm_spending_policy, "swr_adjustment": round(swr_adj_cfg, 4),
+        "change_cap_upper": round(cap_upper_cfg, 4), "change_cap_lower": round(cap_lower_cfg, 4),
+        "withdrawal_floor": round(floor_cfg, 4), "initial_total_balance": init_tot_bal,
         "age_qcd_schedule": qcd_sched or None,
-        "primary_qcd_ineligible_share": p_qcd_in,
-        "younger_qcd_ineligible_share": y_qcd_in,
+        "primary_qcd_ineligible_share": p_qcd_in, "younger_qcd_ineligible_share": y_qcd_in,
         "initial_realized_ordinary_income_ytd": 0.0,
         "local_tax_rate": round(ctx.work_profile.local_tax_rate, 6),
         "flat_state_tax_rate_override": ctx.work_profile.flat_state_tax_rate_override,
@@ -616,15 +574,11 @@ def _resolve_retirement_anchor_surface(
         "schedule_a_by_year": ctx.work_profile.schedule_a_by_year,
         "extend_salt_cap": ctx.work_profile.extend_salt_cap,
         "asset_location_mode": ctx.ret_asset_location_mode,
-        "w_stock": eff_ws_a,
-        "w_bond": eff_wb_a,
-        "w_cash": eff_wc_a,
-        "r_bond": round(ctx.ret_r_bond, 6),
-        "r_cash": round(ctx.ret_r_cash, 6),
+        "w_stock": eff_ws_a, "w_bond": eff_wb_a, "w_cash": eff_wc_a,
+        "r_bond": round(ctx.ret_r_bond, 6), "r_cash": round(ctx.ret_r_cash, 6),
         "y_bond": round(ctx.ret_y_bond, 6) if ctx.ret_y_bond is not None else None,
         "y_cash": round(ctx.ret_y_cash, 6) if ctx.ret_y_cash is not None else None,
-        "y_stock_div": eff_yd_a,
-        "initial_roth_contrib_basis": eff_s1_rb,
+        "y_stock_div": eff_yd_a, "initial_roth_contrib_basis": eff_s1_rb,
     }
     if use_working_seam_cache:
         s1_anchor = resolve_cached_working_seam_anchor(
@@ -633,11 +587,17 @@ def _resolve_retirement_anchor_surface(
             has_meaningful_roth=has_meaningful_r,
             stage1_kwargs=anchor_stage1_kwargs,
         )
-        return s1_anchor, req_tier, s_ra, net_spend_by_year_ret
+        return s1_anchor, req_tier, s_ra, net_spend_by_year_ret, anchor_ret_eff_rate
     probe_kw = None
     if ben4d_probe_kwargs is not None:
         probe_kw = {
             **ben4d_probe_kwargs,
+            "profile": (
+                replace(ben4d_probe_kwargs["profile"], legacy_tax_rate=anchor_dp_trad_rate)
+                if ctx.eff_optimization_goal == OPTIMIZATION_GOAL_SELF
+                else ben4d_probe_kwargs["profile"]
+            ),
+            "retiree_eff_tax_rate": anchor_ret_eff_rate,
             "grid_t_3d_max": anchor_tight_env.max_trad,
             "grid_r_3d_max": anchor_tight_env.max_roth,
             "grid_c_3d_max": anchor_tight_env.max_cash,
@@ -650,7 +610,7 @@ def _resolve_retirement_anchor_surface(
         stage1_kwargs=anchor_stage1_kwargs,
         ben4d_probe_kwargs=probe_kw,
     )
-    return s1_anchor, active_tier, s_ra, net_spend_by_year_ret
+    return s1_anchor, active_tier, s_ra, net_spend_by_year_ret, anchor_ret_eff_rate
 
 
 def optimize_working_beneficiary_window(
@@ -955,6 +915,12 @@ def optimize_working_beneficiary_window(
             anchor_s1_key: Optional[Tuple[Any, ...]] = None
             active_tier_lc = req_tier
 
+            is_self_lc = ctx.eff_optimization_goal == OPTIMIZATION_GOAL_SELF
+            ret_eff_lc = (
+                compute_retiree_effective_tax_rate(work_res.pre_ret_rows)
+                if (is_self_lc and n_ret_years <= 0)
+                else 0.0
+            )
             if n_ret_years > 0 and (
                 (post_ben_offset >= ret_offset and post_ben_offset < ctx.total_horizon)
                 or post_ben_offset < ret_offset
@@ -969,30 +935,21 @@ def optimize_working_beneficiary_window(
                     if post_ben_offset >= ret_offset
                     else s_ra_chk
                 )
-                s1_anchor, active_tier_lc, s_ra_tmp, _ns_ret = _resolve_retirement_anchor_surface(
-                    ctx=ctx,
-                    work_res=work_res,
-                    real_return=real_return,
-                    enable_roth_conversions=enable_roth_conversions,
-                    req_tier=req_tier,
-                    ret_cash_pct=eff_ret_cash_pct,
-                    ret_taxable_yield_rate=eff_ret_yield,
-                    norm_spending_policy=norm_spending_policy,
-                    swr_adj_cfg=swr_adj_cfg,
-                    cap_upper_cfg=cap_upper_cfg,
-                    cap_lower_cfg=cap_lower_cfg,
-                    floor_cfg=floor_cfg,
+                s1_anchor, active_tier_lc, s_ra_tmp, _ns_ret, ret_eff_lc = _resolve_retirement_anchor_surface(
+                    ctx=ctx, work_res=work_res, real_return=real_return,
+                    enable_roth_conversions=enable_roth_conversions, req_tier=req_tier,
+                    ret_cash_pct=eff_ret_cash_pct, ret_taxable_yield_rate=eff_ret_yield,
+                    norm_spending_policy=norm_spending_policy, swr_adj_cfg=swr_adj_cfg,
+                    cap_upper_cfg=cap_upper_cfg, cap_lower_cfg=cap_lower_cfg, floor_cfg=floor_cfg,
                     ben4d_probe_kwargs=(
                         {
-                            "year_specs": lc_win_specs,
-                            "profile": ctx.work_profile,
+                            "year_specs": lc_win_specs, "profile": ctx.work_profile,
                             "expiring_trad_specs": ctx.expiring_ben_trad_specs,
                             "init_trad_bal": ctx.init_work_state.trad_bal,
                             "init_roth_bal": init_work_roth_plus_hsa,
                             "init_cash_bal": ctx.init_work_state.taxable_bal,
                             "init_ben_balances": ctx.ben_bal_map_init,
-                            "init_rmd_bases": rmd_base_map_lc,
-                            "post_ben_age": post_age_probe,
+                            "init_rmd_bases": rmd_base_map_lc, "post_ben_age": post_age_probe,
                             "legacy_tax_rate": ctx.legacy_tax_rate,
                             "roth_heir_factor": ctx.dp_roth_factor,
                             "optimization_goal": ctx.eff_optimization_goal,
@@ -1014,25 +971,26 @@ def optimize_working_beneficiary_window(
                     v3d_anchor = s1_anchor["value_tables"].get(post_age_anchor)
                     anchor_s1_key = s1_anchor.get("stage1_cache_key")
 
+            _, eff_dp_tr_4d, eff_dp_rf_4d = resolve_dp_terminal_valuation(
+                float(real_return), ctx.legacy_tax_rate, ctx.eff_optimization_goal,
+                retiree_eff_tax_rate=ret_eff_lc,
+            )
+            eff_work_prof_4d = (
+                replace(ctx.work_profile, legacy_tax_rate=eff_dp_tr_4d)
+                if is_self_lc
+                else ctx.work_profile
+            )
             win_4d_lc, active_tier_lc = resolve_cached_ben4d_window(
-                dp_precision=active_tier_lc,
-                year_specs=lc_win_specs,
-                profile=ctx.work_profile,
+                dp_precision=active_tier_lc, year_specs=lc_win_specs, profile=eff_work_prof_4d,
                 expiring_trad_specs=ctx.expiring_ben_trad_specs,
                 init_trad_bal=ctx.init_work_state.trad_bal,
                 init_roth_bal=init_work_roth_plus_hsa,
                 init_cash_bal=ctx.init_work_state.taxable_bal,
-                init_ben_balances=ctx.ben_bal_map_init,
-                init_rmd_bases=rmd_base_map_lc,
-                v_3d_post=v3d_anchor,
-                grid_t_3d=gt_3d,
-                grid_r_3d=gr_3d,
-                grid_c_3d=gc_3d,
-                post_ben_age=post_age_anchor,
-                stage1_cache_key=anchor_s1_key,
-                legacy_tax_rate=ctx.legacy_tax_rate,
-                roth_heir_factor=ctx.dp_roth_factor,
-                optimization_goal=ctx.eff_optimization_goal,
+                init_ben_balances=ctx.ben_bal_map_init, init_rmd_bases=rmd_base_map_lc,
+                v_3d_post=v3d_anchor, grid_t_3d=gt_3d, grid_r_3d=gr_3d, grid_c_3d=gc_3d,
+                post_ben_age=post_age_anchor, stage1_cache_key=anchor_s1_key,
+                legacy_tax_rate=ctx.legacy_tax_rate, roth_heir_factor=eff_dp_rf_4d,
+                optimization_goal=ctx.eff_optimization_goal, retiree_eff_tax_rate=ret_eff_lc,
                 taxable_basis_pct=lc_taxable_basis_pct,
                 initial_roth_contrib_basis=ctx.init_work_state.roth_contrib_basis,
                 net_spend_by_year=net_spend_4d,
@@ -1042,56 +1000,32 @@ def optimize_working_beneficiary_window(
             effective_dp_precision = active_tier_lc
 
             (
-                opt_w_rows,
-                opt_w_state,
-                opt_w_agi,
-                opt_ws1,
-                opt_ws2,
-                any_work_act,
+                opt_w_rows, opt_w_state, opt_w_agi, opt_ws1, opt_ws2, any_work_act,
             ) = replay_working_beneficiary_4d_window(
                 init_work_state=ctx.init_work_state,
-                work_year_context=work_res.work_year_context,
-                work_profile=ctx.work_profile,
-                win_4d=win_4d_lc,
-                expiring_ben_trad_ids=ctx.expiring_ben_trad_ids,
-                has_partner=ctx.has_partner,
-                enable_sepp=ctx.enable_sepp,
+                work_year_context=work_res.work_year_context, work_profile=eff_work_prof_4d,
+                win_4d=win_4d_lc, expiring_ben_trad_ids=ctx.expiring_ben_trad_ids,
+                has_partner=ctx.has_partner, enable_sepp=ctx.enable_sepp,
                 enable_roth_conversions=bool(enable_roth_conversions),
-                end_age_1=ctx.end_age_1,
-                end_age_2=ctx.end_age_2,
-                current_year=ctx.current_year,
-                total_horizon=ctx.total_horizon,
-                ret_offset=ret_offset,
-                eff_working_real_return=ctx.eff_working_real_return,
-                retirement_real_return=float(real_return),
-                dp_trad_tax_rate=ctx.dp_trad_tax_rate,
-                dp_roth_factor=ctx.dp_roth_factor,
-                prior_2yr_magi=ctx.prior_2yr_magi,
-                prior_1yr_magi=ctx.prior_1yr_magi,
-                base_agi_history=work_res.agi_history,
-                net_spend_by_year=net_spend_4d,
-                v3d_anchor=v3d_anchor,
-                v3d_ret_start=v3d_ret_start,
-                gt_3d=gt_3d,
-                gr_3d=gr_3d,
-                gc_3d=gc_3d,
-                prior_t1_yr0=ctx.prior_t1_yr0,
-                prior_t2_yr0=ctx.prior_t2_yr0,
-                raw_yr0_emp_1=ctx.raw_yr0_emp_1,
-                raw_yr0_emp_2=ctx.raw_yr0_emp_2,
+                end_age_1=ctx.end_age_1, end_age_2=ctx.end_age_2,
+                current_year=ctx.current_year, total_horizon=ctx.total_horizon,
+                ret_offset=ret_offset, eff_working_real_return=ctx.eff_working_real_return,
+                retirement_real_return=float(real_return), dp_trad_tax_rate=eff_dp_tr_4d,
+                dp_roth_factor=eff_dp_rf_4d, prior_2yr_magi=ctx.prior_2yr_magi,
+                prior_1yr_magi=ctx.prior_1yr_magi, base_agi_history=work_res.agi_history,
+                net_spend_by_year=net_spend_4d, v3d_anchor=v3d_anchor,
+                v3d_ret_start=v3d_ret_start, gt_3d=gt_3d, gr_3d=gr_3d, gc_3d=gc_3d,
+                prior_t1_yr0=ctx.prior_t1_yr0, prior_t2_yr0=ctx.prior_t2_yr0,
+                raw_yr0_emp_1=ctx.raw_yr0_emp_1, raw_yr0_emp_2=ctx.raw_yr0_emp_2,
                 init_ben_rmd_bases=ctx.init_ben_rmd_bases,
-                yr0_p1_qcd_ytd=ctx.yr0_p1_qcd_ytd,
-                yr0_p2_qcd_ytd=ctx.yr0_p2_qcd_ytd,
-                yr0_p1_rmd_ytd=ctx.yr0_p1_rmd_ytd,
-                yr0_p2_rmd_ytd=ctx.yr0_p2_rmd_ytd,
+                yr0_p1_qcd_ytd=ctx.yr0_p1_qcd_ytd, yr0_p2_qcd_ytd=ctx.yr0_p2_qcd_ytd,
+                yr0_p1_rmd_ytd=ctx.yr0_p1_rmd_ytd, yr0_p2_rmd_ytd=ctx.yr0_p2_rmd_ytd,
                 yr0_p1_emp_rmd_ytd=ctx.yr0_p1_emp_rmd_ytd,
                 yr0_p2_emp_rmd_ytd=ctx.yr0_p2_emp_rmd_ytd,
                 yr0_p1_roth_conv_ytd=ctx.yr0_p1_roth_conv_ytd,
                 yr0_p2_roth_conv_ytd=ctx.yr0_p2_roth_conv_ytd,
-                yr0_p1_sepp_ytd=ctx.yr0_p1_sepp_ytd,
-                yr0_p2_sepp_ytd=ctx.yr0_p2_sepp_ytd,
-                yr0_realized_ord_ytd=ctx.yr0_realized_ord_ytd,
-                has_yr0_ytd=ctx.has_yr0_ytd,
+                yr0_p1_sepp_ytd=ctx.yr0_p1_sepp_ytd, yr0_p2_sepp_ytd=ctx.yr0_p2_sepp_ytd,
+                yr0_realized_ord_ytd=ctx.yr0_realized_ord_ytd, has_yr0_ytd=ctx.has_yr0_ytd,
             )
             if any_work_act:
                 opt_pre_ret_rows = opt_w_rows
@@ -1122,161 +1056,192 @@ def optimize_working_beneficiary_window(
             if i_w < len(work_res.pre_ret_rows)
         )
         if has_any_convertible_work_yr:
+            is_self_w3 = ctx.eff_optimization_goal == OPTIMIZATION_GOAL_SELF
             if ctx.has_explicit_working_return:
                 w_anchor_r = ctx.eff_working_real_return
                 w_anchor_cash_pct = ctx.eff_cash_pct
                 w_anchor_yield = ctx.work_taxable_yield_rate
-                _, w_dp_trad_rate, w_dp_roth_factor = resolve_dp_terminal_valuation(
-                    w_anchor_r, ctx.legacy_tax_rate, ctx.eff_optimization_goal
-                )
                 w_ovr_kw: Dict[str, Any] = {
-                    "w_stock_ovr": ctx.work_w_stock,
-                    "w_bond_ovr": ctx.work_w_bond,
-                    "w_cash_ovr": ctx.work_w_cash,
-                    "y_stock_div_ovr": ctx.work_y_stock_div,
+                    "w_stock_ovr": ctx.work_w_stock, "w_bond_ovr": ctx.work_w_bond,
+                    "w_cash_ovr": ctx.work_w_cash, "y_stock_div_ovr": ctx.work_y_stock_div,
                 }
             else:
                 w_anchor_r = float(real_return)
                 w_anchor_cash_pct = eff_ret_cash_pct
                 w_anchor_yield = eff_ret_yield
-                w_dp_trad_rate = ctx.dp_trad_tax_rate
-                w_dp_roth_factor = ctx.dp_roth_factor
                 w_ovr_kw = {}
 
-            v3d_post_w: Optional[Any] = None
-            gt_3d_w: Optional[Any] = None
-            gr_3d_w: Optional[Any] = None
-            gc_3d_w: Optional[Any] = None
-            active_tier_w = req_tier
-            full_ns_w = dict(net_spend_map_w)
-            if n_ret_years > 0:
-                s1_w, active_tier_w, s_ra_w, ns_ret_w = _resolve_retirement_anchor_surface(
-                    ctx=ctx,
-                    work_res=work_res,
-                    real_return=w_anchor_r,
-                    enable_roth_conversions=enable_roth_conversions,
-                    req_tier=req_tier,
-                    ret_cash_pct=w_anchor_cash_pct,
-                    ret_taxable_yield_rate=w_anchor_yield,
-                    norm_spending_policy=norm_spending_policy,
-                    swr_adj_cfg=swr_adj_cfg,
-                    cap_upper_cfg=cap_upper_cfg,
-                    cap_lower_cfg=cap_lower_cfg,
-                    floor_cfg=floor_cfg,
-                    use_working_seam_cache=True,
-                    **w_ovr_kw,
+            def _seam_r0_val(st_0: AccountState, trad_r0: float) -> float:
+                return float(
+                    terminal_after_tax_value(
+                        st_0.trad_bal + st_0.ben_trad_bal,
+                        st_0.roth_bal + st_0.hsa_bal + st_0.ben_roth_bal,
+                        st_0.taxable_bal,
+                        trad_r0,
+                        1.0,
+                        is_mfj=ctx.has_partner and ctx.work_profile.is_mfj,
+                        progressive_heir_tax=False,
+                        include_estate_tax=False,
+                    )
                 )
-                v3d_post_w = s1_w["value_tables"].get(s_ra_w)
-                gt_3d_w = s1_w["grid_trad"]
-                gr_3d_w = s1_w["grid_roth"]
-                gc_3d_w = s1_w["grid_cash"]
-                full_ns_w = {**ns_ret_w, **net_spend_map_w}
 
-            (
-                w3d_rows,
-                w3d_state,
-                w3d_agi,
-                w3d_s1,
-                w3d_s2,
-                any_w3d_conv,
-            ) = solve_working_conversion_3d_window(
-                init_work_state=ctx.init_work_state,
-                work_year_context=work_res.work_year_context,
-                work_profile=ctx.work_profile,
-                has_partner=ctx.has_partner,
-                enable_sepp=ctx.enable_sepp,
-                end_age_1=ctx.end_age_1,
-                end_age_2=ctx.end_age_2,
-                current_year=ctx.current_year,
-                total_horizon=ctx.total_horizon,
-                ret_offset=ret_offset,
-                eff_working_real_return=ctx.eff_working_real_return,
-                retirement_real_return=w_anchor_r,
-                dp_trad_tax_rate=w_dp_trad_rate,
-                dp_roth_factor=w_dp_roth_factor,
-                prior_2yr_magi=ctx.prior_2yr_magi,
-                prior_1yr_magi=ctx.prior_1yr_magi,
-                base_agi_history=work_res.agi_history,
-                net_spend_by_year=full_ns_w,
-                dp_precision=active_tier_w,
-                v_3d_post=v3d_post_w,
-                grid_t_3d=gt_3d_w,
-                grid_r_3d=gr_3d_w,
-                grid_c_3d=gc_3d_w,
-                prior_t1_yr0=ctx.prior_t1_yr0,
-                prior_t2_yr0=ctx.prior_t2_yr0,
-                raw_yr0_emp_1=ctx.raw_yr0_emp_1,
-                raw_yr0_emp_2=ctx.raw_yr0_emp_2,
-                init_ben_rmd_bases=ctx.init_ben_rmd_bases,
-                yr0_p1_qcd_ytd=ctx.yr0_p1_qcd_ytd,
-                yr0_p2_qcd_ytd=ctx.yr0_p2_qcd_ytd,
-                yr0_p1_rmd_ytd=ctx.yr0_p1_rmd_ytd,
-                yr0_p2_rmd_ytd=ctx.yr0_p2_rmd_ytd,
-                yr0_p1_emp_rmd_ytd=ctx.yr0_p1_emp_rmd_ytd,
-                yr0_p2_emp_rmd_ytd=ctx.yr0_p2_emp_rmd_ytd,
-                yr0_p1_roth_conv_ytd=ctx.yr0_p1_roth_conv_ytd,
-                yr0_p2_roth_conv_ytd=ctx.yr0_p2_roth_conv_ytd,
-                yr0_p1_sepp_ytd=ctx.yr0_p1_sepp_ytd,
-                yr0_p2_sepp_ytd=ctx.yr0_p2_sepp_ytd,
-                yr0_realized_ord_ytd=ctx.yr0_realized_ord_ytd,
-                has_yr0_ytd=ctx.has_yr0_ytd,
-            )
-            if any_w3d_conv and not any(r_w.depleted for r_w in w3d_rows):
-                def _score_seam_state(st_s: AccountState, agi_s: Dict[int, float]) -> float:
-                    ret_sy = ctx.current_year + ret_offset
-                    pv_seam = 0.0
-                    for k_ir in (0, 1):
-                        if k_ir >= n_ret_years:
-                            continue
-                        a1_ir = ctx.age_1 + ret_offset + k_ir
-                        n_sen_ir = ctx.work_profile.num_seniors_at_age(a1_ir)
-                        if n_sen_ir <= 0:
-                            continue
-                        fs_ir = ctx.work_profile.survivor_status_at(a1_ir)[0]
-                        lb_yr = ret_sy + k_ir - 2
-                        ic_opt, _ = get_irmaa_tier_cost(float(agi_s.get(lb_yr, 0.0)), fs_ir, n_sen_ir)
-                        ic_ref, _ = get_irmaa_tier_cost(float(work_res.agi_history.get(lb_yr, 0.0)), fs_ir, n_sen_ir)
-                        disc_ir = max(1e-6, (1.0 + w_anchor_r) ** k_ir)
-                        pv_seam += (ic_opt - ic_ref) / disc_ir
-                    if pv_seam >= 0.0:
-                        et_s, er_s, ec_s, iunf_s = deduct_deferred_irmaa_pv_scalar(
-                            st_s.trad_bal, st_s.roth_bal + st_s.hsa_bal, st_s.taxable_bal, pv_seam, w_dp_trad_rate
-                        )
-                    else:
-                        et_s, er_s, ec_s, iunf_s = (
-                            st_s.trad_bal,
-                            st_s.roth_bal + st_s.hsa_bal,
-                            st_s.taxable_bal - pv_seam,
-                            0.0,
-                        )
-                    if v3d_post_w is not None and gt_3d_w is not None and gr_3d_w is not None and gc_3d_w is not None:
-                        return (
-                            trilinear_interpolate_3d(
-                                gt_3d_w, gr_3d_w, gc_3d_w, v3d_post_w, et_s, er_s, ec_s
+            seam_precheck_ok = True
+            if ctx.has_explicit_working_return and n_ret_years > 0 and not is_self_w3:
+                _, pre_tr_w, _ = resolve_dp_terminal_valuation(
+                    w_anchor_r, ctx.legacy_tax_rate, ctx.eff_optimization_goal,
+                )
+                pre_prof_w = replace(
+                    ctx.work_profile,
+                    optimization_goal=OPTIMIZATION_GOAL_SELF,
+                    legacy_tax_rate=pre_tr_w,
+                )
+                pre_rows_w, pre_st_w, _, _, _, pre_any_w = solve_working_conversion_3d_window(
+                    init_work_state=ctx.init_work_state,
+                    work_year_context=work_res.work_year_context, work_profile=pre_prof_w,
+                    has_partner=ctx.has_partner, enable_sepp=ctx.enable_sepp,
+                    end_age_1=ctx.end_age_1, end_age_2=ctx.end_age_2,
+                    current_year=ctx.current_year, total_horizon=ctx.total_horizon,
+                    ret_offset=ret_offset, eff_working_real_return=ctx.eff_working_real_return,
+                    retirement_real_return=w_anchor_r, dp_trad_tax_rate=pre_tr_w,
+                    dp_roth_factor=1.0, prior_2yr_magi=ctx.prior_2yr_magi,
+                    prior_1yr_magi=ctx.prior_1yr_magi, base_agi_history=work_res.agi_history,
+                    net_spend_by_year=net_spend_map_w, dp_precision=req_tier,
+                    prior_t1_yr0=ctx.prior_t1_yr0, prior_t2_yr0=ctx.prior_t2_yr0,
+                    raw_yr0_emp_1=ctx.raw_yr0_emp_1, raw_yr0_emp_2=ctx.raw_yr0_emp_2,
+                    init_ben_rmd_bases=ctx.init_ben_rmd_bases,
+                    yr0_p1_qcd_ytd=ctx.yr0_p1_qcd_ytd, yr0_p2_qcd_ytd=ctx.yr0_p2_qcd_ytd,
+                    yr0_p1_rmd_ytd=ctx.yr0_p1_rmd_ytd, yr0_p2_rmd_ytd=ctx.yr0_p2_rmd_ytd,
+                    yr0_p1_emp_rmd_ytd=ctx.yr0_p1_emp_rmd_ytd,
+                    yr0_p2_emp_rmd_ytd=ctx.yr0_p2_emp_rmd_ytd,
+                    yr0_p1_roth_conv_ytd=ctx.yr0_p1_roth_conv_ytd,
+                    yr0_p2_roth_conv_ytd=ctx.yr0_p2_roth_conv_ytd,
+                    yr0_p1_sepp_ytd=ctx.yr0_p1_sepp_ytd, yr0_p2_sepp_ytd=ctx.yr0_p2_sepp_ytd,
+                    yr0_realized_ord_ytd=ctx.yr0_realized_ord_ytd, has_yr0_ytd=ctx.has_yr0_ytd,
+                )
+                seam_precheck_ok = bool(
+                    pre_any_w
+                    and not any(r_p.depleted for r_p in pre_rows_w)
+                    and _seam_r0_val(pre_st_w, pre_tr_w) > _seam_r0_val(work_res.curr_state, pre_tr_w) + 0.5
+                )
+
+            if seam_precheck_ok:
+                v3d_post_w: Optional[Any] = None
+                gt_3d_w: Optional[Any] = None
+                gr_3d_w: Optional[Any] = None
+                gc_3d_w: Optional[Any] = None
+                active_tier_w = req_tier
+                full_ns_w = dict(net_spend_map_w)
+                w_ret_eff = (
+                    compute_retiree_effective_tax_rate(work_res.pre_ret_rows)
+                    if (is_self_w3 and n_ret_years <= 0)
+                    else 0.0
+                )
+                if n_ret_years > 0:
+                    s1_w, active_tier_w, s_ra_w, ns_ret_w, w_ret_eff = _resolve_retirement_anchor_surface(
+                        ctx=ctx, work_res=work_res, real_return=w_anchor_r,
+                        enable_roth_conversions=enable_roth_conversions, req_tier=req_tier,
+                        ret_cash_pct=w_anchor_cash_pct, ret_taxable_yield_rate=w_anchor_yield,
+                        norm_spending_policy=norm_spending_policy, swr_adj_cfg=swr_adj_cfg,
+                        cap_upper_cfg=cap_upper_cfg, cap_lower_cfg=cap_lower_cfg, floor_cfg=floor_cfg,
+                        use_working_seam_cache=bool(ctx.has_explicit_working_return), **w_ovr_kw,
+                    )
+                    v3d_post_w = s1_w["value_tables"].get(s_ra_w)
+                    gt_3d_w = s1_w["grid_trad"]
+                    gr_3d_w = s1_w["grid_roth"]
+                    gc_3d_w = s1_w["grid_cash"]
+                    full_ns_w = {**ns_ret_w, **net_spend_map_w}
+                _, w_dp_trad_rate, w_dp_roth_factor = resolve_dp_terminal_valuation(
+                    w_anchor_r, ctx.legacy_tax_rate, ctx.eff_optimization_goal,
+                    retiree_eff_tax_rate=w_ret_eff,
+                )
+                eff_work_prof_3d = (
+                    replace(ctx.work_profile, legacy_tax_rate=w_dp_trad_rate)
+                    if is_self_w3
+                    else ctx.work_profile
+                )
+
+                (
+                    w3d_rows, w3d_state, w3d_agi, w3d_s1, w3d_s2, any_w3d_conv,
+                ) = solve_working_conversion_3d_window(
+                    init_work_state=ctx.init_work_state,
+                    work_year_context=work_res.work_year_context, work_profile=eff_work_prof_3d,
+                    has_partner=ctx.has_partner, enable_sepp=ctx.enable_sepp,
+                    end_age_1=ctx.end_age_1, end_age_2=ctx.end_age_2,
+                    current_year=ctx.current_year, total_horizon=ctx.total_horizon,
+                    ret_offset=ret_offset, eff_working_real_return=ctx.eff_working_real_return,
+                    retirement_real_return=w_anchor_r, dp_trad_tax_rate=w_dp_trad_rate,
+                    dp_roth_factor=w_dp_roth_factor, prior_2yr_magi=ctx.prior_2yr_magi,
+                    prior_1yr_magi=ctx.prior_1yr_magi, base_agi_history=work_res.agi_history,
+                    net_spend_by_year=full_ns_w, dp_precision=active_tier_w,
+                    v_3d_post=v3d_post_w, grid_t_3d=gt_3d_w, grid_r_3d=gr_3d_w, grid_c_3d=gc_3d_w,
+                    prior_t1_yr0=ctx.prior_t1_yr0, prior_t2_yr0=ctx.prior_t2_yr0,
+                    raw_yr0_emp_1=ctx.raw_yr0_emp_1, raw_yr0_emp_2=ctx.raw_yr0_emp_2,
+                    init_ben_rmd_bases=ctx.init_ben_rmd_bases,
+                    yr0_p1_qcd_ytd=ctx.yr0_p1_qcd_ytd, yr0_p2_qcd_ytd=ctx.yr0_p2_qcd_ytd,
+                    yr0_p1_rmd_ytd=ctx.yr0_p1_rmd_ytd, yr0_p2_rmd_ytd=ctx.yr0_p2_rmd_ytd,
+                    yr0_p1_emp_rmd_ytd=ctx.yr0_p1_emp_rmd_ytd,
+                    yr0_p2_emp_rmd_ytd=ctx.yr0_p2_emp_rmd_ytd,
+                    yr0_p1_roth_conv_ytd=ctx.yr0_p1_roth_conv_ytd,
+                    yr0_p2_roth_conv_ytd=ctx.yr0_p2_roth_conv_ytd,
+                    yr0_p1_sepp_ytd=ctx.yr0_p1_sepp_ytd, yr0_p2_sepp_ytd=ctx.yr0_p2_sepp_ytd,
+                    yr0_realized_ord_ytd=ctx.yr0_realized_ord_ytd, has_yr0_ytd=ctx.has_yr0_ytd,
+                )
+                if any_w3d_conv and not any(r_w.depleted for r_w in w3d_rows):
+                    def _score_seam_state(st_s: AccountState, agi_s: Dict[int, float]) -> float:
+                        ret_sy = ctx.current_year + ret_offset
+                        pv_seam = 0.0
+                        for k_ir in (0, 1):
+                            if k_ir >= n_ret_years:
+                                continue
+                            a1_ir = ctx.age_1 + ret_offset + k_ir
+                            n_sen_ir = ctx.work_profile.num_seniors_at_age(a1_ir)
+                            if n_sen_ir <= 0:
+                                continue
+                            fs_ir = ctx.work_profile.survivor_status_at(a1_ir)[0]
+                            lb_yr = ret_sy + k_ir - 2
+                            ic_opt, _ = get_irmaa_tier_cost(float(agi_s.get(lb_yr, 0.0)), fs_ir, n_sen_ir)
+                            ic_ref, _ = get_irmaa_tier_cost(float(work_res.agi_history.get(lb_yr, 0.0)), fs_ir, n_sen_ir)
+                            disc_ir = max(1e-6, (1.0 + w_anchor_r) ** k_ir)
+                            pv_seam += (ic_opt - ic_ref) / disc_ir
+                        if pv_seam >= 0.0:
+                            et_s, er_s, ec_s, iunf_s = deduct_deferred_irmaa_pv_scalar(
+                                st_s.trad_bal, st_s.roth_bal + st_s.hsa_bal, st_s.taxable_bal, pv_seam, w_dp_trad_rate
                             )
-                            - 2.0 * iunf_s
-                        )
-                    return float(
-                        terminal_after_tax_value(
-                            et_s + st_s.ben_trad_bal,
-                            er_s + st_s.ben_roth_bal,
-                            ec_s,
-                            w_dp_trad_rate,
-                            w_dp_roth_factor,
-                            is_mfj=ctx.has_partner and ctx.work_profile.is_mfj,
-                        )
-                    ) - 2.0 * iunf_s
+                        else:
+                            et_s, er_s, ec_s, iunf_s = (
+                                st_s.trad_bal, st_s.roth_bal + st_s.hsa_bal, st_s.taxable_bal - pv_seam, 0.0
+                            )
+                        if v3d_post_w is not None and gt_3d_w is not None and gr_3d_w is not None and gc_3d_w is not None:
+                            return (
+                                trilinear_interpolate_3d(
+                                    gt_3d_w, gr_3d_w, gc_3d_w, v3d_post_w, et_s, er_s, ec_s
+                                )
+                                - 2.0 * iunf_s
+                            )
+                        return float(
+                            terminal_after_tax_value(
+                                et_s + st_s.ben_trad_bal, er_s + st_s.ben_roth_bal, ec_s,
+                                w_dp_trad_rate, w_dp_roth_factor,
+                                is_mfj=ctx.has_partner and ctx.work_profile.is_mfj,
+                                progressive_heir_tax=(not is_self_w3),
+                                include_estate_tax=(False if is_self_w3 else None),
+                            )
+                        ) - 2.0 * iunf_s
 
-                if _score_seam_state(w3d_state, w3d_agi) > _score_seam_state(work_res.curr_state, work_res.agi_history) + 1.0:
-                    opt_pre_ret_rows = w3d_rows
-                    opt_ret_state = w3d_state
-                    opt_agi_history = w3d_agi
-                    opt_work_sepp_1 = w3d_s1
-                    opt_work_sepp_2 = w3d_s2
-                    used_working_ben_opt = True
-            if n_ret_years <= 0:
-                ran_4d_dp = True
-                effective_dp_precision = active_tier_w
+                    seam_r0_ok = (
+                        not (ctx.has_explicit_working_return and n_ret_years > 0)
+                        or _seam_r0_val(w3d_state, w_dp_trad_rate) > _seam_r0_val(work_res.curr_state, w_dp_trad_rate) + 1.0
+                    )
+                    if seam_r0_ok and _score_seam_state(w3d_state, w3d_agi) > _score_seam_state(work_res.curr_state, work_res.agi_history) + 1.0:
+                        opt_pre_ret_rows = w3d_rows
+                        opt_ret_state = w3d_state
+                        opt_agi_history = w3d_agi
+                        opt_work_sepp_1 = w3d_s1
+                        opt_work_sepp_2 = w3d_s2
+                        used_working_ben_opt = True
+                if n_ret_years <= 0:
+                    ran_4d_dp = True
+                    effective_dp_precision = active_tier_w
 
     return WorkingBeneficiaryOptResult(
         opt_pre_ret_rows=opt_pre_ret_rows,

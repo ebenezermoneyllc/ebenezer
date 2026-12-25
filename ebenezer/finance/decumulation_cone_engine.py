@@ -6,17 +6,20 @@ from collections.abc import Mapping, Sequence
 import bisect
 import functools
 import math
-from typing import Any, Callable, Dict, FrozenSet, List, Optional, Tuple, Union
+from typing import Any, Dict, FrozenSet, List, Optional, Tuple
 import numpy as np
-from pydantic import BaseModel
 
 from ebenezer.config import ACCOUNT_TYPE_TRADITIONAL, DecumulationKeys, SURVIVAL_FLOOR_DOLLARS, require_finite_float, require_int
 from ebenezer.finance.asset_location import (
     ASSET_LOCATION_MODE_TAX_EFFICIENT, ASSET_LOCATION_MODE_UNIFORM,
     allocate_household_sleeves_across_buckets, normalize_asset_location_mode, resolve_implied_sleeve_returns,
 )
-from ebenezer.finance.beneficiary_sepp_engine import compute_annual_beneficiary_rmds, compute_personal_qcd_and_rmd_step
-from ebenezer.finance.core import extract_cone_failure_overlay, simulate_balance_trajectory
+from ebenezer.finance.beneficiary_sepp_engine import compute_annual_beneficiary_rmds, compute_personal_qcd_and_rmd_step, resolve_state_top_ltcg_rate
+from ebenezer.finance.core import (
+    PercentileCone, ZERO_VOL_THRESHOLD, bisect_survival_cagr_with_step_up,
+    calculate_volatility_tax, calculate_zero_vol_breakeven_cagr, generate_lognormal_returns,
+    normalize_nonneg_sequence, run_historical_monte_carlo_cones, simulate_decumulation_cone,
+)
 from ebenezer.finance.decumulation_models import AccountState, RetirementSchedules, ScheduleADeductionInputs, TaxPlanningProfile, compute_pre60_5yr_spending_runway, validate_guardrail_params
 from ebenezer.finance.dp_beneficiary_window import BeneficiaryWindow4DResult
 from ebenezer.finance.dp_common import normalize_spending_policy
@@ -41,7 +44,8 @@ from ebenezer.finance.tax_engine import (
     SOCIAL_SECURITY_FULL_RETIREMENT_AGE, STANDARD_DEDUCTION, build_post65_ss_inversion_knots,
     calculate_fpl, calculate_medicaid_magi_threshold, evaluate_annual_friction_state,
     get_joint_life_rmd_factor, get_rmd_start_age, get_statutory_deflator,
-    invert_post65_magi_to_non_ss_income, normalize_filing_status, terminal_after_tax_value,
+    invert_post65_magi_to_non_ss_income, normalize_filing_status,
+    progressive_heir_marginal_tax_rate, terminal_after_tax_value,
 )
 
 __all__ = [
@@ -50,222 +54,10 @@ __all__ = [
     "calculate_volatility_tax",
     "calculate_zero_vol_breakeven_cagr", "compute_iso_survival_frontier",
     "generate_lognormal_returns", "get_canonical_benchmark_hurdles",
-    "invert_post65_magi_to_non_ss_income", "resolve_closed_loop_policy_action",
+    "invert_post65_magi_to_non_ss_income", "resolve_closed_loop_full_policy_action",
+    "resolve_closed_loop_policy_action",
     "run_historical_monte_carlo_cones", "simulate_decumulation_cone", "solve_iso_survival_cagr",
 ]
-
-
-class PercentileCone(BaseModel):
-    """Percentile wealth trajectory over time."""
-
-    years: List[int]
-    p1: List[float]
-    p5: List[float]
-    p10: List[float]
-    p25: List[float]
-    p50: List[float]
-    p75: List[float]
-    p90: List[float]
-    p99: List[float]
-    survival_rate: float
-    median_terminal_wealth: float
-    terminal_wealth_p1: Optional[float] = None
-    terminal_wealth_p10: float
-    terminal_wealth_p25: Optional[float] = None
-    terminal_wealth_p75: Optional[float] = None
-    terminal_wealth_p90: float
-    terminal_wealth_p99: Optional[float] = None
-    depletion_probability: float
-    mean_depletion_year: Optional[float] = None
-    failure_count: int = 0
-    total_runs: int = 0
-    failure_min: Optional[List[float]] = None
-    failure_max: Optional[List[float]] = None
-    failure_sample_paths: Optional[List[List[float]]] = None
-
-
-ZERO_VOL_THRESHOLD: float = 1e-6
-
-
-def generate_lognormal_returns(cagr: float, volatility: float, horizon_years: int, runs: int, seed: Optional[Union[int, np.random.Generator]] = 42) -> np.ndarray:
-    """Generates annual return paths with geometric median CAGR equal to `cagr` and log volatility `volatility`."""
-    cagr_f, vol_f = float(cagr), float(volatility)
-    if vol_f <= ZERO_VOL_THRESHOLD:
-        return np.full((runs, horizon_years), cagr_f, dtype=np.float64)
-    rng = seed if isinstance(seed, np.random.Generator) else np.random.default_rng(seed)
-    return np.exp(rng.normal(loc=float(np.log(max(1e-6, 1.0 + cagr_f))), scale=vol_f, size=(runs, horizon_years))) - 1.0
-
-
-def simulate_decumulation_cone(cagr: float, volatility: float, initial_balance: float, annual_withdrawal: float, horizon_years: int, runs: int = 5000, seed: Optional[int] = 42) -> PercentileCone:
-    """Simulates Monte Carlo decumulation trajectories and extracts percentile wealth cones."""
-    returns_matrix = generate_lognormal_returns(cagr=cagr, volatility=volatility, horizon_years=horizon_years, runs=runs, seed=seed)
-    trajectories = np.zeros((runs, horizon_years + 1))
-    trajectories[:, 0] = initial_balance
-    depletion_years: List[int] = []
-    for r_idx in range(runs):
-        balances, _, fail_idx = simulate_balance_trajectory(returns_real=returns_matrix[r_idx], initial_balance=initial_balance, withdrawal_per_period=annual_withdrawal, failure_threshold=0.0)
-        if fail_idx is not None:
-            depletion_years.append(fail_idx + 1)
-        trajectories[r_idx, :] = np.maximum(balances, 0.0)
-    p1, p5, p10, p25, p50, p75, p90, p99 = (np.percentile(trajectories, q, axis=0).tolist() for q in (1, 5, 10, 25, 50, 75, 90, 99))
-    survived = trajectories[:, -1] > 0.0
-    survival_rate, depletion_prob = float(np.mean(survived) * 100.0), float((1.0 - np.mean(survived)) * 100.0)
-    mean_depletion = float(np.mean(depletion_years)) if depletion_years else None
-    fail_cnt, tot_runs, fail_min, fail_max, fail_paths = extract_cone_failure_overlay(trajectories)
-    return PercentileCone(
-        years=list(range(horizon_years + 1)), p1=p1, p5=p5, p10=p10, p25=p25, p50=p50, p75=p75, p90=p90, p99=p99,
-        survival_rate=round(survival_rate, 2), median_terminal_wealth=round(float(p50[-1]), 2),
-        terminal_wealth_p1=round(float(p1[-1]), 2), terminal_wealth_p10=round(float(p10[-1]), 2),
-        terminal_wealth_p25=round(float(p25[-1]), 2), terminal_wealth_p75=round(float(p75[-1]), 2),
-        terminal_wealth_p90=round(float(p90[-1]), 2), terminal_wealth_p99=round(float(p99[-1]), 2),
-        depletion_probability=round(depletion_prob, 2), mean_depletion_year=round(mean_depletion, 1) if mean_depletion else None,
-        failure_count=fail_cnt, total_runs=tot_runs, failure_min=fail_min, failure_max=fail_max, failure_sample_paths=fail_paths,
-    )
-
-
-def run_historical_monte_carlo_cones(
-    initial_balance: float, cagr_decimal: float, sigma_decimal: float, annual_cash_flow: float,
-    lumpy_flows: Optional[np.ndarray] = None, horizon_years: int = 30, runs: int = 250,
-    seed: Optional[int] = 42,
-) -> Dict[str, Any]:
-    """Simulates Monte Carlo projected balance cones with annual cash flows and big-purchase outlays."""
-    horizon = max(1, int(horizon_years))
-    n_runs = max(1, int(runs))
-    annual_returns = generate_lognormal_returns(
-        cagr=max(-0.95, float(cagr_decimal)), volatility=max(0.0, float(sigma_decimal)),
-        horizon_years=horizon, runs=n_runs, seed=seed,
-    )
-
-    lump_arr = np.asarray(lumpy_flows, dtype=float) if lumpy_flows is not None else np.zeros(0, dtype=float)
-    paths = np.zeros((n_runs, horizon + 1), dtype=float)
-    paths[:, 0] = max(0.0, float(initial_balance))
-    survived = np.ones(n_runs, dtype=bool)
-    ann_cf = float(annual_cash_flow)
-
-    for yr in range(horizon):
-        lump = float(lump_arr[yr]) if yr < len(lump_arr) else 0.0
-        grown = paths[:, yr] * (1.0 + annual_returns[:, yr]) + ann_cf + lump
-        survived &= grown > 0.0
-        paths[:, yr + 1] = np.where(survived, grown, 0.0)
-
-    years_axis = list(range(horizon + 1))
-    p10, p25, p50, p75, p90 = ([round(float(v), 2) for v in np.percentile(paths, q, axis=0)] for q in (10, 25, 50, 75, 90))
-    survival_rate_pct = round(float(np.mean(survived)) * 100.0, 2)
-    return {
-        "years": years_axis, "p10": p10, "p25": p25, "p50_median": p50, "p75": p75, "p90": p90,
-        "survival_rate_pct": survival_rate_pct, "terminal_median_wealth": p50[-1],
-        "terminal_p10_wealth": p10[-1], "runs": n_runs,
-    }
-
-
-def _normalize_nonneg_sequence(
-    seq: Sequence[float], expected_len: int, label: str,
-) -> List[float]:
-    if isinstance(seq, (str, bytes)) or not isinstance(seq, Sequence):
-        raise ValueError(f"{label} must be a sequence of non-negative finite floats.")
-    if len(seq) != expected_len:
-        raise ValueError(f"{label} length ({len(seq)}) must equal horizon_years ({expected_len}).")
-    return [
-        require_finite_float(val, f"{label}[{idx}]", min_value=0.0)
-        for idx, val in enumerate(seq)
-    ]
-
-
-def _bisect_monotone_cagr_root(
-    needs_higher_rate_fn: Callable[[float], bool],
-    unachievable_msg: str,
-    *,
-    low: float = -0.50,
-    high: float = 5.00,
-    steps: int = 80,
-) -> float:
-    """Bisects `[low, high]` for `steps` iterations to locate the minimum viable real CAGR."""
-    if needs_higher_rate_fn(high):
-        raise ValueError(unachievable_msg)
-    mid = 0.0
-    for _ in range(steps):
-        mid = (low + high) / 2.0
-        if needs_higher_rate_fn(mid):
-            low = mid
-        else:
-            high = mid
-    return round(float(mid), 4)
-
-
-def _bisect_survival_cagr_with_step_up(
-    eval_survival_fn: Callable[[float], float],
-    tgt_surv: float,
-    vol_val: float,
-    *,
-    low: float = -0.50,
-    high: float = 5.00,
-) -> float:
-    """Bisects `[low, high]` over 25 steps plus 1-bp ceiling step-ups to satisfy `tgt_surv`."""
-    hi_bound = high
-    best_cagr: Optional[float] = None
-    for _ in range(25):
-        mid = (low + high) / 2.0
-        if eval_survival_fn(mid) >= tgt_surv:
-            best_cagr = high = mid
-        else:
-            low = mid
-    if best_cagr is None:
-        raise ValueError(
-            f"Target survival rate {tgt_surv:.1f}% is unachievable at volatility {vol_val * 100:.1f}% "
-            f"within search bounds (CAGR up to {hi_bound * 100:.0f}%)."
-        )
-    res_cagr = math.ceil(best_cagr * 10000.0) / 10000.0
-    check_surv = eval_survival_fn(res_cagr)
-    step = 0
-    while check_surv < tgt_surv and step < 50:
-        res_cagr = round(res_cagr + 0.0001, 4)
-        check_surv = eval_survival_fn(res_cagr)
-        step += 1
-    if check_surv < tgt_surv:
-        raise ValueError(
-            f"Failed to achieve target survival rate {tgt_surv:.1f}% after step-up adjustment "
-            f"(achieved {check_surv:.2f}% at CAGR {res_cagr * 100:.2f}%)."
-        )
-    return round(float(res_cagr), 4)
-
-
-def calculate_zero_vol_breakeven_cagr(
-    initial_balance: float, annual_withdrawal: float, horizon_years: int, *,
-    net_withdrawals: Optional[Sequence[float]] = None,
-) -> float:
-    """Computes exact deterministic zero-volatility return required to avoid depletion."""
-    init_bal = require_finite_float(initial_balance, "initial_balance", gt=0.0)
-    ann_wd = require_finite_float(annual_withdrawal, "annual_withdrawal", min_value=0.0)
-    horizon = require_int(horizon_years, "horizon_years", min_value=1)
-
-    if net_withdrawals is not None:
-        w_vec = _normalize_nonneg_sequence(net_withdrawals, horizon, "net_withdrawals")
-        total_w = sum(w_vec)
-        if total_w == 0.0 or abs(total_w - init_bal) <= 1e-9:
-            return 0.0
-
-        def _pv_withdrawals(rate: float) -> float:
-            base = 1.0 + rate
-            return sum(w_val * (base ** (-(idx + 1))) for idx, w_val in enumerate(w_vec) if w_val > 0.0)
-
-        return _bisect_monotone_cagr_root(
-            lambda rate: _pv_withdrawals(rate) > init_bal,
-            f"Scheduled withdrawals exceed maximum sustainable present value at 500% real return over {horizon} years.",
-        )
-
-    if ann_wd == 0.0:
-        return 0.0
-    withdrawal_rate = ann_wd / init_bal
-    if abs(withdrawal_rate * horizon - 1.0) <= 1e-12:
-        return 0.0
-
-    def _annuity_factor(rate: float) -> float:
-        return (1.0 / horizon) if abs(rate) < 1e-9 else (rate / (1.0 - (1.0 + rate) ** (-horizon)))
-
-    return _bisect_monotone_cagr_root(
-        lambda rate: _annuity_factor(rate) < withdrawal_rate,
-        f"Withdrawal rate {withdrawal_rate * 100.0:.2f}% exceeds maximum sustainable annuity factor at 500% real return over {horizon} years.",
-    )
 
 
 def _simulate_inflow_guardrail_survival_rate(
@@ -317,7 +109,7 @@ def solve_iso_survival_cagr(
     runs_clean = require_int(runs, "runs", min_value=1)
     norm_policy = normalize_spending_policy(spending_policy)
     val_adj, val_cap_up, val_cap_down, val_floor = validate_guardrail_params(swr_adjustment, change_cap_upper, change_cap_lower, withdrawal_floor)
-    g_vec = _normalize_nonneg_sequence(guaranteed_inflows, horizon, "guaranteed_inflows") if guaranteed_inflows is not None else [0.0] * horizon
+    g_vec = normalize_nonneg_sequence(guaranteed_inflows, horizon, "guaranteed_inflows") if guaranteed_inflows is not None else [0.0] * horizon
     is_dynamic = norm_policy == DecumulationKeys.SPENDING_POLICY_DYNAMIC and val_adj > 0.0
     has_inflows = guaranteed_inflows is not None and any(g_val > 0.0 for g_val in g_vec)
 
@@ -326,18 +118,12 @@ def solve_iso_survival_cagr(
             return 0.0
         if vol_val <= ZERO_VOL_THRESHOLD:
             return calculate_zero_vol_breakeven_cagr(initial_balance=init_bal, annual_withdrawal=ann_wd, horizon_years=horizon)
-        return _bisect_survival_cagr_with_step_up(
+        return bisect_survival_cagr_with_step_up(
             lambda c_val: simulate_decumulation_cone(
-                cagr=c_val,
-                volatility=vol_val,
-                initial_balance=init_bal,
-                annual_withdrawal=ann_wd,
-                horizon_years=horizon,
-                runs=runs_clean,
-                seed=seed,
+                cagr=c_val, volatility=vol_val, initial_balance=init_bal,
+                annual_withdrawal=ann_wd, horizon_years=horizon, runs=runs_clean, seed=seed,
             ).survival_rate,
-            tgt_surv,
-            vol_val,
+            tgt_surv, vol_val,
         )
 
     if ann_wd == 0.0:
@@ -348,25 +134,14 @@ def solve_iso_survival_cagr(
         return calculate_zero_vol_breakeven_cagr(initial_balance=init_bal, annual_withdrawal=min_req_spend, horizon_years=horizon, net_withdrawals=net_w_floor)
     if all(w_val == 0.0 for w_val in net_w_floor) and all(max(0.0, ann_wd - g_t) == 0.0 for g_t in g_vec):
         return 0.0
-    return _bisect_survival_cagr_with_step_up(
+    return bisect_survival_cagr_with_step_up(
         lambda c_val: _simulate_inflow_guardrail_survival_rate(
-            cagr=c_val,
-            volatility=vol_val,
-            initial_balance=init_bal,
-            annual_withdrawal=ann_wd,
-            horizon_years=horizon,
-            runs=runs_clean,
-            seed=seed,
-            g_vec=g_vec,
-            is_dynamic=is_dynamic,
-            val_adj=val_adj,
-            val_cap_up=val_cap_up,
-            val_cap_down=val_cap_down,
-            val_floor=val_floor,
-            has_inflows=has_inflows,
+            cagr=c_val, volatility=vol_val, initial_balance=init_bal, annual_withdrawal=ann_wd,
+            horizon_years=horizon, runs=runs_clean, seed=seed, g_vec=g_vec, is_dynamic=is_dynamic,
+            val_adj=val_adj, val_cap_up=val_cap_up, val_cap_down=val_cap_down,
+            val_floor=val_floor, has_inflows=has_inflows,
         ),
-        tgt_surv,
-        vol_val,
+        tgt_surv, vol_val,
     )
 
 
@@ -382,25 +157,10 @@ def _cached_iso_survival_cagr_with_policy(
     inflows_tuple: Tuple[float, ...], spending_policy: str, swr_adj_rounded: float,
     cap_up_rounded: float, cap_down_rounded: float, floor_rounded: float, runs: int = 1000,
 ) -> float:
-    """Memoizes root-found Iso-Survival CAGR (%) normalized to $1,000,000 with inflows and guardrails."""
-    return float(
-        solve_iso_survival_cagr(
-            target_survival_rate=target_survival_rate, volatility=vol_pct_rounded / 100.0,
-            initial_balance=1_000_000.0, annual_withdrawal=scaled_wd_rounded, horizon_years=horizon_years, runs=runs,
-            guaranteed_inflows=inflows_tuple if inflows_tuple else None, spending_policy=spending_policy,
-            swr_adjustment=swr_adj_rounded, change_cap_upper=cap_up_rounded,
-            change_cap_lower=cap_down_rounded, withdrawal_floor=floor_rounded,
-        ) * 100.0
-    )
+    return float(solve_iso_survival_cagr(target_survival_rate=target_survival_rate, volatility=vol_pct_rounded / 100.0, initial_balance=1_000_000.0, annual_withdrawal=scaled_wd_rounded, horizon_years=horizon_years, runs=runs, guaranteed_inflows=inflows_tuple if inflows_tuple else None, spending_policy=spending_policy, swr_adjustment=swr_adj_rounded, change_cap_upper=cap_up_rounded, change_cap_lower=cap_down_rounded, withdrawal_floor=floor_rounded) * 100.0)
 
 
-def calculate_volatility_tax(required_cagr: float, zero_vol_breakeven: float) -> float:
-    """Computes extra annual real return required to absorb sequence-of-returns volatility."""
-    return max(0.0, float(required_cagr) - float(zero_vol_breakeven))
-
-CANONICAL_BENCHMARK_VOL_GRID = [
-    0.0, 0.02, 0.04, 0.06, 0.08, 0.10, 0.12, 0.14, 0.16, 0.18, 0.20, 0.22, 0.24, 0.26, 0.28, 0.30,
-]
+CANONICAL_BENCHMARK_VOL_GRID = [0.0, 0.02, 0.04, 0.06, 0.08, 0.10, 0.12, 0.14, 0.16, 0.18, 0.20, 0.22, 0.24, 0.26, 0.28, 0.30]
 
 
 @functools.lru_cache(maxsize=32)
@@ -421,47 +181,28 @@ def calculate_portfolio_iso_survival_metrics(
     change_cap_lower: float = 2.5, withdrawal_floor: float = 100.0,
 ) -> Dict[str, Any]:
     """Evaluates real portfolio performance against the Iso-Survival Frontier."""
-    cagr_clean = require_finite_float(real_cagr, "real_cagr")
-    vol_clean = require_finite_float(real_vol, "real_vol", min_value=0.0)
+    cagr_clean, vol_clean = require_finite_float(real_cagr, "real_cagr"), require_finite_float(real_vol, "real_vol", min_value=0.0)
     tgt_surv = require_finite_float(target_survival_rate, "target_survival_rate", gt=0.0, max_value=100.0)
-    swr_clean = require_finite_float(swr, "swr", min_value=0.0)
-    horizon_clean = require_int(horizon_years, "horizon_years", min_value=1)
+    swr_clean, horizon_clean = require_finite_float(swr, "swr", min_value=0.0), require_int(horizon_years, "horizon_years", min_value=1)
     init_bal = require_finite_float(initial_balance, "initial_balance", gt=0.0)
     ann_wd = init_bal * swr_clean if annual_withdrawal is None else require_finite_float(annual_withdrawal, "annual_withdrawal", min_value=0.0)
     norm_policy = normalize_spending_policy(spending_policy)
     val_adj, val_cap_up, val_cap_down, val_floor = validate_guardrail_params(swr_adjustment, change_cap_upper, change_cap_lower, withdrawal_floor)
-    g_vec = _normalize_nonneg_sequence(guaranteed_inflows, horizon_clean, "guaranteed_inflows") if guaranteed_inflows is not None else [0.0] * horizon_clean
+    g_vec = normalize_nonneg_sequence(guaranteed_inflows, horizon_clean, "guaranteed_inflows") if guaranteed_inflows is not None else [0.0] * horizon_clean
     is_dynamic = norm_policy == DecumulationKeys.SPENDING_POLICY_DYNAMIC and val_adj > 0.0
-    has_inflows = guaranteed_inflows is not None and any(g_val > 0.0 for g_val in g_vec)
-    eff_swr = swr_clean if annual_withdrawal is None else (ann_wd / init_bal)
-
+    has_inflows, eff_swr = (guaranteed_inflows is not None and any(g_val > 0.0 for g_val in g_vec)), (swr_clean if annual_withdrawal is None else (ann_wd / init_bal))
+    if (not is_dynamic and not has_inflows and eff_swr == 0.0) or ann_wd == 0.0:
+        cz = round(cagr_clean, 2)
+        return {"zero_vol_floor": 0.0, "required_hurdle": 0.0, "volatility_tax": 0.0, "survival_cushion": cz, "is_surplus": cz >= 0.0, "status_label": (f"+{cz:.2f}% Surplus" if cz >= 0.0 else f"{cz:.2f}% Deficit")}
     if not is_dynamic and not has_inflows:
-        if eff_swr == 0.0:
-            cushion_zero = round(cagr_clean, 2)
-            is_surplus_zero = cushion_zero >= 0.0
-            return {"zero_vol_floor": 0.0, "required_hurdle": 0.0, "volatility_tax": 0.0, "survival_cushion": cushion_zero, "is_surplus": is_surplus_zero, "status_label": (f"+{cushion_zero:.2f}% Surplus" if is_surplus_zero else f"{cushion_zero:.2f}% Deficit")}
         zero_vol_be = calculate_zero_vol_breakeven_cagr(1_000_000.0, 1_000_000.0 * eff_swr, horizon_clean) * 100.0
-        is_standard_grid = abs(eff_swr - 0.04) < 1e-6 and horizon_clean == 30 and (abs(tgt_surv - 99.0) < 0.5 or abs(tgt_surv - 95.0) < 0.5)
         vol_arr = np.array(CANONICAL_BENCHMARK_VOL_GRID) * 100.0
-        if is_standard_grid and vol_clean <= float(vol_arr[-1]):
-            req_hurdle = float(np.interp(vol_clean, vol_arr, np.array(get_canonical_benchmark_hurdles(tgt_surv, eff_swr, horizon_clean))))
-        else:
-            req_hurdle = _cached_iso_survival_cagr(tgt_surv, round(vol_clean, 2), round(eff_swr, 5), horizon_clean)
+        req_hurdle = float(np.interp(vol_clean, vol_arr, np.array(get_canonical_benchmark_hurdles(tgt_surv, eff_swr, horizon_clean)))) if (abs(eff_swr - 0.04) < 1e-6 and horizon_clean == 30 and (abs(tgt_surv - 99.0) < 0.5 or abs(tgt_surv - 95.0) < 0.5) and vol_clean <= float(vol_arr[-1])) else _cached_iso_survival_cagr(tgt_surv, round(vol_clean, 2), round(eff_swr, 5), horizon_clean)
     else:
-        if ann_wd == 0.0:
-            cushion_zero = round(cagr_clean, 2)
-            is_surplus_zero = cushion_zero >= 0.0
-            return {"zero_vol_floor": 0.0, "required_hurdle": 0.0, "volatility_tax": 0.0, "survival_cushion": cushion_zero, "is_surplus": is_surplus_zero, "status_label": (f"+{cushion_zero:.2f}% Surplus" if is_surplus_zero else f"{cushion_zero:.2f}% Deficit")}
         min_req_spend = ann_wd * (val_floor / 100.0) if is_dynamic else ann_wd
-        net_w_floor = [max(0.0, min_req_spend - g_t) for g_t in g_vec]
-        zero_vol_be = calculate_zero_vol_breakeven_cagr(init_bal, min_req_spend, horizon_clean, net_withdrawals=net_w_floor) * 100.0
-        if (vol_clean / 100.0) <= ZERO_VOL_THRESHOLD:
-            req_hurdle = zero_vol_be
-        else:
-            scale_f = 1_000_000.0 / init_bal
-            scaled_inflows = tuple(round(g_val * scale_f, 2) for g_val in g_vec) if has_inflows else ()
-            req_hurdle = _cached_iso_survival_cagr_with_policy(tgt_surv, round(vol_clean, 2), round(ann_wd * scale_f, 2), horizon_clean, scaled_inflows, norm_policy, round(val_adj, 4), round(val_cap_up, 4), round(val_cap_down, 4), round(val_floor, 4))
-
+        zero_vol_be = calculate_zero_vol_breakeven_cagr(init_bal, min_req_spend, horizon_clean, net_withdrawals=[max(0.0, min_req_spend - g_t) for g_t in g_vec]) * 100.0
+        scale_f = 1_000_000.0 / init_bal
+        req_hurdle = zero_vol_be if (vol_clean / 100.0) <= ZERO_VOL_THRESHOLD else _cached_iso_survival_cagr_with_policy(tgt_surv, round(vol_clean, 2), round(ann_wd * scale_f, 2), horizon_clean, tuple(round(g_val * scale_f, 2) for g_val in g_vec) if has_inflows else (), norm_policy, round(val_adj, 4), round(val_cap_up, 4), round(val_cap_down, 4), round(val_floor, 4))
     vol_tax, cushion = max(0.0, req_hurdle - zero_vol_be), cagr_clean - req_hurdle
     is_surplus = cushion >= 0.0
     return {"zero_vol_floor": round(zero_vol_be, 2), "required_hurdle": round(req_hurdle, 2), "volatility_tax": round(vol_tax, 2), "survival_cushion": round(cushion, 2), "is_surplus": is_surplus, "status_label": (f"+{cushion:.2f}% Surplus" if is_surplus else f"{cushion:.2f}% Deficit")}
@@ -534,24 +275,24 @@ class _FastAxisIndexer:
         return idx, ((v - x0) / (x1 - x0) if x1 > x0 else 0.0)
 
 
-def _build_fed_ordinary_tuple(
-    norm_fs: str,
-) -> Tuple[Tuple[float, ...], Tuple[float, ...], Tuple[float, ...], Tuple[float, ...]]:
+def _build_fed_ordinary_tuple(norm_fs: str) -> Tuple[Tuple[float, ...], Tuple[float, ...], Tuple[float, ...], Tuple[float, ...]]:
     brs = FEDERAL_INCOME_BRACKETS[norm_fs]
-    lims = tuple(float(lim) for _r, lim in brs[:-1])
-    rates = tuple(float(r) for r, _lim in brs)
-    lows = (0.0,) + lims
-    bases = [0.0] * len(rates)
+    lims, rates = tuple(float(lim) for _r, lim in brs[:-1]), tuple(float(r) for r, _lim in brs)
+    lows, bases = (0.0,) + lims, [0.0] * len(rates)
     for idx in range(1, len(rates)):
         bases[idx] = bases[idx - 1] + (lims[idx - 1] - lows[idx - 1]) * rates[idx - 1]
     return lims, lows, rates, tuple(bases)
 
-_PRECOMPILED_FED_LUTS: Dict[
-    str, Tuple[Tuple[float, ...], Tuple[float, ...], Tuple[float, ...], Tuple[float, ...]]
-] = {fs_k: _build_fed_ordinary_tuple(fs_k) for fs_k in FEDERAL_INCOME_BRACKETS}
-
-
-
+_PRECOMPILED_FED_LUTS: Dict[str, Tuple[Tuple[float, ...], Tuple[float, ...], Tuple[float, ...], Tuple[float, ...]]] = {
+    fs_k: _build_fed_ordinary_tuple(fs_k) for fs_k in FEDERAL_INCOME_BRACKETS
+}
+_PS_MASK_CORNERS: Tuple[Tuple[float, float, float, float, float, float, float, float], ...] = tuple(
+    (
+        1.0 if (m & 1) else 0.0, 1.0 if (m & 2) else 0.0, 1.0 if (m & 4) else 0.0, 1.0 if (m & 8) else 0.0,
+        1.0 if (m & 16) else 0.0, 1.0 if (m & 32) else 0.0, 1.0 if (m & 64) else 0.0, 1.0 if (m & 128) else 0.0,
+    )
+    for m in range(256)
+)
 
 
 class YearPolicyContext:
@@ -565,12 +306,12 @@ class YearPolicyContext:
         "ss_inc", "other_ord_inc", "nontax_in", "sched_spend", "med_outflow",
         "planned_qcd_prim", "planned_qcd_yng", "yr_sched_a", "mkt_prem_hh", "avoid_med",
         "rmd_rate_prim", "rmd_rate_yng", "n_seniors_t2", "eff_fs_t2", "disc_2", "comp_rem",
-        "ss_pts", "ss_ms", "fut_sched_spends", "fut_inflows", "uses_sleeve_loc", "active_state",
+        "ss_pts", "ss_ms", "fut_sched_spends", "fut_inflows", "uses_sleeve_loc", "active_state", "top_state_cg_rate",
         "irmaa_min_thresh", "irmaa_t2_min_thresh", "discontinuous_magi_cliffs",
         "has_beneficiaries", "enable_sepp", "simple_rmd_ok", "_is_extended_yr",
         "_has_ss", "_ss_t1", "_ss_t2", "_half_ss", "_ss_50_cap", "_ss_85_cap", "_ss_b50",
-        "_irmaa_t2_pv", "_cliff_surf_id", "_cliff_mask", "_flat_pol_3d", "_flat_val_next",
-        "_fast_post60_fn", "_score_post60_cand", "eval_exact_bill_agi_health", "invert_post65_magi", "map_target_magi",
+        "_irmaa_t2_pv", "_cliff_surf_id", "_cliff_mask", "_cell_mode", "_flat_pol_3d", "_flat_val_next",
+        "_fast_post60_fn", "_fast_post60_2fn", "_score_post60_cand", "eval_exact_bill_agi_health", "invert_post65_magi", "map_target_magi",
     )
 
     def __init__(
@@ -690,6 +431,7 @@ class YearPolicyContext:
 
         active_state, relocated = resolve_active_state_for_year(base_state=profile.state, future_state=profile.future_state, future_state_year=profile.future_state_year, tax_year=cal_year)
         self.active_state = active_state
+        self.top_state_cg_rate = resolve_state_top_ltcg_rate(active_state, eff_fs, profile)
         evaluate_progressive_state_tax_scalar(0.0, active_state, eff_fs, local_tax_rate=profile.local_tax_rate, flat_state_tax_rate_override=profile.flat_state_tax_rate_override)
         eff_local_pct = 0.0 if (relocated and active_state != profile.state.strip().upper()) else float(profile.local_tax_rate)
         eff_local_dec = (eff_local_pct / 100.0) if eff_local_pct > 0.0 else 0.0
@@ -777,20 +519,22 @@ class YearPolicyContext:
         cliffs: List[float] = []
         if mkt_hh > 0.0 and not is_mfs:
             fpl_v = calculate_fpl(eff_hh, active_state)
-            aca_inv_fpl = 1.0 / fpl_v
+            aca_inv_fpl, aca_400_lim = 1.0 / fpl_v, 4.0 * fpl_v
             is_non_exp = active_state in MEDICAID_NON_EXPANSION_STATES
             aca_fpl_floor = MEDICAID_FPL_NON_EXPANSION if is_non_exp else MEDICAID_FPL_EXPANSION
             med_zero = (not self.avoid_med) and (not is_non_exp)
-            cliffs.extend((calculate_medicaid_magi_threshold(eff_hh, active_state), 4.0 * fpl_v))
+            cliffs.extend((calculate_medicaid_magi_threshold(eff_hh, active_state), aca_400_lim))
         else:
-            aca_inv_fpl, aca_fpl_floor, med_zero = 0.0, 0.0, False
+            aca_inv_fpl, aca_400_lim, aca_fpl_floor, med_zero = 0.0, 0.0, 0.0, False
         if self.n_seniors_t2 > 0:
             cliffs.extend(float(l2) for l2 in tiers_t2 if math.isfinite(l2))
         self.discontinuous_magi_cliffs: Tuple[float, ...] = tuple(sorted(set(cliffs)))
-        self._cliff_surf_id, self._cliff_mask = 0, b""
+        self._cliff_surf_id, self._cliff_mask, self._cell_mode = 0, b"", b""
         self._flat_pol_3d: Optional[List[float]] = None
         self._flat_val_next: Optional[List[float]] = None
         bisect_r = bisect.bisect_right
+        st_flat_no_ss = bool(st_mode == 3 and st_is_flat and (ssm == 0 or not has_ss))
+        simple_std_ded = bool(not has_sched_a and not sb_active)
 
         def _eval_exact(
             gross_ord: float, ltcg_val: float,
@@ -799,8 +543,10 @@ class YearPolicyContext:
             agi_cg = ltcg_val if ltcg_val >= -loss_cap else -loss_cap
             if taxable_interest > 0.0:
                 eff_int = taxable_interest
-                non_nii_ord = (gross_ord - eff_int) if gross_ord > eff_int else 0.0
-                ord_plus_int = non_nii_ord + eff_int
+                if gross_ord >= eff_int:
+                    non_nii_ord, ord_plus_int = gross_ord - eff_int, gross_ord
+                else:
+                    non_nii_ord, ord_plus_int = 0.0, eff_int
             else:
                 eff_int = 0.0
                 non_nii_ord = ord_plus_int = gross_ord if gross_ord > 0.0 else 0.0
@@ -818,7 +564,10 @@ class YearPolicyContext:
                 t_ss = fed_t_ss = 0.0
                 agi_val, f_agi = gross_ord + agi_cg, ord_plus_int + agi_cg
 
-            if st_mode == 0:
+            if st_flat_no_ss:
+                st_b0 = (0.0 if st_ret_exempt else non_nii_ord) + eff_int + (agi_cg * st_cg_mult if agi_cg > 0.0 else agi_cg) - st_ded
+                s_tax = st_b0 * st_flat_rate if st_b0 > 0.0 else 0.0
+            elif st_mode == 0:
                 s_tax = 0.0
             elif st_mode == 1:
                 st_base = (agi_cg - wa_ded) if agi_cg > wa_ded else 0.0
@@ -870,26 +619,28 @@ class YearPolicyContext:
             niit_ex = f_agi - niit_thresh
             niit_tax = (NIIT_RATE * (nii if nii < niit_ex else niit_ex)) if (nii > 0.0 and niit_ex > 0.0) else 0.0
 
-            if has_sched_a or s_tax > std_plus_65:
-                if not salt_obbba or f_agi <= salt_thresh_real:
-                    salt_cap = salt_cap_real
-                else:
-                    sc_raw = salt_cap_real - OBBBA_SALT_PHASEOUT_RATE * (f_agi - salt_thresh_real)
-                    salt_cap = salt_floor if sc_raw < salt_floor else sc_raw
-                salt_tot = s_tax + sa_prop
-                ded_salt = salt_cap if salt_tot > salt_cap else salt_tot
-                if has_sched_a:
-                    pos_agi = f_agi if f_agi > 0.0 else 0.0
-                    med_ex = sa_med - SCHEDULE_A_MEDICAL_AGI_FLOOR_RATE * pos_agi
-                    char_cap = SCHEDULE_A_CHARITABLE_AGI_CAP_RATE * pos_agi
-                    item_ded = ded_salt + sa_mort + (char_cap if sa_char > char_cap else sa_char) + (med_ex if med_ex > 0.0 else 0.0)
-                else:
-                    item_ded = ded_salt
+            if simple_std_ded and s_tax <= std_plus_65:
+                deduction = std_plus_65
             else:
-                item_ded = 0.0
-
-            sr_bonus = 0.0 if not sb_active else (sb_max if f_agi <= sb_lim else max(0.0, sb_max - (f_agi - sb_lim) * sb_slope))
-            deduction = (item_ded if item_ded > std_plus_65 else std_plus_65) + sr_bonus
+                if has_sched_a or s_tax > std_plus_65:
+                    if not salt_obbba or f_agi <= salt_thresh_real:
+                        salt_cap = salt_cap_real
+                    else:
+                        sc_raw = salt_cap_real - OBBBA_SALT_PHASEOUT_RATE * (f_agi - salt_thresh_real)
+                        salt_cap = salt_floor if sc_raw < salt_floor else sc_raw
+                    salt_tot = s_tax + sa_prop
+                    ded_salt = salt_cap if salt_tot > salt_cap else salt_tot
+                    if has_sched_a:
+                        pos_agi = f_agi if f_agi > 0.0 else 0.0
+                        med_ex = sa_med - SCHEDULE_A_MEDICAL_AGI_FLOOR_RATE * pos_agi
+                        char_cap = SCHEDULE_A_CHARITABLE_AGI_CAP_RATE * pos_agi
+                        item_ded = ded_salt + sa_mort + (char_cap if sa_char > char_cap else sa_char) + (med_ex if med_ex > 0.0 else 0.0)
+                    else:
+                        item_ded = ded_salt
+                else:
+                    item_ded = 0.0
+                sr_bonus = 0.0 if not sb_active else (sb_max if f_agi <= sb_lim else max(0.0, sb_max - (f_agi - sb_lim) * sb_slope))
+                deduction = (item_ded if item_ded > std_plus_65 else std_plus_65) + sr_bonus
             tot_ord = ord_plus_int + fed_t_ss + (agi_cg if agi_cg < 0.0 else 0.0)
             tax_inc = (tot_ord - deduction) if tot_ord > deduction else 0.0
             if tax_inc <= 0.0:
@@ -951,7 +702,11 @@ class YearPolicyContext:
         n_ss_seg = len(pts_loc) - 1
         m0_ss, m_top_ss, ss85 = (ms_loc[0], ms_loc[-1], ss_85_cap) if (has_ss and n_ss_seg > 0) else (0.0, 0.0, 0.0)
         seg_ss = tuple((ms_loc[i], ms_loc[i + 1], pts_loc[i], (pts_loc[i + 1] - pts_loc[i]) / (ms_loc[i + 1] - ms_loc[i]) if (ms_loc[i + 1] - ms_loc[i]) > 1e-12 else 0.0) for i in range(n_ss_seg)) if (has_ss and n_ss_seg > 0) else ()
-        if not has_ss or n_ss_seg <= 0:
+        ss_n_seg = len(seg_ss)
+        ss_ml0, ss_mh0, ss_pl0, ss_sl0 = seg_ss[0] if ss_n_seg >= 1 else (0.0, 0.0, 0.0, 0.0)
+        ss_ml1, ss_mh1, ss_pl1, ss_sl1 = seg_ss[1] if ss_n_seg >= 2 else (0.0, 0.0, 0.0, 0.0)
+        ss_ml2, _ss_mh2, ss_pl2, ss_sl2 = seg_ss[2] if ss_n_seg >= 3 else (0.0, 0.0, 0.0, 0.0)
+        if not has_ss or ss_n_seg <= 0:
             self.invert_post65_magi = lambda tm: (tm if tm > 0.0 else 0.0)
         else:
 
@@ -960,32 +715,32 @@ class YearPolicyContext:
                     return tm - ss85
                 if tm <= m0_ss:
                     return 0.0
-                for ml, mh, pl, slp in seg_ss:
-                    if tm <= mh:
-                        return pl + (tm - ml) * slp
-                return tm - ss85
+                if tm <= ss_mh0:
+                    return ss_pl0 + (tm - ss_ml0) * ss_sl0
+                if ss_n_seg == 2 or tm <= ss_mh1:
+                    return ss_pl1 + (tm - ss_ml1) * ss_sl1
+                return ss_pl2 + (tm - ss_ml2) * ss_sl2
 
             self.invert_post65_magi = _inv_ss
 
         is_u65_yr, is_pre60_yr = self.is_u65, self.is_pre60
-        has_inv_ss_yr = (not is_u65_yr) and has_ss and (n_ss_seg > 0)
+        has_inv_ss_yr = (not is_u65_yr) and has_ss and (ss_n_seg > 0)
         st_top_ub = 0.0 if st_mode == 0 else (st_flat_rate if st_is_flat else (st_rates[-1] + eff_local_dec))
         st_is_simple = st_mode <= 1 or st_ret_exempt
         st_ord_top = 0.0 if st_is_simple else st_top_ub
-        ub_ord_lo, ub_ord_hi, ub_cg_r = fr2 + st_ord_top, fr6 + st_ord_top, 0.238 + st_top_ub
+        ub_ord_hi, ub_cg_r, ub_int_r = fr6 + st_ord_top, 0.238 + st_top_ub, 0.038 + st_top_ub
         irmaa_max_c = irmaa_now_tiers[-1][2] if has_irmaa_now else 0.0
         ss_minus_std = ss_85_cap - std_plus_65
         base_fixed_ub = mkt_hh + med_base + (std_plus_65 - st_ded if std_plus_65 > st_ded else 0.0) * st_ord_top
+        ub_quick_fix = base_fixed_ub + irmaa_max_c + (ss_minus_std * ub_ord_hi if ss_minus_std > 0.0 else 0.0)
         est_ss_off = (0.70 * ss_inc if has_ss else 0.0) - std_plus_65
         est_hlth_base = med_base + (mkt_hh * 0.35 if (mkt_hh > 0.0 and not is_mfs) else mkt_hh)
 
         def _map_target_magi(
-            tgt_m: float, base_magi: float, base_y: float, max_conv: float, gain_frac: float,
-            c_after_spend: float, r_after_spend: float, base_ord: float, base_ltcg: float,
-            bond_int: float, lb_magi: Optional[float], avail_hsa: float, rem_med: float, excess_inflow: float,
+            tgt_m: float, max_conv: float, gain_frac: float, c_after_spend: float,
+            r_after_spend: float, base_ord: float, base_ltcg: float, bond_int: float,
+            lb_magi: Optional[float], avail_hsa: float, rem_med: float, excess_inflow: float,
         ) -> float:
-            if tgt_m <= base_magi + 1.0:
-                return 0.0
             if is_u65_yr:
                 y_tgt = tgt_m - ss_inc
             elif not has_inv_ss_yr:
@@ -994,49 +749,78 @@ class YearPolicyContext:
                 y_tgt = tgt_m - ss85
             elif tgt_m <= m0_ss:
                 y_tgt = 0.0
+            elif tgt_m <= ss_mh0:
+                y_tgt = ss_pl0 + (tgt_m - ss_ml0) * ss_sl0
+            elif ss_n_seg == 2 or tgt_m <= ss_mh1:
+                y_tgt = ss_pl1 + (tgt_m - ss_ml1) * ss_sl1
             else:
-                y_tgt = tgt_m - ss85
-                for ml, mh, pl, slp in seg_ss:
-                    if tgt_m <= mh:
-                        y_tgt = pl + (tgt_m - ml) * slp
-                        break
-            diff_y = y_tgt - base_y
+                y_tgt = ss_pl2 + (tgt_m - ss_ml2) * ss_sl2
+            diff_y = y_tgt - (base_ord + base_ltcg)
             if diff_y <= 1e-2:
                 return 0.0
             c_1 = max_conv if diff_y >= max_conv else diff_y
             g_ord_1 = base_ord + c_1
             liq_avail = excess_inflow + c_after_spend + r_after_spend
             max_ltcg_add = c_after_spend * gain_frac
-            ti_pos = g_ord_1 + ss_minus_std
-            ord_st_ub = 0.0 if ti_pos <= 0.0 else (ti_pos * (ub_ord_lo if ti_pos <= fl2 else ub_ord_hi))
-            ic_ub = 0.0 if (not has_irmaa_now or (lb_magi is not None and lb_magi < irmaa_min)) else irmaa_max_c
-            bill_ub = (
-                ord_st_ub
-                + ((base_ltcg if base_ltcg > 0.0 else 0.0) + max_ltcg_add) * ub_cg_r
-                + (bond_int * (0.038 + st_top_ub) if bond_int > 0.0 else 0.0)
-                + ((base_fixed_ub + ic_ub - avail_hsa) if (base_fixed_ub + ic_ub) > avail_hsa else 0.0)
-            )
-            need_liq = (not is_pre60_yr) and (liq_avail <= bill_ub)
-            rem_ub = bill_ub - excess_inflow
-            max_dc_ub = c_after_spend if rem_ub > c_after_spend else rem_ub
-            need_ltcg = gain_frac > 1e-6 and max_dc_ub > 1.0 and (c_1 + max_dc_ub * gain_frac) > diff_y
-            if not need_liq and not need_ltcg:
-                return c_1
+            if (
+                c_1 >= diff_y
+                and max_ltcg_add > 1e-4
+                and base_fixed_ub > (avail_hsa + excess_inflow + 1.0)
+                and (
+                    is_pre60_yr
+                    or liq_avail > (g_ord_1 * ub_ord_hi + ub_quick_fix + (bond_int * ub_int_r if bond_int > 0.0 else 0.0) + ((base_ltcg if base_ltcg > 0.0 else 0.0) + max_ltcg_add) * ub_cg_r)
+                )
+            ):
+                need_liq, need_ltcg = False, True
+            else:
+                ti_pos = g_ord_1 + ss_minus_std
+                if ti_pos <= 0.0:
+                    ord_st_ub = 0.0
+                else:
+                    if ti_pos <= fl2:
+                        ord_f_ub = (ti_pos * fr0) if ti_pos <= fl0 else ((fb1 + (ti_pos - fw1) * fr1) if ti_pos <= fl1 else (fb2 + (ti_pos - fw2) * fr2))
+                    elif ti_pos <= fl4:
+                        ord_f_ub = (fb3 + (ti_pos - fw3) * fr3) if ti_pos <= fl3 else (fb4 + (ti_pos - fw4) * fr4)
+                    else:
+                        ord_f_ub = (fb5 + (ti_pos - fw5) * fr5) if ti_pos <= fl5 else (fb6 + (ti_pos - fw6) * fr6)
+                    ord_st_ub = ord_f_ub + (ti_pos * st_ord_top if st_ord_top > 0.0 else 0.0)
+                ic_ub = 0.0 if (not has_irmaa_now or (lb_magi is not None and lb_magi < irmaa_min)) else irmaa_max_c
+                bill_ub_0 = (
+                    ord_st_ub
+                    + (base_ltcg * ub_cg_r if base_ltcg > 0.0 else 0.0)
+                    + (bond_int * ub_int_r if bond_int > 0.0 else 0.0)
+                    + ((base_fixed_ub + ic_ub - avail_hsa) if (base_fixed_ub + ic_ub) > avail_hsa else 0.0)
+                )
+                if bill_ub_0 <= excess_inflow and (is_pre60_yr or liq_avail > bill_ub_0):
+                    return c_1
+                bill_ub = bill_ub_0 + max_ltcg_add * ub_cg_r
+                need_liq = (not is_pre60_yr) and (liq_avail <= bill_ub)
+                rem_ub = bill_ub - excess_inflow
+                max_dc_ub = c_after_spend if rem_ub > c_after_spend else rem_ub
+                need_ltcg = gain_frac > 1e-6 and max_dc_ub > 1.0 and (c_1 + max_dc_ub * gain_frac) > diff_y
+                if not need_liq and not need_ltcg:
+                    return c_1
 
             inv_h_slp = 1.0 / (1.0 + 0.08 * gain_frac)
             if need_ltcg and c_1 >= diff_y:
-                ti_e = g_ord_1 + est_ss_off
+                if has_ss:
+                    comb_e = y_tgt + half_ss
+                    t_ss_e = 0.0 if comb_e <= ss_t1 else ((ss_50_cap if 0.5 * (comb_e - ss_t1) > ss_50_cap else 0.5 * (comb_e - ss_t1)) if comb_e <= ss_t2 else (ss_85_cap if (ss_b50 + 0.85 * (comb_e - ss_t2)) > ss_85_cap else (ss_b50 + 0.85 * (comb_e - ss_t2))))
+                else:
+                    t_ss_e = 0.0
+                ti_e = g_ord_1 + t_ss_e - std_plus_65
                 ord_e = (
                     0.0
                     if ti_e <= 0.0
                     else (
                         (ti_e * fr0 if ti_e <= fl0 else ((fb1 + (ti_e - fw1) * fr1) if ti_e <= fl1 else (fb2 + (ti_e - fw2) * fr2)))
                         if ti_e <= fl2
-                        else (fb3 + (ti_e - fw3) * fr3)
+                        else ((fb3 + (ti_e - fw3) * fr3) if ti_e <= fl3 else ((fb4 + (ti_e - fw4) * fr4) if ti_e <= fl4 else (fb5 + (ti_e - fw5) * fr5)))
                     )
                 )
                 st_e = ((ti_e * st_ord_top) if ti_e > 0.0 else 0.0) if st_ord_top > 0.0 else (bond_int * st_top_ub if bond_int > 0.0 else 0.0)
-                rem_est = ord_e + st_e + est_hlth_base - avail_hsa - excess_inflow
+                hlth_e = (med_base + mkt_hh) if (mkt_hh > 0.0 and (is_mfs or (y_tgt + ss_inc) > aca_400_lim)) else est_hlth_base
+                rem_est = ord_e + st_e + (base_ltcg * (0.15 + st_top_ub) if base_ltcg > 0.0 else 0.0) + hlth_e - avail_hsa - excess_inflow
                 dc_est = (c_after_spend if rem_est > c_after_spend else rem_est) if rem_est > 0.0 else 0.0
                 c_p = diff_y - dc_est * gain_frac
                 if c_p < 0.0:
@@ -1107,6 +891,7 @@ class YearPolicyContext:
 
         self.map_target_magi = _map_target_magi
         self._fast_post60_fn: Any = None
+        self._fast_post60_2fn: Any = None
         self._score_post60_cand: Any = None
 
     def build_cliff_cell_mask(self, surface: "Stage1PolicySurface", age: int) -> bytes:
@@ -1116,28 +901,33 @@ class YearPolicyContext:
         self._cliff_surf_id = sid
         self._flat_pol_3d = surface._get_flat_policy(age) if age in surface.policy_tables else None
         self._flat_val_next = surface._get_flat_value(age + 1) if (surface.value_tables is not None and (age + 1) < self.final_age and (age + 1) in surface.value_tables) else None
-        self._cliff_mask = b""
-        if self.discontinuous_magi_cliffs and age in surface.policy_tables:
+        self._cliff_mask, self._cell_mode = b"", b""
+        if age in surface.policy_tables:
             arr = np.ascontiguousarray(surface.policy_tables[age], dtype=np.float64)
             if arr.ndim == 3 and arr.shape[0] >= 2 and arr.shape[1] >= 2 and arr.shape[2] >= 2:
                 corners_8 = (arr[:-1, :-1, :-1], arr[:-1, :-1, 1:], arr[:-1, 1:, :-1], arr[:-1, 1:, 1:], arr[1:, :-1, :-1], arr[1:, :-1, 1:], arr[1:, 1:, :-1], arr[1:, 1:, 1:])
                 cmin_g, cmax_g = np.minimum.reduce(corners_8), np.maximum.reduce(corners_8)
-                jump = (cmax_g - cmin_g) > 10_000.0
-                hit = np.zeros(cmin_g.shape, dtype=bool)
-                for cl in self.discontinuous_magi_cliffs:
-                    crossed = jump & (cmax_g > (cl + 3_000.0)) & (cmin_g <= (cl + 100.0))
-                    if not np.any(crossed):
-                        continue
-                    parked = np.zeros(cmin_g.shape, dtype=bool)
-                    lo_cl, hi_cl = cl - 2_000.0, cl + 100.0
-                    for crn in corners_8:
-                        parked |= (crn >= lo_cl) & (crn <= hi_cl)
-                    hit |= crossed & parked
-                if np.any(hit):
-                    self._cliff_mask = hit.astype(np.uint8).tobytes()
+                cmode = np.where(cmax_g == cmin_g, 2, 0).astype(np.uint8)
+                if self.discontinuous_magi_cliffs:
+                    jump = (cmax_g - cmin_g) > 10_000.0
+                    hit = np.zeros(cmin_g.shape, dtype=bool)
+                    for cl in self.discontinuous_magi_cliffs:
+                        crossed = jump & (cmax_g > (cl + 3_000.0)) & (cmin_g <= (cl + 100.0))
+                        if not np.any(crossed):
+                            continue
+                        parked = np.zeros(cmin_g.shape, dtype=bool)
+                        lo_cl, hi_cl = cl - 2_000.0, cl + 100.0
+                        for crn in corners_8:
+                            parked |= (crn >= lo_cl) & (crn <= hi_cl)
+                        hit |= crossed & parked
+                    if np.any(hit):
+                        self._cliff_mask = hit.astype(np.uint8).tobytes()
+                        cmode = np.where(hit, 1, cmode).astype(np.uint8)
+                self._cell_mode = cmode.ravel().tobytes()
         is_fast_elig = bool(not self._is_extended_yr and not surface.uses_sleeve_loc and surface._is_fast_3d and self._flat_pol_3d is not None)
         self._score_post60_cand = _compile_post60_cliff_scorer(self, surface, age) if (is_fast_elig and bool(self._cliff_mask)) else None
-        self._fast_post60_fn = _compile_fast_post60_policy_step(self, surface, age) if is_fast_elig else None
+        self._fast_post60_fn = _compile_fast_post60_policy_step(self, surface, age, False) if is_fast_elig else None
+        self._fast_post60_2fn = _compile_fast_post60_policy_step(self, surface, age, True) if is_fast_elig else None
         return self._cliff_mask
 
     def corner_parked_below_crossed_cliff(self, c_min_m: float, near_magi: float, tri_magi: float, base_magi: float = 0.0, max_reach_magi: float = float("inf")) -> bool:
@@ -1156,42 +946,57 @@ class Stage1PolicySurface:
     """Closed-loop Bellman DP 3D (`policy_tables[age]`) & 4D (`win_4d`) policy surface."""
 
     __slots__ = (
-        "grid_trad", "grid_roth", "grid_cash", "policy_tables", "value_tables", "win_4d",
-        "expiring_ben_trad_ids", "mean_real_return", "inv_mean_gross", "dp_trad_tax_rate",
-        "dp_roth_factor", "net_spend_by_age", "reference_trajectory", "asset_location_mode",
-        "w_stock", "w_bond", "w_cash", "mean_r_bond", "mean_r_cash",
+        "grid_trad", "grid_roth", "grid_cash", "policy_tables", "value_tables",
+        "trad_spend_tables", "preserve_stepup_tables", "progressive_heir_tax", "include_estate_tax",
+        "win_4d", "expiring_ben_trad_ids", "mean_real_return", "inv_mean_gross", "dp_trad_tax_rate",
+        "dp_roth_factor", "_ceiling_trad_net_slope", "net_spend_by_age", "reference_trajectory",
+        "asset_location_mode", "w_stock", "w_bond", "w_cash", "mean_r_bond", "mean_r_cash",
         "_rs", "uses_sleeve_loc", "_ax_t", "_ax_r", "_ax_c", "_is_fast_3d",
         "_t_min", "_t_max", "_inv_dt", "_nt_m2", "_dt",
         "_r_mode", "_r_min", "_r_max", "_inv_dr", "_r_knee", "_r_knee_idx", "_inv_dr_hi", "_nr_m2", "_nr_m1", "_dr",
         "_c_min", "_c_max", "_inv_dc", "_nc_m2", "_nc_m1", "_dc",
-        "_stride_r_3d", "_stride_t_3d", "_grid_pack", "_flat_policy_3d", "_flat_value_3d",
+        "_stride_r_3d", "_stride_t_3d", "_grid_pack", "_float_pool", "_flat_policy_3d", "_flat_value_3d", "_flat_aux_3d",
         "_ax_4d_t", "_ax_4d_r", "_ax_4d_c", "_ax_4d_b",
         "_stride_c_4d", "_stride_r_4d", "_stride_t_4d", "_flat_4d_cache",
-        "_year_ctx_cache", "_mru_prof", "_mru_sched", "_mru_fage", "_mru_cal_yr0", "_mru_by_age", "_mru_fast_fns", "_mru_age_yr_map",
+        "_year_ctx_cache", "_mru_prof", "_mru_sched", "_mru_fage", "_mru_cal_yr0", "_mru_by_age", "_mru_fast_fns", "_mru_fast_2_fns", "_mru_age_yr_map",
     )
 
     def __init__(
         self, grid_trad: np.ndarray, grid_roth: np.ndarray, grid_cash: np.ndarray,
         policy_tables: Mapping[int, np.ndarray], *,
         value_tables: Optional[Mapping[int, np.ndarray]] = None,
+        trad_spend_tables: Optional[Mapping[int, np.ndarray]] = None,
+        preserve_stepup_tables: Optional[Mapping[int, np.ndarray]] = None,
+        progressive_heir_tax: bool = True,
+        include_estate_tax: Optional[bool] = None,
         win_4d: Optional[BeneficiaryWindow4DResult] = None,
         expiring_ben_trad_ids: FrozenSet[int] = frozenset(),
         mean_real_return: float = 0.0, dp_trad_tax_rate: float = DEFAULT_LEGACY_TAX_RATE,
         dp_roth_factor: float = 1.0, net_spend_by_age: Optional[Mapping[int, float]] = None,
-        reference_trajectory: Optional[Mapping[int, Tuple[float, float, float, float, float]]] = None,
+        reference_trajectory: Optional[Mapping[int, Tuple[Any, ...]]] = None,
         asset_location_mode: str = ASSET_LOCATION_MODE_UNIFORM,
         w_stock: float = 1.0, w_bond: float = 0.0, w_cash: float = 0.0,
         mean_r_bond: float = 0.0, mean_r_cash: float = 0.0,
     ) -> None:
         self.grid_trad, self.grid_roth, self.grid_cash = np.asarray(grid_trad, dtype=np.float64), np.asarray(grid_roth, dtype=np.float64), np.asarray(grid_cash, dtype=np.float64)
         self.policy_tables, self.value_tables, self.win_4d = policy_tables, value_tables, win_4d
+        self.trad_spend_tables: Dict[int, np.ndarray] = {int(k): v for k, v in trad_spend_tables.items()} if trad_spend_tables else {}
+        self.preserve_stepup_tables: Dict[int, np.ndarray] = {int(k): v for k, v in preserve_stepup_tables.items()} if preserve_stepup_tables else {}
+        self.progressive_heir_tax = bool(progressive_heir_tax)
+        self.include_estate_tax = include_estate_tax
         self.expiring_ben_trad_ids = frozenset(expiring_ben_trad_ids)
         self.mean_real_return = float(mean_real_return)
         self.inv_mean_gross = 1.0 / max(1e-6, 1.0 + self.mean_real_return)
         self.dp_trad_tax_rate, self.dp_roth_factor = float(dp_trad_tax_rate), float(dp_roth_factor)
         self.net_spend_by_age: Dict[int, float] = {int(k): float(v) for k, v in net_spend_by_age.items()} if net_spend_by_age is not None else {}
-        self.reference_trajectory: Optional[Dict[int, Tuple[float, float, float, float, float]]] = (
-            {int(k): (float(v[0]), float(v[1]), float(v[2]), float(v[3]), float(v[4])) for k, v in reference_trajectory.items()}
+        self.reference_trajectory: Optional[Dict[int, Tuple[Any, ...]]] = (
+            {
+                int(k): (
+                    float(v[0]), float(v[1]), float(v[2]), float(v[3]), float(v[4]),
+                    float(v[5]) if len(v) > 5 else 0.0, bool(v[6]) if len(v) > 6 else False,
+                )
+                for k, v in reference_trajectory.items()
+            }
             if reference_trajectory is not None else None
         )
         norm_loc = normalize_asset_location_mode(asset_location_mode, strict=True)
@@ -1221,8 +1026,15 @@ class Stage1PolicySurface:
             self._r_mode, self._r_min, self._r_max, self._inv_dr, self._r_knee, self._r_knee_idx, self._inv_dr_hi, self._nr_m2, self._nr_m1,
             self._c_min, self._c_max, self._inv_dc, self._nc_m2, self._nc_m1, self._stride_t_3d, self._stride_r_3d,
         )
+        self._float_pool: Dict[float, float] = {}
         self._flat_policy_3d: Dict[int, List[float]] = {}
         self._flat_value_3d: Dict[int, List[float]] = {}
+        self._flat_aux_3d: Dict[int, Tuple[np.ndarray, List[float]]] = {}
+        self._ceiling_trad_net_slope: float = 1.0 - (
+            float(progressive_heir_marginal_tax_rate(self._t_max, self.dp_trad_tax_rate))
+            if self.progressive_heir_tax
+            else self.dp_trad_tax_rate
+        )
 
         if win_4d is not None:
             self._ax_4d_t, self._ax_4d_r = _FastAxisIndexer(win_4d.grid_t), _FastAxisIndexer(win_4d.grid_r)
@@ -1240,6 +1052,7 @@ class Stage1PolicySurface:
         self._mru_cal_yr0: int = -999999
         self._mru_by_age: List[Optional[YearPolicyContext]] = [None] * 256
         self._mru_fast_fns: List[Any] = [None] * 256
+        self._mru_fast_2_fns: List[Any] = [None] * 256
         self._mru_age_yr_map: Dict[Tuple[int, int], YearPolicyContext] = {}
 
     def mean_inv_gross_buckets(self, pre_trad: float, pre_roth_hsa: float, pre_taxable: float) -> Tuple[float, float, float]:
@@ -1251,17 +1064,10 @@ class Stage1PolicySurface:
             ig = self.inv_mean_gross
             return ig, ig, ig
         loc = allocate_household_sleeves_across_buckets(
-            trad_bal=t_val,
-            roth_bal=r_val,
-            taxable_bal=c_val,
-            r_portfolio=self.mean_real_return,
-            w_stock=self.w_stock,
-            w_bond=self.w_bond,
-            w_cash=self.w_cash,
-            r_bond=self.mean_r_bond,
-            r_cash=self.mean_r_cash,
-            mode=self.asset_location_mode,
-            r_stock_override=self._rs,
+            trad_bal=t_val, roth_bal=r_val, taxable_bal=c_val, r_portfolio=self.mean_real_return,
+            w_stock=self.w_stock, w_bond=self.w_bond, w_cash=self.w_cash,
+            r_bond=self.mean_r_bond, r_cash=self.mean_r_cash,
+            mode=self.asset_location_mode, r_stock_override=self._rs,
         )
         gt = max(1e-6, 1.0 + float(loc.r_trad_eff))
         gr = max(1e-6, 1.0 + float(loc.r_roth_eff))
@@ -1271,7 +1077,9 @@ class Stage1PolicySurface:
     def _get_flat_policy(self, age: int) -> List[float]:
         flat = self._flat_policy_3d.get(age)
         if flat is None:
-            flat = np.ascontiguousarray(self.policy_tables[age], dtype=np.float64).ravel().tolist()
+            pool_get = self._float_pool.setdefault
+            raw = np.ascontiguousarray(self.policy_tables[age], dtype=np.float64).ravel().tolist()
+            flat = [pool_get(x, x) for x in raw]
             self._flat_policy_3d[age] = flat
         return flat
 
@@ -1335,12 +1143,29 @@ class Stage1PolicySurface:
         omt, omr = 1.0 - wt, 1.0 - wr
         base_v = (((flat[b00] * omt + flat[b10] * wt) * omr + (flat[b01] * omt + flat[b11] * wt) * wr) * (1.0 - wc) + ((flat[b00 + 1] * omt + flat[b10 + 1] * wt) * omr + (flat[b01 + 1] * omt + flat[b11 + 1] * wt) * wr) * wc)
         if q_trad > self._t_max:
-            base_v += (q_trad - self._t_max) * (1.0 - self.dp_trad_tax_rate)
+            base_v += (q_trad - self._t_max) * self._ceiling_trad_net_slope
         if q_roth > self._r_max:
             base_v += (q_roth - self._r_max) * self.dp_roth_factor
         if q_cash > self._c_max:
             base_v += q_cash - self._c_max
         return base_v
+
+    def interpolate_aux_3d(self, arr: np.ndarray, q_trad: float, q_roth: float, q_cash: float) -> float:
+        """Evaluates an auxiliary 3D policy table (such as `trad_spend_tables[age]` or `preserve_stepup_tables[age]`)."""
+        aid = id(arr)
+        hit = self._flat_aux_3d.get(aid)
+        if hit is not None and hit[0] is arr:
+            flat = hit[1]
+        else:
+            flat = np.ascontiguousarray(arr, dtype=np.float64).ravel().tolist()
+            self._flat_aux_3d[aid] = (arr, flat)
+        it, wt, ir, wr, ic, wc = self._locate_3d(q_trad, q_roth, q_cash)
+        st_t, st_r = self._stride_t_3d, self._stride_r_3d
+        b00 = it * st_t + ir * st_r + ic
+        b01, b10 = b00 + st_r, b00 + st_t
+        b11 = b10 + st_r
+        omt, omr = 1.0 - wt, 1.0 - wr
+        return (((flat[b00] * omt + flat[b10] * wt) * omr + (flat[b01] * omt + flat[b11] * wt) * wr) * (1.0 - wc) + ((flat[b00 + 1] * omt + flat[b10 + 1] * wt) * omr + (flat[b01 + 1] * omt + flat[b11 + 1] * wt) * wr) * wc)
 
     def _get_flat_4d(self, arr: np.ndarray) -> List[float]:
         arr_id = id(arr)
@@ -1394,16 +1219,13 @@ class Stage1PolicySurface:
             ctx.build_cliff_cell_mask(self, age)
         if self._mru_prof is not profile or self._mru_sched is not schedules or self._mru_fage != final_age or self._mru_cal_yr0 != (cal_year - age):
             self._mru_prof, self._mru_sched, self._mru_fage, self._mru_cal_yr0 = profile, schedules, final_age, cal_year - age
-            self._mru_by_age = [None] * 256
-            self._mru_fast_fns = [None] * 256
+            self._mru_by_age, self._mru_fast_fns, self._mru_fast_2_fns = [None] * 256, [None] * 256, [None] * 256
             if 0 <= age < 256:
-                self._mru_by_age[age] = ctx
-                self._mru_fast_fns[age] = ctx._fast_post60_fn
+                self._mru_by_age[age], self._mru_fast_fns[age], self._mru_fast_2_fns[age] = ctx, ctx._fast_post60_fn, ctx._fast_post60_2fn
             self._mru_age_yr_map = {(age, cal_year): ctx}
         else:
             if 0 <= age < 256:
-                self._mru_by_age[age] = ctx
-                self._mru_fast_fns[age] = ctx._fast_post60_fn
+                self._mru_by_age[age], self._mru_fast_fns[age], self._mru_fast_2_fns[age] = ctx, ctx._fast_post60_fn, ctx._fast_post60_2fn
             self._mru_age_yr_map[(age, cal_year)] = ctx
         return ctx
 
@@ -1557,11 +1379,17 @@ def _score_candidate_1step_exact(
         if (cal_year + 1) in win_4d.v_4d_tables:
             return surface.interpolate_ben4d(cal_year + 1, eff_t, eff_r, eff_c, next_b_exp, table=win_4d.v_4d_tables[cal_year + 1]) - 2.0 * irmaa_unf
         if surface.value_tables is not None and (age + 1) in surface.value_tables:
-            return surface.interpolate_value_3d(age + 1, eff_t, eff_r, eff_c) + next_b_exp * (1.0 - surface.dp_trad_tax_rate) - yctx.comp_rem * irmaa_unf
+            return surface.interpolate_value_3d(age + 1, eff_t, eff_r, eff_c) + next_b_exp * surface._ceiling_trad_net_slope - yctx.comp_rem * irmaa_unf
     if (age + 1) < final_age and (yctx._flat_val_next is not None or (surface.value_tables is not None and (age + 1) in surface.value_tables)):
         return surface.interpolate_value_3d(age + 1, eff_t, eff_r, eff_c) - yctx.comp_rem * irmaa_unf
     rem_other_ben_t = max(0.0, rem_ben_trad - eff_ben_vol - w_b_extra)
-    return float(terminal_after_tax_value(eff_t + rem_other_ben_t, eff_r, eff_c, surface.dp_trad_tax_rate, surface.dp_roth_factor, is_mfj=yctx.is_mfj)) - 2.0 * irmaa_unf
+    return float(
+        terminal_after_tax_value(
+            eff_t + rem_other_ben_t, eff_r, eff_c, surface.dp_trad_tax_rate, surface.dp_roth_factor,
+            is_mfj=yctx.is_mfj, progressive_heir_tax=surface.progressive_heir_tax,
+            include_estate_tax=surface.include_estate_tax,
+        )
+    ) - 2.0 * irmaa_unf
 
 
 def _map_single_target_magi(
@@ -1572,14 +1400,13 @@ def _map_single_target_magi(
     sepp_ctx: Optional[Tuple[Any, ...]] = None,
 ) -> float:
     """Maps `target_magi` to `planned_conversion` via canonical `yctx.map_target_magi` (or SEPP-aware exact fallback)."""
-    if sepp_ctx is None:
-        return yctx.map_target_magi(
-            tgt_m, base_magi, base_y, max_conv, gain_frac,
-            c_after_spend, r_after_spend, base_ord, base_ltcg,
-            bond_int, lookback_magi, avail_hsa, rem_med, excess_inflow,
-        )
     if tgt_m <= base_magi + 1.0:
         return 0.0
+    if sepp_ctx is None:
+        return yctx.map_target_magi(
+            tgt_m, max_conv, gain_frac, c_after_spend, r_after_spend,
+            base_ord, base_ltcg, bond_int, lookback_magi, avail_hsa, rem_med, excess_inflow,
+        )
     y_tgt = (tgt_m - yctx.ss_inc) if yctx.is_u65 else yctx.invert_post65_magi(tgt_m)
     diff_y = y_tgt - base_y
     if diff_y <= 1e-2:
@@ -1616,8 +1443,8 @@ def _resolve_extended_closed_loop_action(
     prim_sepp: Optional[OwnerSeppSchedule], sp_sepp: Optional[OwnerSeppSchedule],
     do_conversions: bool, det_ben_trad_start_bals: Optional[Mapping[int, float]],
     is_year0: bool, yr0_ytd_overrides: Optional[Mapping[str, Any]],
-) -> Tuple[float, float]:
-    """Handles closed-loop years involving pre-60 `B_5yr`, 4D/inherited IRAs, SEPP, Year-0 YTD, or sleeve location."""
+) -> Tuple[float, float, float, bool]:
+    """Handles closed-loop years involving pre-60 `B_5yr`, 4D/inherited IRAs, SEPP, Year-0 YTD, sleeve location, or §1014 step-up."""
     tp_0, ty_0 = acct_state.trad_primary_bal, acct_state.trad_younger_bal
     pre_trad, pre_roth, pre_hsa, pre_taxable = tp_0 + ty_0, acct_state.roth_bal, acct_state.hsa_bal, acct_state.taxable_bal
     g_trad, g_roth = 1.0 + r_trad, 1.0 + r_roth
@@ -1628,10 +1455,12 @@ def _resolve_extended_closed_loop_action(
     ref_entry = surface.reference_trajectory.get(age) if surface.reference_trajectory is not None else None
     ref_d_norm = 999.0
     if ref_entry is not None:
-        ref_tg, ref_rg, ref_cg, ref_conv, ref_bv = ref_entry
+        ref_tg, ref_rg, ref_cg, ref_conv, ref_bv = ref_entry[:5]
+        ref_tw = float(ref_entry[5]) if len(ref_entry) > 5 else 0.0
+        ref_ps = bool(ref_entry[6]) if len(ref_entry) > 6 else False
         dt_r, dr_r, dc_r = abs(t_grown_tot - ref_tg), abs(rh_grown - ref_rg), abs(x_grown_pre_nt - ref_cg)
         if dt_r <= 1.0 and dr_r <= 1.0 and dc_r <= 1.0 and (not yctx.has_beneficiaries or abs(current_year_spend - yctx.sched_spend) <= 1.0):
-            return (ref_conv if do_conversions else 0.0), ref_bv
+            return (ref_conv if do_conversions else 0.0), ref_bv, (ref_tw if do_conversions else 0.0), (ref_ps if do_conversions else False)
         ref_d_norm = max(dt_r * (1.0 / surface._dt), dr_r * (1.0 / surface._dr), dc_r * (1.0 / surface._dc))
 
     if surface.uses_sleeve_loc:
@@ -1651,7 +1480,28 @@ def _resolve_extended_closed_loop_action(
         inv_g_trad = surface.inv_mean_gross
         q_trad, q_roth, q_cash = t_grown_tot * inv_g_trad, rh_grown * inv_g_trad, x_grown_pre_nt * inv_g_trad
 
-    ben_mand_rmd = ben_roth_mand = rem_ben_trad = rem_exp_ben = eff_ben_vol = 0.0
+    x_grown_chk = x_grown_pre_nt + yctx.nontax_in
+    h_min_ext = (0.85 * max(0.0, surface.dp_roth_factor - 1.0)) / (0.238 + yctx.top_state_cg_rate)
+    one_m_hmin_ext = 0.0 if h_min_ext >= 1.0 else (1.0 - h_min_ext)
+    has_app_tax_mc = bool(
+        do_conversions
+        and not yctx.is_pre60
+        and one_m_hmin_ext > 0.0
+        and x_grown_chk * one_m_hmin_ext > (max(0.0, acct_state.taxable_basis) + annual_bond_cash_income + annual_qual_div_income + yctx.nontax_in + 1.0)
+    )
+    cl_preserve_stepup = bool(
+        has_app_tax_mc
+        and age in surface.preserve_stepup_tables
+        and surface.interpolate_aux_3d(surface.preserve_stepup_tables[age], q_trad, q_roth, q_cash) >= 0.5
+    )
+    raw_tw_s1 = (
+        surface.interpolate_aux_3d(surface.trad_spend_tables[age], q_trad, q_roth, q_cash)
+        if (has_app_tax_mc and not yctx.is_pre60 and age in surface.trad_spend_tables)
+        else 0.0
+    )
+    cl_trad_spend = 0.0
+
+    ben_mand_rmd = ben_roth_mand = rem_ben_trad = rem_ben_roth = rem_exp_ben = eff_ben_vol = 0.0
     use_4d_conv = False
     c4_tri = c4_near = c4_min = c4_max = 0.0
     yr0_kw = yr0_ytd_overrides if (is_year0 and yr0_ytd_overrides) else {}
@@ -1668,6 +1518,8 @@ def _resolve_extended_closed_loop_action(
         for rec in ben_records:
             if rec.spec.tax_type == ACCOUNT_TYPE_TRADITIONAL:
                 rem_ben_trad += rec.rem_bal
+            elif rec.spec.tax_type == ACCOUNT_TYPE_ROTH:
+                rem_ben_roth += rec.rem_bal
             if rec.spec.account_id in exp_ids:
                 cur_exp_grown += rec.grown_bal
                 if not rec.is_final_year:
@@ -1686,11 +1538,11 @@ def _resolve_extended_closed_loop_action(
             eff_ben_vol = min(rem_ben_trad, max(0.0, raw_bv * (acct_state.ben_trad_bal / det_ben_trad_start_bals[age]))) if (raw_bv > 0.0 and det_ben_trad_start_bals is not None and age in det_ben_trad_start_bals and det_ben_trad_start_bals[age] > 1e-6) else min(rem_ben_trad, max(0.0, raw_bv))
 
     if not do_conversions or t_grown_tot <= 1e-2:
-        return 0.0, eff_ben_vol
+        return 0.0, eff_ben_vol, 0.0, cl_preserve_stepup
     flat_p = yctx._flat_pol_3d
     if not use_4d_conv and flat_p is None:
         if age not in surface.policy_tables:
-            return 0.0, eff_ben_vol
+            return 0.0, eff_ben_vol, 0.0, cl_preserve_stepup
         flat_p = surface._get_flat_policy(age)
         yctx._flat_pol_3d = flat_p
 
@@ -1731,30 +1583,47 @@ def _resolve_extended_closed_loop_action(
 
     max_conv = rem_p_conv + rem_y_conv
     if max_conv <= 1e-2:
-        return 0.0, eff_ben_vol
+        return 0.0, eff_ben_vol, 0.0, cl_preserve_stepup
 
     x_grown = x_grown_pre_nt + yctx.nontax_in
     gain_frac = max(0.0, 1.0 - (max(0.0, acct_state.taxable_basis) + annual_bond_cash_income + annual_qual_div_income + yctx.nontax_in) / x_grown) if x_grown > 1e-9 else 0.0
     cash_in = yctx.ss_inc + yctx.other_ord_inc + personal_rmd + ben_mand_rmd + eff_ben_vol + ben_roth_mand + sepp_req_p + sepp_req_y
     w_hsa_med_spend = min(h_grown, yctx.med_outflow)
     rem_med_out, avail_hsa = yctx.med_outflow - w_hsa_med_spend, h_grown - w_hsa_med_spend
-    diff_sp = (current_year_spend + qcd_fallback) - (cash_in + w_hsa_med_spend)
+    diff_sp_0 = (current_year_spend + qcd_fallback) - (cash_in + w_hsa_med_spend)
+    proactive_tw_extra = 0.0
+    if raw_tw_s1 > (personal_rmd + sepp_req_p + sepp_req_y + 1.0) and diff_sp_0 > 1.0 and not yctx.is_pre60:
+        max_reasonable_tw = personal_rmd + sepp_req_p + sepp_req_y + min(max_conv, diff_sp_0 / 0.55 + yctx.mkt_prem_hh + 2_500.0)
+        cl_trad_spend = round(min(max_reasonable_tw, raw_tw_s1), 2)
+        proactive_tw_extra = max(0.0, cl_trad_spend - personal_rmd - sepp_req_p - sepp_req_y)
+        max_conv = max(0.0, max_conv - proactive_tw_extra)
+        cl_preserve_stepup = True
+    diff_sp = diff_sp_0 - proactive_tw_extra
     if diff_sp > 0.0:
-        excess_inflow, w_c_spend = 0.0, min(x_grown, diff_sp)
-        rem_need, c_after_spend = diff_sp - w_c_spend, x_grown - w_c_spend
-        w_r_spend = min(r_only_grown, rem_need)
-        rem_need, r_after_spend = rem_need - w_r_spend, r_only_grown - w_r_spend
+        excess_inflow = 0.0
+        if cl_preserve_stepup and not yctx.is_pre60 and (r_only_grown > 0.0 or rem_ben_roth > 0.0):
+            w_r_spend = min(r_only_grown, diff_sp)
+            rem_need, r_after_spend = diff_sp - w_r_spend, r_only_grown - w_r_spend
+            rem_need -= min(rem_ben_roth, rem_need)
+            w_c_spend = min(x_grown, rem_need)
+            rem_need, c_after_spend = rem_need - w_c_spend, x_grown - w_c_spend
+        else:
+            w_c_spend = min(x_grown, diff_sp)
+            rem_need, c_after_spend = diff_sp - w_c_spend, x_grown - w_c_spend
+            w_r_spend = min(r_only_grown, rem_need)
+            rem_need, r_after_spend = rem_need - w_r_spend, r_only_grown - w_r_spend
+            rem_need -= min(rem_ben_roth, rem_need)
         w_b_extra = min(max(0.0, rem_ben_trad - eff_ben_vol), rem_need)
         rem_need -= w_b_extra
         if rem_need > 1e-2:
             if yctx.is_pre60 or rem_need >= max_conv - 1.0:
-                return 0.0, eff_ben_vol
-            w_t_spend = rem_need
-            max_conv -= w_t_spend
+                return 0.0, eff_ben_vol, cl_trad_spend, cl_preserve_stepup
+            w_t_spend = proactive_tw_extra + rem_need
+            max_conv -= rem_need
         else:
-            w_t_spend = 0.0
+            w_t_spend = proactive_tw_extra
     else:
-        excess_inflow, w_c_spend, w_r_spend, w_b_extra, w_t_spend, c_after_spend, r_after_spend = -diff_sp, 0.0, 0.0, 0.0, 0.0, x_grown, r_only_grown
+        excess_inflow, w_c_spend, w_r_spend, w_b_extra, w_t_spend, c_after_spend, r_after_spend = -diff_sp, 0.0, 0.0, 0.0, proactive_tw_extra, x_grown, r_only_grown
 
     has_u60_converter, older_60p_cap, b_5yr_path, hor_5yr = False, max_conv, 0.0, 0
     if yctx.is_pre60:
@@ -1767,7 +1636,7 @@ def _resolve_extended_closed_loop_action(
         avail_seasoned_roth = min(r_after_spend, max(0.0, avail_seasoned_pre - w_r_spend))
         pre_conv_liquid_runway = c_after_spend + excess_inflow + avail_seasoned_roth
         if older_60p_cap <= 1e-2 and pre_conv_liquid_runway <= 1.0:
-            return 0.0, eff_ben_vol
+            return 0.0, eff_ben_vol, cl_trad_spend, cl_preserve_stepup
         active_u60_age = yctx.max_pen_age if yctx.max_pen_age < ROTH_PENALTY_FREE_AGE else yctx.min_pen_age
         has_u60_converter = active_u60_age < ROTH_PENALTY_FREE_AGE
         if has_u60_converter:
@@ -1807,14 +1676,14 @@ def _resolve_extended_closed_loop_action(
                     dedup_4d.append(c4)
             if len(dedup_4d) >= 2:
                 best_c4 = max(dedup_4d, key=lambda dc4: _score_candidate_1step_exact(dc4, True, surface, acct_state, yctx, age, cal_year, final_age, base_ord, base_ltcg, annual_bond_cash_income, lookback_magi, avail_hsa, rem_med_out, excess_inflow, c_after_spend, r_after_spend, avail_seasoned_roth, gain_frac, max_conv, older_60p_cap, b_5yr_path, hor_5yr, t_post_mand, rem_ben_trad, rem_exp_ben, eff_ben_vol, w_b_extra, sepp_ctx))
-                return max(0.0, round(best_c4, 2)), eff_ben_vol
-        return max(0.0, round(c_tri_4d, 2)), eff_ben_vol
+                return max(0.0, round(best_c4, 2)), eff_ben_vol, cl_trad_spend, cl_preserve_stepup
+        return max(0.0, round(c_tri_4d, 2)), eff_ben_vol, cl_trad_spend, cl_preserve_stepup
 
     if ref_entry is not None and ref_d_norm <= 0.20:
         c_rn = min(max_conv, max(0.0, float(ref_entry[3])))
         if has_u60_converter and c_rn > older_60p_cap + 1e-2:
             c_rn = _clamp_pre60_runway_exact(c_rn, older_60p_cap, pre_conv_liquid_runway, b_5yr_path, yctx, base_ord, base_ltcg, annual_bond_cash_income, lookback_magi, avail_hsa, rem_med_out, excess_inflow, c_after_spend, gain_frac, sepp_ctx)
-        return (0.0 if c_rn <= 0.0 else int(c_rn * 100.0 + 0.5) * 0.01), eff_ben_vol
+        return (0.0 if c_rn <= 0.0 else int(c_rn * 100.0 + 0.5) * 0.01), eff_ben_vol, cl_trad_spend, cl_preserve_stepup
 
     c_ref_mid: Optional[float] = None
     if ref_entry is not None and ref_d_norm < 0.75:
@@ -1832,6 +1701,7 @@ def _resolve_extended_closed_loop_action(
     c000, c001, c010, c011, c100, c101, c110, c111 = flat_p[b00], flat_p[b00 + 1], flat_p[b01], flat_p[b01 + 1], flat_p[b10], flat_p[b10 + 1], flat_p[b11], flat_p[b11 + 1]
     omt, omr = 1.0 - wt, 1.0 - wr
     tri_magi = (((c000 * omt + c100 * wt) * omr + (c010 * omt + c110 * wt) * wr) * (1.0 - wc) + ((c001 * omt + c101 * wt) * omr + (c011 * omt + c111 * wt) * wr) * wc)
+    map_ex_ext, map_r_ext = (excess_inflow + r_after_spend, 0.0) if (cl_preserve_stepup and not yctx.is_pre60) else (excess_inflow, r_after_spend)
     cmask = yctx._cliff_mask
     if cmask and cmask[(it * surface._nr_m1 + ir) * surface._nc_m1 + ic]:
         c_min_m = min(c000, c001, c010, c011, c100, c101, c110, c111)
@@ -1842,7 +1712,7 @@ def _resolve_extended_closed_loop_action(
             tms = (c_min_m, tri_magi) if (abs(near_magi - c_min_m) <= 250.0 or abs(near_magi - tri_magi) <= 250.0) else (c_min_m, near_magi, tri_magi)
             refined_cands: List[float] = [0.0] if c_min_m <= base_magi + 50.0 else []
             for tm in tms:
-                c_m = 0.0 if tm <= base_magi + 1.0 else _map_single_target_magi(tm, base_magi, base_y, max_conv, gain_frac, c_after_spend, r_after_spend, yctx, base_ord, base_ltcg, annual_bond_cash_income, lookback_magi, avail_hsa, rem_med_out, excess_inflow, sepp_ctx)
+                c_m = 0.0 if tm <= base_magi + 1.0 else _map_single_target_magi(tm, base_magi, base_y, max_conv, gain_frac, c_after_spend, map_r_ext, yctx, base_ord, base_ltcg, annual_bond_cash_income, lookback_magi, avail_hsa, rem_med_out, map_ex_ext, sepp_ctx)
                 if has_u60_converter and c_m > older_60p_cap + 1e-2:
                     c_m = _clamp_pre60_runway_exact(c_m, older_60p_cap, pre_conv_liquid_runway, b_5yr_path, yctx, base_ord, base_ltcg, annual_bond_cash_income, lookback_magi, avail_hsa, rem_med_out, excess_inflow, c_after_spend, gain_frac, sepp_ctx)
                 if not any(-50.0 <= (c_m - ex_m) <= 50.0 for ex_m in refined_cands):
@@ -1851,12 +1721,12 @@ def _resolve_extended_closed_loop_action(
                 refined_cands.append(c_ref_mid)
             if len(refined_cands) >= 2:
                 best_c = max(refined_cands, key=lambda rc: _score_candidate_1step_exact(rc, False, surface, acct_state, yctx, age, cal_year, final_age, base_ord, base_ltcg, annual_bond_cash_income, lookback_magi, avail_hsa, rem_med_out, excess_inflow, c_after_spend, r_after_spend, avail_seasoned_roth, gain_frac, max_conv, older_60p_cap, b_5yr_path, hor_5yr, t_post_mand, rem_ben_trad, rem_exp_ben, eff_ben_vol, w_b_extra, sepp_ctx))
-                return (0.0 if best_c <= 0.0 else int(best_c * 100.0 + 0.5) * 0.01), eff_ben_vol
+                return (0.0 if best_c <= 0.0 else int(best_c * 100.0 + 0.5) * 0.01), eff_ben_vol, cl_trad_spend, cl_preserve_stepup
 
-    c_final = _map_single_target_magi(tri_magi, base_magi, base_y, max_conv, gain_frac, c_after_spend, r_after_spend, yctx, base_ord, base_ltcg, annual_bond_cash_income, lookback_magi, avail_hsa, rem_med_out, excess_inflow, sepp_ctx)
+    c_final = _map_single_target_magi(tri_magi, base_magi, base_y, max_conv, gain_frac, c_after_spend, map_r_ext, yctx, base_ord, base_ltcg, annual_bond_cash_income, lookback_magi, avail_hsa, rem_med_out, map_ex_ext, sepp_ctx)
     if has_u60_converter and c_final > older_60p_cap + 1e-2:
         c_final = _clamp_pre60_runway_exact(c_final, older_60p_cap, pre_conv_liquid_runway, b_5yr_path, yctx, base_ord, base_ltcg, annual_bond_cash_income, lookback_magi, avail_hsa, rem_med_out, excess_inflow, c_after_spend, gain_frac, sepp_ctx)
-    return (0.0 if c_final <= 0.0 else int(c_final * 100.0 + 0.5) * 0.01), eff_ben_vol
+    return (0.0 if c_final <= 0.0 else int(c_final * 100.0 + 0.5) * 0.01), eff_ben_vol, cl_trad_spend, cl_preserve_stepup
 
 
 def _compile_post60_cliff_scorer(yctx: YearPolicyContext, surface: Stage1PolicySurface, age: int) -> Any:
@@ -1869,6 +1739,8 @@ def _compile_post60_cliff_scorer(yctx: YearPolicyContext, surface: Stage1PolicyS
         yctx._flat_val_next = v_next
     dp_tr, dp_rf = surface.dp_trad_tax_rate, surface.dp_roth_factor
     one_m_tr = 1.0 - dp_tr
+    ceil_t_slope = surface._ceiling_trad_net_slope
+    prog_heir, inc_est = surface.progressive_heir_tax, surface.include_estate_tax
     inv_gross_pay = 1.0 / (0.25 if one_m_tr < 0.25 else one_m_tr)
     ev_fn, interp_v3 = yctx.eval_exact_bill_agi_health, surface.interpolate_value_3d
     fast_v3 = bool(has_v_next and v_next is not None and surface._is_fast_3d)
@@ -1951,7 +1823,7 @@ def _compile_post60_cliff_scorer(yctx: YearPolicyContext, surface: Stage1PolicyS
             omt2, omr2 = 1.0 - wt2, 1.0 - wr2
             sc_v = (((v_next[vb00] * omt2 + v_next[vb10] * wt2) * omr2 + (v_next[vb01] * omt2 + v_next[vb11] * wt2) * wr2) * (1.0 - wc2) + ((v_next[vb00 + 1] * omt2 + v_next[vb10 + 1] * wt2) * omr2 + (v_next[vb01 + 1] * omt2 + v_next[vb11 + 1] * wt2) * wr2) * wc2)
             if et > t_max:
-                sc_v += (et - t_max) * one_m_tr
+                sc_v += (et - t_max) * ceil_t_slope
             if er > r_max:
                 sc_v += (er - r_max) * dp_rf
             if ec > c_max:
@@ -1959,16 +1831,42 @@ def _compile_post60_cliff_scorer(yctx: YearPolicyContext, surface: Stage1PolicyS
             return sc_v - comp_rem * i_unf
         if has_v_next:
             return interp_v3(age_p1, et, er, ec) - comp_rem * i_unf
-        return float(terminal_after_tax_value(et, er, ec, dp_tr, dp_rf, is_mfj=is_mfj)) - 2.0 * i_unf
+        return float(
+            terminal_after_tax_value(
+                et, er, ec, dp_tr, dp_rf, is_mfj=is_mfj,
+                progressive_heir_tax=prog_heir, include_estate_tax=inc_est,
+            )
+        ) - 2.0 * i_unf
 
     return _score_cand
 
 
-def _compile_fast_post60_policy_step(yctx: YearPolicyContext, surface: Stage1PolicySurface, age: int) -> Any:
+def _compile_fast_post60_policy_step(yctx: YearPolicyContext, surface: Stage1PolicySurface, age: int, two_tuple: bool = False) -> Any:
     """Pre-binds scalar constants for post-60 3D policy evaluation (delegating all MAGI/tax math to `yctx.map_target_magi`)."""
     flat_p = yctx._flat_pol_3d
     assert flat_p is not None
-    v_next, cmask, score_fn = yctx._flat_val_next, yctx._cliff_mask, yctx._score_post60_cand
+    ps_arr_a, tw_arr_a = surface.preserve_stepup_tables.get(age), surface.trad_spend_tables.get(age)
+    has_ps, has_tw = (ps_arr_a is not None), (tw_arr_a is not None and bool(np.any(tw_arr_a > 1.0)))
+    has_aux = has_ps or has_tw
+    if has_aux:
+        c_code = np.zeros((surface._nt_m2 + 1, surface._nr_m1, surface._nc_m1), dtype=np.uint8)
+        if ps_arr_a is not None:
+            pb = (ps_arr_a >= 0.5).astype(np.uint8)
+            p0, p1, p2, p3, p4, p5, p6, p7 = pb[:-1, :-1, :-1], pb[:-1, :-1, 1:], pb[:-1, 1:, :-1], pb[:-1, 1:, 1:], pb[1:, :-1, :-1], pb[1:, :-1, 1:], pb[1:, 1:, :-1], pb[1:, 1:, 1:]
+            ps_s = p0 + p1 + p2 + p3 + p4 + p5 + p6 + p7
+            c_code = np.where(ps_s == 8, 1, np.where(ps_s > 0, 2, 0)).astype(np.uint8)
+            ps_bits = (p0 | (p1 << 1) | (p2 << 2) | (p3 << 3) | (p4 << 4) | (p5 << 5) | (p6 << 6) | (p7 << 7)).astype(np.uint8).ravel().tobytes()
+        else:
+            ps_bits = b""
+        if has_tw and tw_arr_a is not None:
+            tb = tw_arr_a > 1.0
+            c_code = np.where(tb[:-1, :-1, :-1] | tb[:-1, :-1, 1:] | tb[:-1, 1:, :-1] | tb[:-1, 1:, 1:] | tb[1:, :-1, :-1] | tb[1:, :-1, 1:] | tb[1:, 1:, :-1] | tb[1:, 1:, 1:], 3, c_code).astype(np.uint8)
+        aux_bytes = c_code.ravel().tobytes()
+        flat_tw: Optional[List[float]] = np.ascontiguousarray(tw_arr_a, dtype=np.float64).ravel().tolist() if has_tw and tw_arr_a is not None else None
+    else:
+        aux_bytes, ps_bits, flat_tw = b"", b"", None
+    ps_lut = _PS_MASK_CORNERS
+    v_next, cmask, cell_modes, score_fn = yctx._flat_val_next, yctx._cliff_mask, yctx._cell_mode, yctx._score_post60_cand
     f_age_c = yctx.final_age
     has_cliff_cont = bool(cmask) and (score_fn is not None) and ((v_next is not None) or (surface.value_tables is not None and (age + 1) in surface.value_tables) or ((age + 1) >= f_age_c))
     t_min, t_max, inv_dt, nt_m2, r_mode, r_min, r_max, inv_dr, r_knee, rk_idx, inv_drh, nr_m2, nr_m1, c_min, c_max, inv_dc, nc_m2, nc_m1, st_t, st_r = surface._grid_pack
@@ -1977,23 +1875,34 @@ def _compile_fast_post60_policy_step(yctx: YearPolicyContext, surface: Stage1Pol
     lim75_t, lim75_r, lim75_c = 0.75 * surface._dt, 0.75 * surface._dr, 0.75 * surface._dc
     ref_e = surface.reference_trajectory.get(age) if surface.reference_trajectory is not None else None
     has_ref = ref_e is not None
-    ref_tg, ref_rg, ref_cg, ref_conv, ref_bv = ref_e if ref_e is not None else (0.0, 0.0, 0.0, 0.0, 0.0)
-    is_mfj, is_u65, has_ss = yctx.is_mfj, yctx.is_u65, yctx._has_ss
+    ref_tg, ref_rg, ref_cg, ref_conv, ref_bv = ref_e[:5] if ref_e is not None else (0.0, 0.0, 0.0, 0.0, 0.0)
+    ref_tw, ref_ps = (float(ref_e[5]), bool(ref_e[6])) if (ref_e is not None and len(ref_e) > 6) else (0.0, False)
+    ref_ret: Any = (ref_conv, ref_bv) if two_tuple else (ref_conv, ref_bv, ref_tw, ref_ps)
+    ref_t_lo, ref_t_hi, ref_r_lo, ref_r_hi, ref_c_lo, ref_c_hi = ref_tg - lim75_t, ref_tg + lim75_t, ref_rg - lim75_r, ref_rg + lim75_r, ref_cg - lim75_c, ref_cg + lim75_c
+    is_mfj, is_u65, has_ss, mkt_hh = yctx.is_mfj, yctx.is_u65, yctx._has_ss, yctx.mkt_prem_hh
     rr_p, rr_y = yctx.rmd_rate_prim, yctx.rmd_rate_yng
     has_rmd = (rr_p > 0.0) or (rr_y > 0.0)
+    same_rmd = has_rmd and ((not is_mfj) or (rr_p == rr_y))
     nontax_in, ss_inc, other_ord, med_out = yctx.nontax_in, yctx.ss_inc, yctx.other_ord_inc, yctx.med_outflow
     base_fixed_in = ss_inc + other_ord
+    u65_ss_add = ss_inc if is_u65 else 0.0
     half_ss, ss_t1, ss_t2, ss_50, ss_85, ss_b50 = yctx._half_ss, yctx._ss_t1, yctx._ss_t2, yctx._ss_50_cap, yctx._ss_85_cap, yctx._ss_b50
     ss_mult = 1.85 if (has_ss and not is_u65) else 1.0
     map_fn, cliff_chk = yctx.map_target_magi, yctx.corner_parked_below_crossed_cliff
+    h_min_f = (0.85 * max(0.0, surface.dp_roth_factor - 1.0)) / (0.238 + yctx.top_state_cg_rate)
+    one_m_hmin = 0.0 if h_min_f >= 1.0 else (1.0 - h_min_f)
+    has_eff_aux = has_aux and (one_m_hmin > 0.0)
+    need_full_aux = has_eff_aux and (not two_tuple)
+    ret_zero: Any = (0.0, 0.0) if two_tuple else (0.0, 0.0, 0.0, False)
 
-    def _step_post60(acct_state: AccountState, r_trad: float, r_roth: float, r_taxable: float, lb_magi: float, cur_spend: float, bond_int: float, qual_div: float) -> Tuple[float, float]:
+    def _step_post60(acct_state: AccountState, r_trad: float, r_roth: float, r_taxable: float, lb_magi: float, cur_spend: float, bond_int: float, qual_div: float) -> Any:
         tp_0, ty_0 = acct_state.trad_primary_bal, acct_state.trad_younger_bal
         pre_trad = tp_0 + ty_0
-        g_trad = 1.0 + r_trad
-        t_grown_tot = pre_trad * g_trad
-        if t_grown_tot <= 1e-2:
-            return 0.0, 0.0
+        t_grown_tot = pre_trad * (1.0 + r_trad)
+        if not need_full_aux and t_grown_tot <= 1e-2:
+            return ret_zero
+        if t_grown_tot < 0.0:
+            t_grown_tot = 0.0
         g_roth = 1.0 + r_roth
         r_only_grown = acct_state.roth_bal * g_roth
         if r_only_grown < 0.0:
@@ -2006,64 +1915,42 @@ def _compile_fast_post60_policy_step(yctx: YearPolicyContext, surface: Stage1Pol
             rh_grown, w_hsa_med = r_only_grown + h_grown, (h_grown if h_grown < med_out else med_out)
             rem_med_out, avail_hsa = med_out - w_hsa_med, h_grown - w_hsa_med
         else:
-            w_hsa_med = avail_hsa = 0.0
-            rem_med_out, rh_grown = med_out, r_only_grown
+            w_hsa_med, avail_hsa, rem_med_out, rh_grown = 0.0, 0.0, med_out, r_only_grown
         x_grown_pre_nt = acct_state.taxable_bal * (1.0 + r_taxable)
         if x_grown_pre_nt < 0.0:
             x_grown_pre_nt = 0.0
 
         c_ref_mid: Optional[float] = None
         d_norm = 999.0
-        if has_ref and (-lim75_t < (t_grown_tot - ref_tg) < lim75_t) and (-lim75_r < (rh_grown - ref_rg) < lim75_r) and (-lim75_c < (x_grown_pre_nt - ref_cg) < lim75_c):
+        if has_ref and (ref_t_lo < t_grown_tot < ref_t_hi) and (ref_r_lo < rh_grown < ref_r_hi) and (ref_c_lo < x_grown_pre_nt < ref_c_hi):
             dt_r = (t_grown_tot - ref_tg) if t_grown_tot >= ref_tg else (ref_tg - t_grown_tot)
             dr_r = (rh_grown - ref_rg) if rh_grown >= ref_rg else (ref_rg - rh_grown)
             dc_r = (x_grown_pre_nt - ref_cg) if x_grown_pre_nt >= ref_cg else (ref_cg - x_grown_pre_nt)
             if dt_r <= 1.0 and dr_r <= 1.0 and dc_r <= 1.0:
-                return ref_conv, ref_bv
+                return ref_ret
             dn_t, dn_r, dn_c = dt_r * inv_dt_ref, dr_r * inv_dr_ref, dc_r * inv_dc_ref
             d_norm = dn_t if dn_t >= dn_r else dn_r
             if dn_c > d_norm:
                 d_norm = dn_c
 
-        if has_rmd:
-            start_p, start_y = (tp_0, ty_0) if is_mfj else (pre_trad, 0.0)
-            tp_g, ty_g = (start_p * g_trad if start_p > 0.0 else 0.0), (start_y * g_trad if start_y > 0.0 else 0.0)
-            rmd_p = (tp_g if start_p * rr_p > tp_g else start_p * rr_p) if rr_p > 0.0 else 0.0
-            rmd_y = (ty_g if start_y * rr_y > ty_g else start_y * rr_y) if rr_y > 0.0 else 0.0
-            personal_rmd = rmd_p + rmd_y
-            max_conv = (tp_g - rmd_p) + (ty_g - rmd_y)
-            if max_conv <= 1e-2:
-                return 0.0, 0.0
+        if has_rmd and t_grown_tot > 0.0:
+            if same_rmd:
+                rmd_tot = pre_trad * rr_p
+                personal_rmd = t_grown_tot if rmd_tot > t_grown_tot else rmd_tot
+                max_conv = t_grown_tot - personal_rmd
+            else:
+                g_trad = 1.0 + r_trad
+                tp_g, ty_g = (tp_0 * g_trad if tp_0 > 0.0 else 0.0), (ty_0 * g_trad if ty_0 > 0.0 else 0.0)
+                rmd_p = (tp_g if tp_0 * rr_p > tp_g else tp_0 * rr_p) if rr_p > 0.0 else 0.0
+                rmd_y = (ty_g if ty_0 * rr_y > ty_g else ty_0 * rr_y) if rr_y > 0.0 else 0.0
+                personal_rmd, max_conv = rmd_p + rmd_y, (tp_g - rmd_p) + (ty_g - rmd_y)
+            if not need_full_aux and max_conv <= 1e-2:
+                return ret_zero
         else:
             personal_rmd, max_conv = 0.0, t_grown_tot
 
         x_grown = x_grown_pre_nt + nontax_in
-        diff_sp = cur_spend - (base_fixed_in + personal_rmd + w_hsa_med)
-        if diff_sp > 0.0:
-            excess_inflow, w_c_spend = 0.0, (x_grown if x_grown < diff_sp else diff_sp)
-            rem_need, c_after_spend = diff_sp - w_c_spend, x_grown - w_c_spend
-            if rem_need > 0.0:
-                w_r_spend = r_only_grown if r_only_grown < rem_need else rem_need
-                rem_need, r_after_spend = rem_need - w_r_spend, r_only_grown - w_r_spend
-                if rem_need > 1e-2:
-                    if rem_need >= max_conv - 1.0:
-                        return 0.0, 0.0
-                    w_t_spend = rem_need
-                    max_conv -= w_t_spend
-                else:
-                    w_t_spend = 0.0
-            else:
-                w_t_spend, r_after_spend = 0.0, r_only_grown
-        else:
-            excess_inflow, w_c_spend, w_t_spend, c_after_spend, r_after_spend = -diff_sp, 0.0, 0.0, x_grown, r_only_grown
-
-        if d_norm < 0.75:
-            if d_norm <= 0.20:
-                rc0 = ref_conv if ref_conv > 0.0 else 0.0
-                c_rn = max_conv if rc0 > max_conv else rc0
-                return (0.0 if c_rn <= 0.0 else int(c_rn * 100.0 + 0.5) * 0.01), 0.0
-            rc1 = ref_conv if ref_conv > 0.0 else 0.0
-            c_ref_mid = max_conv if rc1 > max_conv else rc1
+        diff_sp_0 = cur_spend - (base_fixed_in + personal_rmd + w_hsa_med)
 
         q_trad, q_roth, q_cash = t_grown_tot * inv_g, rh_grown * inv_g, x_grown_pre_nt * inv_g
         if q_trad <= t_min:
@@ -2081,10 +1968,7 @@ def _compile_fast_post60_policy_step(yctx: YearPolicyContext, surface: Stage1Pol
         elif not r_is_2s or q_roth < r_knee:
             fr = (q_roth - r_min) * inv_dr
             ir = int(fr)
-            if r_is_2s and ir >= rk_idx:
-                ir, wr = rk_idx - 1, 1.0
-            else:
-                ir, wr = (nr_m2, 1.0) if ir > nr_m2 else (ir, fr - ir)
+            ir, wr = (rk_idx - 1, 1.0) if (r_is_2s and ir >= rk_idx) else ((nr_m2, 1.0) if ir > nr_m2 else (ir, fr - ir))
         else:
             fr = rk_idx + (q_roth - r_knee) * inv_drh
             ir = int(fr)
@@ -2098,24 +1982,157 @@ def _compile_fast_post60_policy_step(yctx: YearPolicyContext, surface: Stage1Pol
             ic = int(fc)
             ic, wc = (nc_m2, 1.0) if ic > nc_m2 else (ic, fc - ic)
 
-        b00 = it * st_t + ir * st_r + ic
-        b01, b10 = b00 + st_r, b00 + st_t
-        b11 = b10 + st_r
-        c000, c001, c010, c011, c100, c101, c110, c111 = flat_p[b00], flat_p[b00 + 1], flat_p[b01], flat_p[b01 + 1], flat_p[b10], flat_p[b10 + 1], flat_p[b11], flat_p[b11 + 1]
-        omt, omr = 1.0 - wt, 1.0 - wr
-        tri_magi = (((c000 * omt + c100 * wt) * omr + (c010 * omt + c110 * wt) * wr) * (1.0 - wc) + ((c001 * omt + c101 * wt) * omr + (c011 * omt + c111 * wt) * wr) * wc)
-        is_cliff_cell = has_cliff_cont and cmask[(it * nr_m1 + ir) * nc_m1 + ic]
-        if not is_cliff_cell and tri_magi <= (other_ord + personal_rmd + w_t_spend + bond_int + qual_div + (ss_inc if is_u65 else 0.0) + 1.0):
-            return 0.0, 0.0
+        b00, cell_idx = it * st_t + ir * st_r + ic, (it * nr_m1 + ir) * nc_m1 + ic
+        cm_byte = cell_modes[cell_idx] if cell_modes else 0
+        amode = aux_bytes[cell_idx] if (has_eff_aux and x_grown > 1.0) else 0
+        eff_amode3 = (amode == 3) and (diff_sp_0 > 1.0) and (max_conv > 1e-2)
 
-        if x_grown > 1e-9:
-            tb_raw = acct_state.taxable_basis
-            gf = 1.0 - ((tb_raw if tb_raw > 0.0 else 0.0) + bond_int + qual_div + nontax_in) / x_grown
-            gain_frac = gf if gf > 0.0 else 0.0
+        if two_tuple and not eff_amode3:
+            tot_rx = x_grown + r_only_grown
+            if diff_sp_0 > tot_rx + 1e-2:
+                w_t_spend = diff_sp_0 - tot_rx
+                if w_t_spend >= max_conv - 1.0:
+                    return ret_zero
+                max_conv -= w_t_spend
+            else:
+                w_t_spend = 0.0
+            if max_conv <= 1e-2:
+                return ret_zero
+            if d_norm < 0.75:
+                rc1 = ref_conv if ref_conv > 0.0 else 0.0
+                c_ref_mid = max_conv if rc1 > max_conv else rc1
+                if d_norm <= 0.20:
+                    return (0.0 if c_ref_mid <= 0.0 else int(c_ref_mid * 100.0 + 0.5) * 0.01, 0.0)
+            base_ord = other_ord + personal_rmd + w_t_spend + bond_int
+            if cm_byte == 2:
+                tri_magi = flat_p[b00]
+                if tri_magi <= (base_ord + qual_div + u65_ss_add + 1.0):
+                    return ret_zero
+                is_cliff_cell, has_tri_w = False, False
+                b01 = b10 = b11 = 0
+                omt = omr = omc = 0.0
+                c000 = c001 = c010 = c011 = c100 = c101 = c110 = c111 = tri_magi
+            else:
+                b01, b10 = b00 + st_r, b00 + st_t
+                b11 = b10 + st_r
+                omt, omr, omc = 1.0 - wt, 1.0 - wr, 1.0 - wc
+                has_tri_w = True
+                c000, c001, c010, c011, c100, c101, c110, c111 = flat_p[b00], flat_p[b00 + 1], flat_p[b01], flat_p[b01 + 1], flat_p[b10], flat_p[b10 + 1], flat_p[b11], flat_p[b11 + 1]
+                tri_magi = (((c000 * omt + c100 * wt) * omr + (c010 * omt + c110 * wt) * wr) * omc + ((c001 * omt + c101 * wt) * omr + (c011 * omt + c111 * wt) * wr) * wc)
+                is_cliff_cell = has_cliff_cont and (cm_byte == 1)
+                if not is_cliff_cell and tri_magi <= (base_ord + qual_div + u65_ss_add + 1.0):
+                    return ret_zero
+            cl_ps, cl_tw = False, 0.0
+            if x_grown > 1e-9:
+                tb_raw = acct_state.taxable_basis
+                ug_est = x_grown - ((tb_raw if tb_raw > 0.0 else 0.0) + bond_int + qual_div + nontax_in)
+                if ug_est > 0.0:
+                    gain_frac = ug_est / x_grown
+                    if amode and r_only_grown > 0.0 and ug_est > (x_grown * h_min_f + 1.0):
+                        if amode == 1:
+                            cl_ps = True
+                        elif ps_bits:
+                            if not has_tri_w:
+                                b01, b10 = b00 + st_r, b00 + st_t
+                                b11 = b10 + st_r
+                                omt, omr, omc = 1.0 - wt, 1.0 - wr, 1.0 - wc
+                            p000, p001, p010, p011, p100, p101, p110, p111 = ps_lut[ps_bits[cell_idx]]
+                            cl_ps = ((((p000 * omt + p100 * wt) * omr + (p010 * omt + p110 * wt) * wr) * omc + ((p001 * omt + p101 * wt) * omr + (p011 * omt + p111 * wt) * wr) * wc) >= 0.5)
+                else:
+                    gain_frac = 0.0
+            else:
+                gain_frac = 0.0
+            if diff_sp_0 > 0.0:
+                excess_inflow = 0.0
+                if diff_sp_0 >= tot_rx:
+                    w_c_spend, c_after_spend, r_after_spend = x_grown, 0.0, 0.0
+                elif cl_ps and r_only_grown > 0.0:
+                    if r_only_grown >= diff_sp_0:
+                        w_c_spend, c_after_spend, r_after_spend = 0.0, x_grown, r_only_grown - diff_sp_0
+                    else:
+                        w_c_spend = diff_sp_0 - r_only_grown
+                        c_after_spend, r_after_spend = x_grown - w_c_spend, 0.0
+                elif x_grown >= diff_sp_0:
+                    w_c_spend, c_after_spend, r_after_spend = diff_sp_0, x_grown - diff_sp_0, r_only_grown
+                else:
+                    w_c_spend, c_after_spend, r_after_spend = x_grown, 0.0, tot_rx - diff_sp_0
+            else:
+                excess_inflow, w_c_spend, c_after_spend, r_after_spend = -diff_sp_0, 0.0, x_grown, r_only_grown
         else:
-            gain_frac = 0.0
+            cl_ps, cl_tw, pro_tw, gain_frac = False, 0.0, 0.0, 0.0
+            has_tri_w = False
+            b01 = b10 = b11 = 0
+            omt = omr = omc = 0.0
+            if x_grown > 1e-9:
+                tb_raw_0 = acct_state.taxable_basis
+                ug_0 = x_grown - ((tb_raw_0 if tb_raw_0 > 0.0 else 0.0) + bond_int + qual_div + nontax_in)
+                if ug_0 > 0.0:
+                    gain_frac = ug_0 / x_grown
+                    if amode and ug_0 > (x_grown * h_min_f + 1.0):
+                        if amode == 1:
+                            cl_ps = True
+                        else:
+                            b01, b10 = b00 + st_r, b00 + st_t
+                            b11 = b10 + st_r
+                            omt, omr, omc = 1.0 - wt, 1.0 - wr, 1.0 - wc
+                            has_tri_w = True
+                            if ps_bits:
+                                p000, p001, p010, p011, p100, p101, p110, p111 = ps_lut[ps_bits[cell_idx]]
+                                cl_ps = ((((p000 * omt + p100 * wt) * omr + (p010 * omt + p110 * wt) * wr) * omc + ((p001 * omt + p101 * wt) * omr + (p011 * omt + p111 * wt) * wr) * wc) >= 0.5)
+                            if eff_amode3 and flat_tw is not None:
+                                raw_tw = (((flat_tw[b00] * omt + flat_tw[b10] * wt) * omr + (flat_tw[b01] * omt + flat_tw[b11] * wt) * wr) * omc + ((flat_tw[b00 + 1] * omt + flat_tw[b10 + 1] * wt) * omr + (flat_tw[b01 + 1] * omt + flat_tw[b11 + 1] * wt) * wr) * wc)
+                                if raw_tw > personal_rmd + 1.0:
+                                    cap_extra = diff_sp_0 / 0.55 + mkt_hh + 2_500.0
+                                    max_rtw = personal_rmd + (max_conv if cap_extra > max_conv else cap_extra)
+                                    cl_tw = int((max_rtw if raw_tw > max_rtw else raw_tw) * 100.0 + 0.5) * 0.01
+                                    pro_tw = (cl_tw - personal_rmd) if cl_tw > personal_rmd else 0.0
+                                    max_conv = (max_conv - pro_tw) if max_conv > pro_tw else 0.0
+                                    cl_ps = True
+            if max_conv <= 1e-2:
+                return ret_zero if two_tuple else (0.0, 0.0, cl_tw, cl_ps)
+            diff_sp = diff_sp_0 - pro_tw
+            if diff_sp > 0.0:
+                excess_inflow = 0.0
+                if cl_ps and r_only_grown > 0.0:
+                    w_r_spend = r_only_grown if r_only_grown < diff_sp else diff_sp
+                    rem_need, r_after_spend = diff_sp - w_r_spend, r_only_grown - w_r_spend
+                    w_c_spend = x_grown if x_grown < rem_need else rem_need
+                    rem_need, c_after_spend = rem_need - w_c_spend, x_grown - w_c_spend
+                else:
+                    w_c_spend = x_grown if x_grown < diff_sp else diff_sp
+                    rem_need, c_after_spend = diff_sp - w_c_spend, x_grown - w_c_spend
+                    w_r_spend = (r_only_grown if r_only_grown < rem_need else rem_need) if rem_need > 0.0 else 0.0
+                    rem_need, r_after_spend = rem_need - w_r_spend, r_only_grown - w_r_spend
+                if rem_need > 1e-2:
+                    if rem_need >= max_conv - 1.0:
+                        return ret_zero if two_tuple else (0.0, 0.0, cl_tw, cl_ps)
+                    w_t_spend, max_conv = pro_tw + rem_need, max_conv - rem_need
+                else:
+                    w_t_spend = pro_tw
+            else:
+                excess_inflow, w_c_spend, w_t_spend, c_after_spend, r_after_spend = -diff_sp, 0.0, pro_tw, x_grown, r_only_grown
+            if d_norm < 0.75:
+                rc1 = ref_conv if ref_conv > 0.0 else 0.0
+                c_ref_mid = max_conv if rc1 > max_conv else rc1
+                if d_norm <= 0.20:
+                    c_out0 = 0.0 if c_ref_mid <= 0.0 else int(c_ref_mid * 100.0 + 0.5) * 0.01
+                    return (c_out0, 0.0) if two_tuple else (c_out0, 0.0, cl_tw, cl_ps)
+            if cm_byte == 2:
+                tri_magi = flat_p[b00]
+                is_cliff_cell = False
+                c000 = c001 = c010 = c011 = c100 = c101 = c110 = c111 = tri_magi
+            else:
+                if not has_tri_w:
+                    b01, b10 = b00 + st_r, b00 + st_t
+                    b11 = b10 + st_r
+                    omt, omr, omc = 1.0 - wt, 1.0 - wr, 1.0 - wc
+                c000, c001, c010, c011, c100, c101, c110, c111 = flat_p[b00], flat_p[b00 + 1], flat_p[b01], flat_p[b01 + 1], flat_p[b10], flat_p[b10 + 1], flat_p[b11], flat_p[b11 + 1]
+                tri_magi = (((c000 * omt + c100 * wt) * omr + (c010 * omt + c110 * wt) * wr) * omc + ((c001 * omt + c101 * wt) * omr + (c011 * omt + c111 * wt) * wr) * wc)
+                is_cliff_cell = has_cliff_cont and (cm_byte == 1)
+            base_ord = other_ord + personal_rmd + w_t_spend + bond_int
+            if not is_cliff_cell and tri_magi <= (base_ord + qual_div + u65_ss_add + 1.0):
+                return ret_zero if two_tuple else (0.0, 0.0, cl_tw, cl_ps)
 
-        base_ord = other_ord + personal_rmd + w_t_spend + bond_int
         base_ltcg = w_c_spend * gain_frac + qual_div
         base_y = base_ord + base_ltcg
         if is_u65:
@@ -2126,46 +2143,77 @@ def _compile_fast_post60_policy_step(yctx: YearPolicyContext, surface: Stage1Pol
             comb_bm = base_y + half_ss
             base_magi = base_y + (0.0 if comb_bm <= ss_t1 else ((ss_50 if 0.5 * (comb_bm - ss_t1) > ss_50 else 0.5 * (comb_bm - ss_t1)) if comb_bm <= ss_t2 else (ss_85 if (ss_b50 + 0.85 * (comb_bm - ss_t2)) > ss_85 else (ss_b50 + 0.85 * (comb_bm - ss_t2)))))
 
+        map_ex, map_r = (excess_inflow + r_after_spend, 0.0) if cl_ps else (excess_inflow, r_after_spend)
         if is_cliff_cell:
-            c_min_m = min(c000, c001, c010, c011, c100, c101, c110, c111)
-            near_magi = flat_p[(b10 if wt >= 0.5 else b00) + (st_r if wr >= 0.5 else 0) + (1 if wc >= 0.5 else 0)]
-            if cliff_chk(c_min_m, near_magi, tri_magi, base_magi, base_magi + max_conv * ss_mult + c_after_spend * gain_frac):
+            m0 = c000 if c000 <= c001 else c001
+            m1 = c010 if c010 <= c011 else c011
+            m2 = c100 if c100 <= c101 else c101
+            m3 = c110 if c110 <= c111 else c111
+            m01 = m0 if m0 <= m1 else m1
+            m23 = m2 if m2 <= m3 else m3
+            c_min_m = m01 if m01 <= m23 else m23
+            if (tri_magi - c_min_m) > 2_000.0 and cliff_chk(c_min_m, (near_magi := flat_p[(b10 if wt >= 0.5 else b00) + (st_r if wr >= 0.5 else 0) + (1 if wc >= 0.5 else 0)]), tri_magi, base_magi, base_magi + max_conv * ss_mult + c_after_spend * gain_frac):
                 tms = (c_min_m, tri_magi) if (-250.0 <= (near_magi - c_min_m) <= 250.0 or -250.0 <= (near_magi - tri_magi) <= 250.0) else (c_min_m, near_magi, tri_magi)
                 cands: List[float] = [0.0] if c_min_m <= base_magi + 50.0 else []
                 for tm in tms:
-                    cm = 0.0 if tm <= base_magi + 1.0 else map_fn(tm, base_magi, base_y, max_conv, gain_frac, c_after_spend, r_after_spend, base_ord, base_ltcg, bond_int, lb_magi, avail_hsa, rem_med_out, excess_inflow)
-                    dup_c = False
+                    cm = 0.0 if tm <= base_magi + 1.0 else map_fn(tm, max_conv, gain_frac, c_after_spend, map_r, base_ord, base_ltcg, bond_int, lb_magi, avail_hsa, rem_med_out, map_ex)
                     for ex in cands:
                         if -50.0 <= (cm - ex) <= 50.0:
-                            dup_c = True
                             break
-                    if not dup_c:
+                    else:
                         cands.append(cm)
                 if c_ref_mid is not None:
-                    dup_r = False
                     for ex in cands:
                         if -50.0 <= (c_ref_mid - ex) <= 50.0:
-                            dup_r = True
                             break
-                    if not dup_r:
+                    else:
                         cands.append(c_ref_mid)
                 if len(cands) >= 2:
                     best_c, best_v = cands[0], -1e19
                     for rc in cands:
-                        sc = score_fn(
-                            rc, base_ord, base_ltcg, bond_int, lb_magi, avail_hsa, rem_med_out,
-                            excess_inflow, c_after_spend, r_after_spend, gain_frac, max_conv, max_conv,
-                        )
+                        sc = score_fn(rc, base_ord, base_ltcg, bond_int, lb_magi, avail_hsa, rem_med_out, excess_inflow, c_after_spend, r_after_spend, gain_frac, max_conv, max_conv)
                         if sc > best_v:
                             best_v, best_c = sc, rc
-                    return (0.0 if best_c <= 0.0 else int(best_c * 100.0 + 0.5) * 0.01), 0.0
+                    c_out_cl = 0.0 if best_c <= 0.0 else int(best_c * 100.0 + 0.5) * 0.01
+                    return (c_out_cl, 0.0) if two_tuple else (c_out_cl, 0.0, cl_tw, cl_ps)
 
         if tri_magi <= base_magi + 1.0:
-            return 0.0, 0.0
-        c_final = map_fn(tri_magi, base_magi, base_y, max_conv, gain_frac, c_after_spend, r_after_spend, base_ord, base_ltcg, bond_int, lb_magi, avail_hsa, rem_med_out, excess_inflow)
-        return (0.0 if c_final <= 0.0 else int(c_final * 100.0 + 0.5) * 0.01), 0.0
+            return ret_zero if two_tuple else (0.0, 0.0, cl_tw, cl_ps)
+        c_final = map_fn(tri_magi, max_conv, gain_frac, c_after_spend, map_r, base_ord, base_ltcg, bond_int, lb_magi, avail_hsa, rem_med_out, map_ex)
+        c_out_f = 0.0 if c_final <= 0.0 else int(c_final * 100.0 + 0.5) * 0.01
+        return (c_out_f, 0.0) if two_tuple else (c_out_f, 0.0, cl_tw, cl_ps)
 
     return _step_post60
+
+
+def resolve_closed_loop_full_policy_action(
+    surface: Stage1PolicySurface, acct_state: AccountState, age: int, cal_year: int,
+    final_age: int, profile: TaxPlanningProfile, schedules: RetirementSchedules,
+    r_trad: float, r_roth: float, r_taxable: float, lookback_magi: float,
+    current_year_spend: float, annual_bond_cash_income: float, annual_qual_div_income: float,
+    prim_sepp: Optional[OwnerSeppSchedule] = None, sp_sepp: Optional[OwnerSeppSchedule] = None,
+    do_conversions: bool = True, det_ben_trad_start_bals: Optional[Mapping[int, float]] = None,
+    is_year0: bool = False, yr0_ytd_overrides: Optional[Mapping[str, Any]] = None,
+) -> Tuple[float, float, float, bool]:
+    """Resolves closed-loop `(planned_conversion, planned_ben_trad_withdrawal, planned_trad_spend, preserve_stepup)`."""
+    if surface._mru_prof is profile and surface._mru_sched is schedules and not is_year0 and do_conversions and surface._mru_cal_yr0 == cal_year - age and surface._mru_fage == final_age:
+        if (fn := surface._mru_fast_fns[age]) is not None:
+            return fn(acct_state, r_trad, r_roth, r_taxable, lookback_magi, current_year_spend, annual_bond_cash_income, annual_qual_div_income)
+    yctx = surface._mru_by_age[age] if (surface._mru_prof is profile and surface._mru_sched is schedules and (cal_year - age) == surface._mru_cal_yr0 and surface._mru_fage == final_age and 0 <= age < 256) else None
+    if yctx is None:
+        yctx = surface.get_year_context(age, cal_year, final_age, profile, schedules)
+    if not is_year0:
+        if not do_conversions and not yctx.has_beneficiaries:
+            return 0.0, 0.0, 0.0, False
+        fn = yctx._fast_post60_fn
+        if do_conversions and fn is not None:
+            return fn(acct_state, r_trad, r_roth, r_taxable, lookback_magi, current_year_spend, annual_bond_cash_income, annual_qual_div_income)
+    return _resolve_extended_closed_loop_action(
+        surface, acct_state, yctx, age, cal_year, final_age, profile, schedules,
+        r_trad, r_roth, r_taxable, lookback_magi, current_year_spend,
+        annual_bond_cash_income, annual_qual_div_income, prim_sepp, sp_sepp,
+        do_conversions, det_ben_trad_start_bals, is_year0, yr0_ytd_overrides,
+    )
 
 
 def resolve_closed_loop_policy_action(
@@ -2178,22 +2226,13 @@ def resolve_closed_loop_policy_action(
     is_year0: bool = False, yr0_ytd_overrides: Optional[Mapping[str, Any]] = None,
 ) -> Tuple[float, float]:
     """Resolves closed-loop `(planned_conversion, planned_ben_trad_withdrawal)` for one path-year."""
-    if not is_year0 and do_conversions and surface._mru_prof is profile and surface._mru_sched is schedules and surface._mru_cal_yr0 == (cal_year - age) and surface._mru_fage == final_age:
-        fn = surface._mru_fast_fns[age]
-        if fn is not None:
-            return fn(acct_state, r_trad, r_roth, r_taxable, lookback_magi, current_year_spend, annual_bond_cash_income, annual_qual_div_income)
-    yctx = surface._mru_by_age[age] if (surface._mru_prof is profile and surface._mru_sched is schedules and (cal_year - age) == surface._mru_cal_yr0 and surface._mru_fage == final_age and 0 <= age < 256) else None
-    if yctx is None:
-        yctx = surface.get_year_context(age, cal_year, final_age, profile, schedules)
-    if not is_year0:
-        if not do_conversions and not yctx.has_beneficiaries:
-            return 0.0, 0.0
-        fn = yctx._fast_post60_fn
-        if do_conversions and fn is not None:
-            return fn(acct_state, r_trad, r_roth, r_taxable, lookback_magi, current_year_spend, annual_bond_cash_income, annual_qual_div_income)
-    return _resolve_extended_closed_loop_action(
-        surface, acct_state, yctx, age, cal_year, final_age, profile, schedules,
+    if not is_year0 and do_conversions and surface._mru_prof is profile and surface._mru_sched is schedules and surface._mru_fage == final_age and surface._mru_cal_yr0 == cal_year - age:
+        if (fn2 := surface._mru_fast_2_fns[age]) is not None:
+            return fn2(acct_state, r_trad, r_roth, r_taxable, lookback_magi, current_year_spend, annual_bond_cash_income, annual_qual_div_income)
+    c_val, bv_val, _tw_val, _ps_val = resolve_closed_loop_full_policy_action(
+        surface, acct_state, age, cal_year, final_age, profile, schedules,
         r_trad, r_roth, r_taxable, lookback_magi, current_year_spend,
         annual_bond_cash_income, annual_qual_div_income, prim_sepp, sp_sepp,
         do_conversions, det_ben_trad_start_bals, is_year0, yr0_ytd_overrides,
     )
+    return c_val, bv_val

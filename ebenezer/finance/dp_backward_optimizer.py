@@ -28,94 +28,53 @@ from ebenezer.finance.date_utils import user_today
 from ebenezer.progress_tracker import check_progress_cancelled
 
 from ebenezer.config import (
-    ACCOUNT_TYPE_ROTH,
-    CALC_DEFAULT_CASH_PERCENT_CASH,
-    CALC_DEFAULT_CHANGE_CAP_LOWER,
-    CALC_DEFAULT_CHANGE_CAP_UPPER,
-    CALC_DEFAULT_INFLATION_RATE,
-    CALC_DEFAULT_SWR_ADJUSTMENT,
-    CALC_DEFAULT_TAXABLE_BASIS_PCT,
-    CALC_DEFAULT_WITHDRAWAL_FLOOR,
-    DEFAULT_OPTIMIZATION_GOAL,
-    DecumulationKeys,
-    InvalidInputError,
+    ACCOUNT_TYPE_ROTH, CALC_DEFAULT_CASH_PERCENT_CASH, CALC_DEFAULT_CHANGE_CAP_LOWER,
+    CALC_DEFAULT_CHANGE_CAP_UPPER, CALC_DEFAULT_INFLATION_RATE, CALC_DEFAULT_SWR_ADJUSTMENT,
+    CALC_DEFAULT_TAXABLE_BASIS_PCT, CALC_DEFAULT_WITHDRAWAL_FLOOR, DEFAULT_OPTIMIZATION_GOAL,
+    DecumulationKeys, InvalidInputError, OPTIMIZATION_GOAL_HEIRS, OPTIMIZATION_GOAL_SELF,
 )
 from ebenezer.finance.asset_location import ASSET_LOCATION_MODE_UNIFORM
+from ebenezer.finance.state_tax_tables import resolve_active_state_for_year
 from ebenezer.finance.decumulation_models import (
-    AccountState,
-    AnnualTrajectoryRow,
-    BeneficiaryAccountSpec,
-    TaxPlanningProfile,
-    RetirementSchedules,
-    YearCashFlowInputs,
-    compute_pre60_5yr_spending_runway,
-    filter_active_expiring_beneficiary_trad,
-    has_active_expiring_beneficiary_trad,
-    normalize_age_qcd_schedule,
-    normalize_age_schedule,
-    validate_guardrail_params,
+    AccountState, AnnualTrajectoryRow, BeneficiaryAccountSpec, RetirementSchedules,
+    TaxPlanningProfile, YearCashFlowInputs, compute_pre60_5yr_spending_runway,
+    filter_active_expiring_beneficiary_trad, has_active_expiring_beneficiary_trad,
+    normalize_age_qcd_schedule, normalize_age_schedule, validate_guardrail_params,
 )
 from ebenezer.finance.beneficiary_sepp_engine import (
-    advance_owner_sepp_schedules,
-    compute_year0_ytd_step_context,
+    advance_owner_sepp_schedules, build_stage2_post60_stepup_pivots,
+    compute_year0_ytd_step_context, resolve_state_top_ltcg_rate,
 )
 from ebenezer.finance.decumulation_step import (
-    execute_annual_decumulation_step,
-    execute_annual_decumulation_step_once,
+    execute_annual_decumulation_step, execute_annual_decumulation_step_once,
     execute_depleted_year_step,
 )
 from ebenezer.finance.naive_decumulation import simulate_naive_bridge_withdrawal
 from ebenezer.finance.decumulation_verifier import verify_trajectory_invariants
 from ebenezer.finance.dp_beneficiary_window import (
-    BeneficiaryWindow4DResult,
-    WindowYearSpec,
-    quadrilinear_interpolate_4d,
+    BeneficiaryWindow4DResult, WindowYearSpec, quadrilinear_interpolate_4d,
     solve_beneficiary_window_4d,
 )
 from ebenezer.finance.dp_common import (
-    DP_PRECISION_STANDARD,
-    build_deterministic_guardrail_swr_schedule,
-    compute_guardrail_target_spend,
-    compute_tight_dp_grid_envelopes,
-    get_registered_dp_tensor_cache_providers,
-    normalize_dp_precision,
-    normalize_spending_policy,
-    quantize_dp_ceiling,
-    resolve_dp_precision_config,
-    resolve_dp_terminal_valuation,
-    resolve_guardrail_year_spend,
+    DP_PRECISION_STANDARD, build_deterministic_guardrail_swr_schedule,
+    compute_guardrail_target_spend, compute_retiree_effective_tax_rate,
+    compute_tight_dp_grid_envelopes, get_registered_dp_tensor_cache_providers,
+    normalize_dp_precision, normalize_spending_policy, quantize_dp_ceiling,
+    resolve_dp_precision_config, resolve_dp_terminal_valuation, resolve_guardrail_year_spend,
 )
 from ebenezer.finance.dp_stage1_tensor import (
-    DEFAULT_CORRIDOR_HALF_WIDTH,
-    DEFAULT_CORRIDOR_STEP_SIZE,
-    DEFAULT_GRID_MAX_CASH,
-    DEFAULT_GRID_MAX_ROTH,
-    DEFAULT_GRID_MAX_TRAD,
-    DEFAULT_GRID_STEP_CASH,
-    DEFAULT_GRID_STEP_ROTH,
-    DEFAULT_GRID_STEP_TRAD,
-    DEFAULT_LEGACY_TAX_RATE,
-    deduct_deferred_irmaa_pv_scalar,
-    generate_backward_magi_candidates,
-    solve_backward_induction,
-    trilinear_interpolate_3d,
+    DEFAULT_CORRIDOR_HALF_WIDTH, DEFAULT_CORRIDOR_STEP_SIZE, DEFAULT_GRID_MAX_CASH,
+    DEFAULT_GRID_MAX_ROTH, DEFAULT_GRID_MAX_TRAD, DEFAULT_GRID_STEP_CASH,
+    DEFAULT_GRID_STEP_ROTH, DEFAULT_GRID_STEP_TRAD, DEFAULT_LEGACY_TAX_RATE,
+    deduct_deferred_irmaa_pv_scalar, generate_backward_magi_candidates,
+    solve_backward_induction, trilinear_interpolate_3d,
 )
 from ebenezer.finance.tax_engine import (
-    AGE_65_ADD_ON,
-    FEDERAL_INCOME_BRACKETS,
-    FILING_STATUS_MARRIED_JOINT,
-    MARGIN,
-    ROTH_PENALTY_FREE_AGE,
-    SENIOR_AGE,
-    STANDARD_DEDUCTION,
-    OwnerSeppSchedule,
-    ScheduleADeductionInputs,
-    build_owner_sepp_schedules,
-    calculate_beneficiary_rmd_divisor,
-    calculate_senior_bonus,
-    get_irmaa_tier_cost,
-    normalize_filing_status,
-    terminal_after_tax_value,
+    AGE_65_ADD_ON, FEDERAL_INCOME_BRACKETS, FILING_STATUS_MARRIED_JOINT, MARGIN,
+    ROTH_PENALTY_FREE_AGE, SENIOR_AGE, STANDARD_DEDUCTION, OwnerSeppSchedule,
+    ScheduleADeductionInputs, build_owner_sepp_schedules, calculate_beneficiary_rmd_divisor,
+    calculate_senior_bonus, get_irmaa_tier_cost, invert_post65_magi_to_non_ss_income,
+    normalize_filing_status, terminal_after_tax_value,
 )
 
 logger = logging.getLogger(__name__)
@@ -218,6 +177,112 @@ def _compute_convertible_trad_ceiling(
     )
 
 
+def _map_target_magi_core(
+    target_magi: float, state: AccountState, base_inputs: YearCashFlowInputs,
+    profile: TaxPlanningProfile, baseline_row: Optional[AnnualTrajectoryRow] = None, *,
+    enforce_penalty_free_age: bool = False, max_conv_override: Optional[float] = None,
+    fast_stepup_secant: bool = False, lo_bound: float = 0.0, lo_magi: Optional[float] = None,
+) -> Tuple[float, float]:
+    if baseline_row is None:
+        _, baseline_row = execute_annual_decumulation_step(state, replace(base_inputs, planned_conversion=0.0), profile)
+    if baseline_row.depleted:
+        return 0.0, baseline_row.magi
+    max_conv = (
+        float(max_conv_override) if max_conv_override is not None
+        else _compute_convertible_trad_ceiling(state, base_inputs, profile, baseline_row, enforce_penalty_free_age=enforce_penalty_free_age)
+    )
+    if max_conv <= 1e-4 or target_magi <= baseline_row.magi + 1e-3:
+        return 0.0, baseline_row.magi
+    _eff_fs, _eff_hh, stat_age, _stat_by, _pa, _sa = profile.survivor_status_at(base_inputs.age)
+    fixed_magi_base = (
+        baseline_row.forced_rmd + baseline_row.ben_voluntary_draw + baseline_row.pension_income
+        + baseline_row.supplemental_income + baseline_row.taxable_interest
+        + baseline_row.taxable_qualified_dividends + base_inputs.realized_ordinary_income_ytd
+        + (baseline_row.ss_income if stat_age < SENIOR_AGE else 0.0)
+    )
+    upper_conv = min(max_conv, max(0.0, target_magi - fixed_magi_base))
+    if upper_conv <= 1e-4:
+        return 0.0, baseline_row.magi
+
+    def _eval_conv_magi(conv_val: float) -> Tuple[float, bool]:
+        _, cand_row = execute_annual_decumulation_step_once(state, replace(base_inputs, planned_conversion=conv_val), profile)
+        return cand_row.magi, cand_row.depleted
+
+    if not fast_stepup_secant:
+        direct_probe = min(upper_conv, max(0.0, target_magi - baseline_row.magi))
+        if direct_probe > 1e-4:
+            probe_magi, probe_dep = _eval_conv_magi(direct_probe)
+            if not probe_dep and 0.0 <= (target_magi - probe_magi) <= 1e-3:
+                return round(direct_probe, 4), probe_magi
+        else:
+            probe_magi, probe_dep = baseline_row.magi, False
+        hi_magi, hi_dep = _eval_conv_magi(upper_conv) if abs(upper_conv - direct_probe) > 1e-4 else (probe_magi, probe_dep)
+        if not hi_dep and hi_magi <= target_magi:
+            return round(upper_conv, 4), hi_magi
+        lo = direct_probe if (not probe_dep and probe_magi <= target_magi) else 0.0
+        hi = direct_probe if (probe_dep or probe_magi > target_magi) else upper_conv
+        best, best_m = lo, (probe_magi if lo > 0.0 else baseline_row.magi)
+        for _ in range(28):
+            if (hi - lo) <= 1e-4:
+                break
+            mid = 0.5 * (lo + hi)
+            mid_magi, mid_dep = _eval_conv_magi(mid)
+            if mid_dep or mid_magi > target_magi:
+                hi = mid
+            else:
+                best, best_m, lo = mid, mid_magi, mid
+                if (target_magi - mid_magi) <= 1e-3:
+                    break
+        return round(best, 4), best_m
+
+    eff_lo = min(upper_conv, max(0.0, float(lo_bound)))
+    eff_lo_m = float(lo_magi) if (eff_lo > 0.0 and lo_magi is not None) else baseline_row.magi
+    if eff_lo >= upper_conv - 1e-4:
+        return round(eff_lo, 4), eff_lo_m
+    if stat_age >= SENIOR_AGE and baseline_row.ss_income > 0.0:
+        t_ns = invert_post65_magi_to_non_ss_income(
+            target_magi - 2e-4, baseline_row.ss_income, _eff_fs, tax_year=base_inputs.year, inflation_rate=profile.inflation_rate,
+        )
+        direct_probe = min(upper_conv, max(eff_lo, t_ns - (baseline_row.magi - baseline_row.taxable_ss)))
+    else:
+        direct_probe = min(upper_conv, max(eff_lo, eff_lo + (target_magi - 2e-4 - eff_lo_m)))
+    if direct_probe > eff_lo + 1e-4:
+        probe_magi, probe_dep = _eval_conv_magi(direct_probe)
+        if not probe_dep and 0.0 <= (target_magi - probe_magi) <= 1e-3:
+            return round(direct_probe, 4), probe_magi
+    else:
+        probe_magi, probe_dep = eff_lo_m, False
+    if not probe_dep and probe_magi <= target_magi:
+        lo, lo_m = direct_probe, probe_magi
+        if abs(upper_conv - direct_probe) <= 1e-4:
+            return round(upper_conv, 4), probe_magi
+        hi_magi, hi_dep = _eval_conv_magi(upper_conv)
+        if not hi_dep and hi_magi <= target_magi:
+            return round(upper_conv, 4), hi_magi
+        hi, hi_m = upper_conv, (None if hi_dep else hi_magi)
+    else:
+        lo, lo_m, hi, hi_m = eff_lo, eff_lo_m, direct_probe, (None if probe_dep else probe_magi)
+    best, best_m, sec_left = lo, lo_m, 4
+    for _ in range(24):
+        span = hi - lo
+        if span <= 1e-4:
+            break
+        if sec_left > 0 and hi_m is not None and (hi_m - lo_m) > 1e-5:
+            sec_left -= 1
+            pad = min(1e-5, 0.25 * span)
+            mid = min(hi - pad, max(lo + pad, lo + span * (max(0.0, target_magi - 2e-4 - lo_m) / (hi_m - lo_m))))
+        else:
+            mid = 0.5 * (lo + hi)
+        mid_magi, mid_dep = _eval_conv_magi(mid)
+        if mid_dep or mid_magi > target_magi:
+            hi, hi_m = mid, (None if mid_dep else mid_magi)
+        else:
+            best, best_m, lo, lo_m = mid, mid_magi, mid, mid_magi
+            if (target_magi - mid_magi) <= 1e-3:
+                break
+    return round(best, 4), best_m
+
+
 def map_target_magi_to_planned_conversion(
     target_magi: float,
     state: AccountState,
@@ -231,79 +296,10 @@ def map_target_magi_to_planned_conversion(
     Maps a statutory cliff `target_magi` to the `planned_conversion` that lands `row.magi`
     at or immediately below `target_magi` when evaluated through `execute_annual_decumulation_step`.
     """
-    if baseline_row is None:
-        zero_inputs = replace(base_inputs, planned_conversion=0.0)
-        _, baseline_row = execute_annual_decumulation_step(state, zero_inputs, profile)
-
-    if baseline_row.depleted:
-        return 0.0
-
-    max_conv = _compute_convertible_trad_ceiling(
-        state,
-        base_inputs,
-        profile,
-        baseline_row,
-        enforce_penalty_free_age=enforce_penalty_free_age,
-    )
-    if max_conv <= 1e-4 or target_magi <= baseline_row.magi + 1e-3:
-        return 0.0
-
-    _eff_fs, _eff_hh, stat_age, _stat_by, _pa, _sa = profile.survivor_status_at(base_inputs.age)
-    fixed_magi_base = (
-        baseline_row.forced_rmd
-        + baseline_row.ben_voluntary_draw
-        + baseline_row.pension_income
-        + baseline_row.supplemental_income
-        + baseline_row.taxable_interest
-        + baseline_row.taxable_qualified_dividends
-        + base_inputs.realized_ordinary_income_ytd
-        + (baseline_row.ss_income if stat_age < SENIOR_AGE else 0.0)
-    )
-    upper_conv = min(max_conv, max(0.0, target_magi - fixed_magi_base))
-    if upper_conv <= 1e-4:
-        return 0.0
-
-    def _eval_conv_magi(conv_val: float) -> Tuple[float, bool]:
-        cand_inputs = replace(base_inputs, planned_conversion=conv_val)
-        _, cand_row = execute_annual_decumulation_step_once(state, cand_inputs, profile)
-        return cand_row.magi, cand_row.depleted
-
-    # Fast path probe at direct linear gap `target_magi - baseline_row.magi`
-    direct_probe = min(upper_conv, max(0.0, target_magi - baseline_row.magi))
-    if direct_probe > 1e-4:
-        probe_magi, probe_dep = _eval_conv_magi(direct_probe)
-        if not probe_dep and 0.0 <= (target_magi - probe_magi) <= 1e-3:
-            return round(direct_probe, 4)
-    else:
-        probe_magi, probe_dep = baseline_row.magi, False
-
-    # Check upper bound
-    if abs(upper_conv - direct_probe) > 1e-4:
-        hi_magi, hi_dep = _eval_conv_magi(upper_conv)
-        if not hi_dep and hi_magi <= target_magi:
-            return round(upper_conv, 4)
-    else:
-        hi_magi, hi_dep = probe_magi, probe_dep
-        if not hi_dep and hi_magi <= target_magi:
-            return round(upper_conv, 4)
-
-    # Bracketed bisection on `[lo, hi]` keeping `magi <= target_magi` and `not depleted`
-    lo = direct_probe if (not probe_dep and probe_magi <= target_magi) else 0.0
-    hi = direct_probe if (probe_dep or probe_magi > target_magi) else upper_conv
-    best = lo
-    for _ in range(28):
-        if (hi - lo) <= 1e-4:
-            break
-        mid = 0.5 * (lo + hi)
-        mid_magi, mid_dep = _eval_conv_magi(mid)
-        if mid_dep or mid_magi > target_magi:
-            hi = mid
-        else:
-            best = mid
-            lo = mid
-            if (target_magi - mid_magi) <= 1e-3:
-                break
-    return round(best, 4)
+    return _map_target_magi_core(
+        target_magi, state, base_inputs, profile,
+        baseline_row=baseline_row, enforce_penalty_free_age=enforce_penalty_free_age,
+    )[0]
 
 
 def _map_magi_to_planned_ben_vol(
@@ -525,10 +521,10 @@ def run_tube_solve_withdrawal(
         scalar_real_return = float(real_return)
 
     eff_goal, dp_trad_tax_rate, dp_roth_factor = resolve_dp_terminal_valuation(
-        scalar_real_return,
-        legacy_tax_rate,
-        optimization_goal=optimization_goal,
+        scalar_real_return, legacy_tax_rate, optimization_goal=optimization_goal
     )
+    is_self_goal = eff_goal == OPTIMIZATION_GOAL_SELF
+    is_heirs_goal = eff_goal == OPTIMIZATION_GOAL_HEIRS
     eff_inflation = float(inflation_rate)
     effective_current_year = (
         current_year if current_year is not None else user_today(user_timezone).year
@@ -542,47 +538,83 @@ def run_tube_solve_withdrawal(
         int(spouse_birth_year) if (is_mfj and spouse_birth_year is not None) else None
     )
 
+    def _run_naive_baseline(eff_sepp_lim: float) -> List[AnnualTrajectoryRow]:
+        return simulate_naive_bridge_withdrawal(
+            trad_bal=trad_bal, roth_bal=roth_bal, cash_bal=cash_bal, target_spend=target_spend,
+            retirement_age=retirement_age, final_age=final_age, real_return=scalar_real_return,
+            filing_status=norm_fs, state=state, household_size=household_size,
+            market_premium=market_premium, cash_percent_cash=cash_percent_cash,
+            taxable_interest_yield_rate=taxable_interest_yield_rate,
+            avoid_medicaid=avoid_medicaid_for_non_seniors, spouse_age_diff=eff_spouse_age_diff,
+            younger_spouse_trad_share=eff_younger_trad_share,
+            supplemental_income=supplemental_income,
+            supplemental_income_start_age=supplemental_income_start_age,
+            supplemental_income_end_age=supplemental_income_end_age,
+            ss_benefit=ss_benefit, ss_benefit_start_age=ss_benefit_start_age,
+            spouse_ss_benefit=eff_spouse_ss_benefit, spouse_ss_start_age=eff_spouse_ss_start_age,
+            state_tax_rate=state_tax_rate, current_year=effective_current_year,
+            enable_sepp=enable_sepp, sepp_limit=eff_sepp_lim,
+            taxable_basis_pct=taxable_basis_pct, inflation_rate=eff_inflation,
+            age_spend_schedule=norm_spend_sched, age_nontaxable_inflow_schedule=norm_nontax_sched,
+            age_supplemental_income_schedule=norm_supp_sched,
+            prior_2yr_magi=prior_2yr_magi, prior_1yr_magi=prior_1yr_magi,
+            birth_year=actual_birth_year, spouse_birth_year=eff_spouse_birth_year,
+            extend_senior_bonus=extend_senior_bonus, primary_end_age=primary_end_age,
+            spouse_end_age=spouse_end_age, initial_primary_sepp=initial_primary_sepp,
+            initial_spouse_sepp=initial_spouse_sepp,
+            initial_primary_rmd_base=initial_primary_rmd_base,
+            initial_younger_rmd_base=initial_younger_rmd_base,
+            initial_primary_emp_rmd_base=initial_primary_emp_rmd_base,
+            initial_younger_emp_rmd_base=initial_younger_emp_rmd_base,
+            spending_policy=norm_policy, swr_adjustment=val_swr_adj,
+            change_cap_upper=val_cap_up, change_cap_lower=val_cap_down, withdrawal_floor=val_floor,
+            beneficiary_specs=beneficiary_specs, initial_ben_balances=initial_ben_balances,
+            initial_ben_rmd_bases=initial_ben_rmd_bases, ss_pia_1=ss_pia_1,
+            ss_pia_2=(ss_pia_2 if is_mfj else 0.0), age_qcd_schedule=norm_qcd_sched,
+            primary_qcd_ineligible_share=primary_qcd_ineligible_share,
+            younger_qcd_ineligible_share=younger_qcd_ineligible_share,
+            initial_primary_qcd_ytd=initial_primary_qcd_ytd,
+            initial_younger_qcd_ytd=initial_younger_qcd_ytd,
+            initial_primary_rmd_ytd=initial_primary_rmd_ytd,
+            initial_younger_rmd_ytd=initial_younger_rmd_ytd,
+            initial_primary_emp_rmd_ytd=initial_primary_emp_rmd_ytd,
+            initial_younger_emp_rmd_ytd=initial_younger_emp_rmd_ytd,
+            initial_primary_roth_converted_ytd=initial_primary_roth_converted_ytd,
+            initial_younger_roth_converted_ytd=initial_younger_roth_converted_ytd,
+            initial_primary_sepp_ytd=initial_primary_sepp_ytd,
+            initial_younger_sepp_ytd=initial_younger_sepp_ytd,
+            primary_is_person_2=primary_is_person_2, local_tax_rate=local_tax_rate,
+            flat_state_tax_rate_override=flat_state_tax_rate_override,
+            future_state=future_state, future_state_year=future_state_year,
+            schedule_a=schedule_a, schedule_a_by_year=schedule_a_by_year,
+            extend_salt_cap=extend_salt_cap, asset_location_mode=asset_location_mode,
+            w_stock=w_stock, w_bond=w_bond, w_cash=w_cash, r_bond=r_bond, r_cash=r_cash,
+            y_bond=y_bond, y_cash=y_cash, y_stock_div=y_stock_div,
+            initial_roth_contrib_basis=initial_roth_contrib_basis,
+            initial_unseasoned_conversions=initial_unseasoned_conversions,
+            initial_hsa_bal=initial_hsa_bal, age_medical_spend_schedule=norm_med_sched,
+        )
+
     profile = TaxPlanningProfile(
-        filing_status=norm_fs,
-        household_size=household_size,
-        state=state,
-        state_tax_rate=state_tax_rate,
-        per_person_aca_premium=market_premium,
-        avoid_medicaid=avoid_medicaid_for_non_seniors,
-        spouse_age_diff=eff_spouse_age_diff,
-        younger_spouse_trad_share=eff_younger_trad_share,
-        birth_year=actual_birth_year,
-        spouse_birth_year=eff_spouse_birth_year,
-        cash_percent_cash=cash_percent_cash,
-        enable_sepp=enable_sepp,
-        inflation_rate=eff_inflation,
-        optimization_goal=eff_goal,
-        legacy_tax_rate=dp_trad_tax_rate,
-        medicaid_margin=1.0,
-        extend_senior_bonus=extend_senior_bonus,
-        primary_end_age=primary_end_age,
-        spouse_end_age=spouse_end_age,
-        taxable_interest_yield_rate=taxable_interest_yield_rate,
+        filing_status=norm_fs, household_size=household_size, state=state,
+        state_tax_rate=state_tax_rate, per_person_aca_premium=market_premium,
+        avoid_medicaid=avoid_medicaid_for_non_seniors, spouse_age_diff=eff_spouse_age_diff,
+        younger_spouse_trad_share=eff_younger_trad_share, birth_year=actual_birth_year,
+        spouse_birth_year=eff_spouse_birth_year, cash_percent_cash=cash_percent_cash,
+        enable_sepp=enable_sepp, inflation_rate=eff_inflation, optimization_goal=eff_goal,
+        legacy_tax_rate=dp_trad_tax_rate, medicaid_margin=1.0,
+        extend_senior_bonus=extend_senior_bonus, primary_end_age=primary_end_age,
+        spouse_end_age=spouse_end_age, taxable_interest_yield_rate=taxable_interest_yield_rate,
         beneficiary_specs=beneficiary_specs,
         primary_qcd_ineligible_share=primary_qcd_ineligible_share,
         younger_qcd_ineligible_share=younger_qcd_ineligible_share,
-        primary_is_person_2=primary_is_person_2,
-        local_tax_rate=local_tax_rate,
+        primary_is_person_2=primary_is_person_2, local_tax_rate=local_tax_rate,
         flat_state_tax_rate_override=flat_state_tax_rate_override,
-        future_state=future_state,
-        future_state_year=future_state_year,
-        schedule_a=schedule_a,
-        schedule_a_by_year=schedule_a_by_year,
-        extend_salt_cap=extend_salt_cap,
-        asset_location_mode=asset_location_mode,
-        w_stock=w_stock,
-        w_bond=w_bond,
-        w_cash=w_cash,
-        r_bond=r_bond,
-        r_cash=r_cash,
-        y_bond=y_bond,
-        y_cash=y_cash,
-        y_stock_div=y_stock_div,
+        future_state=future_state, future_state_year=future_state_year,
+        schedule_a=schedule_a, schedule_a_by_year=schedule_a_by_year,
+        extend_salt_cap=extend_salt_cap, asset_location_mode=asset_location_mode,
+        w_stock=w_stock, w_bond=w_bond, w_cash=w_cash, r_bond=r_bond, r_cash=r_cash,
+        y_bond=y_bond, y_cash=y_cash, y_stock_div=y_stock_div,
     )
     schedules = RetirementSchedules(
         base_spend=target_spend,
@@ -758,6 +790,18 @@ def run_tube_solve_withdrawal(
         (init_prim_sepp_eff.annual_amount if init_prim_sepp_eff is not None else 0.0)
         + (init_sp_sepp_eff.annual_amount if init_sp_sepp_eff is not None else 0.0)
     )
+    precomputed_naive_res: Optional[List[AnnualTrajectoryRow]] = None
+    retiree_eff_tax_rate = 0.0
+    if is_self_goal:
+        precomputed_naive_res = _run_naive_baseline(exact_sepp_limit)
+        retiree_eff_tax_rate = compute_retiree_effective_tax_rate(precomputed_naive_res)
+        eff_goal, dp_trad_tax_rate, dp_roth_factor = resolve_dp_terminal_valuation(
+            scalar_real_return,
+            legacy_tax_rate,
+            optimization_goal=optimization_goal,
+            retiree_eff_tax_rate=retiree_eff_tax_rate,
+        )
+        profile = replace(profile, legacy_tax_rate=dp_trad_tax_rate)
     sp_ret_age_0 = profile.spouse_age_at(retirement_age)
     prim_u60_unlocked = (retirement_age < ROTH_PENALTY_FREE_AGE) and not (
         enable_sepp
@@ -914,60 +958,32 @@ def run_tube_solve_withdrawal(
                 w_q1, w_q2 = schedules.qcd_at_age(w_age)
                 win_specs.append(
                     WindowYearSpec(
-                        cal_year=w_yr,
-                        age=w_age,
-                        spouse_age=w_sp_age,
-                        is_working=False,
-                        earned_income=0.0,
-                        pension_income=schedules.pension_at_age(w_age, profile),
+                        cal_year=w_yr, age=w_age, spouse_age=w_sp_age, is_working=False,
+                        earned_income=0.0, pension_income=schedules.pension_at_age(w_age, profile),
                         ss_income=schedules.ss_at_age(w_age, profile),
                         supplemental_income=schedules.supplemental_at_age(w_age),
                         nontaxable_inflow=schedules.nontaxable_at_age(w_age),
-                        target_spend=schedules.spend_at_age(w_age),
-                        r_ret=w_r,
-                        market_premium=market_premium,
-                        allow_roth_conversion=w_allow_conv,
-                        filing_status=w_fs,
-                        household_size=w_hh,
-                        num_seniors=w_n_sen,
-                        lookback_seniors_t2=w_lb_sen2,
-                        lookback_fs_t2=w_lb_fs2,
+                        target_spend=schedules.spend_at_age(w_age), r_ret=w_r,
+                        market_premium=market_premium, allow_roth_conversion=w_allow_conv,
+                        filing_status=w_fs, household_size=w_hh, num_seniors=w_n_sen,
+                        lookback_seniors_t2=w_lb_sen2, lookback_fs_t2=w_lb_fs2,
                         irmaa_disc_2=max(1e-6, (1.0 + w_r1) * (1.0 + w_r2)),
-                        ben_roth_mandatory_payout=br_pay,
-                        stretch_ben_trad_rmd=st_rmd,
-                        stat_age=w_stat_age,
-                        planned_qcd_primary=w_q1,
-                        planned_qcd_younger=w_q2,
+                        ben_roth_mandatory_payout=br_pay, stretch_ben_trad_rmd=st_rmd,
+                        stat_age=w_stat_age, planned_qcd_primary=w_q1, planned_qcd_younger=w_q2,
                         primary_qcd_ytd=(initial_primary_qcd_ytd if w_i == 0 else 0.0),
                         younger_qcd_ytd=(initial_younger_qcd_ytd if w_i == 0 else 0.0),
                         primary_rmd_ytd=(initial_primary_rmd_ytd if w_i == 0 else 0.0),
                         younger_rmd_ytd=(initial_younger_rmd_ytd if w_i == 0 else 0.0),
-                        primary_roth_converted_ytd=(
-                            initial_primary_roth_converted_ytd if w_i == 0 else 0.0
-                        ),
-                        younger_roth_converted_ytd=(
-                            initial_younger_roth_converted_ytd if w_i == 0 else 0.0
-                        ),
+                        primary_roth_converted_ytd=(initial_primary_roth_converted_ytd if w_i == 0 else 0.0),
+                        younger_roth_converted_ytd=(initial_younger_roth_converted_ytd if w_i == 0 else 0.0),
                         primary_sepp_ytd=(p_sepp_ytd_0 if w_i == 0 else 0.0),
                         younger_sepp_ytd=(y_sepp_ytd_0 if w_i == 0 else 0.0),
-                        primary_rmd_base_override=(
-                            initial_primary_rmd_base if w_i == 0 else None
-                        ),
-                        younger_rmd_base_override=(
-                            initial_younger_rmd_base if w_i == 0 else None
-                        ),
-                        primary_emp_rmd_base_override=(
-                            initial_primary_emp_rmd_base if w_i == 0 else None
-                        ),
-                        younger_emp_rmd_base_override=(
-                            initial_younger_emp_rmd_base if w_i == 0 else None
-                        ),
-                        primary_emp_rmd_ytd=(
-                            initial_primary_emp_rmd_ytd if w_i == 0 else None
-                        ),
-                        younger_emp_rmd_ytd=(
-                            initial_younger_emp_rmd_ytd if w_i == 0 else None
-                        ),
+                        primary_rmd_base_override=(initial_primary_rmd_base if w_i == 0 else None),
+                        younger_rmd_base_override=(initial_younger_rmd_base if w_i == 0 else None),
+                        primary_emp_rmd_base_override=(initial_primary_emp_rmd_base if w_i == 0 else None),
+                        younger_emp_rmd_base_override=(initial_younger_emp_rmd_base if w_i == 0 else None),
+                        primary_emp_rmd_ytd=(initial_primary_emp_rmd_ytd if w_i == 0 else None),
+                        younger_emp_rmd_ytd=(initial_younger_emp_rmd_ytd if w_i == 0 else None),
                         realized_ordinary_income_ytd=(yr0_realized_ord_ytd if w_i == 0 else 0.0),
                         partner_active=bool(is_mfj and w_pa and w_sa),
                         survivor_is_p2=bool(is_mfj and w_sa and not w_pa),
@@ -991,68 +1007,43 @@ def run_tube_solve_withdrawal(
                 else max(0.0, float(roth_bal))
             )
             stage1_kwargs: Dict[str, Any] = {
-                "retirement_age": retirement_age,
-                "final_age": final_age,
-                "target_spend": target_spend,
-                "real_return": scalar_real_return,
-                "ss_benefit": ss_benefit,
-                "ss_start_age": ss_benefit_start_age,
-                "spouse_ss_benefit": eff_spouse_ss_benefit,
-                "spouse_ss_start_age": eff_spouse_ss_start_age,
+                "retirement_age": retirement_age, "final_age": final_age,
+                "target_spend": target_spend, "real_return": scalar_real_return,
+                "ss_benefit": ss_benefit, "ss_start_age": ss_benefit_start_age,
+                "spouse_ss_benefit": eff_spouse_ss_benefit, "spouse_ss_start_age": eff_spouse_ss_start_age,
                 "younger_spouse_trad_share": eff_younger_trad_share,
-                "household_size": household_size,
-                "state": state,
-                "filing_status": norm_fs,
-                "market_premium": market_premium,
-                "spouse_age_diff": eff_spouse_age_diff,
+                "household_size": household_size, "state": state, "filing_status": norm_fs,
+                "market_premium": market_premium, "spouse_age_diff": eff_spouse_age_diff,
                 "cash_percent_cash": cash_percent_cash,
                 "taxable_interest_yield_rate": taxable_interest_yield_rate,
                 "avoid_medicaid": avoid_medicaid_for_non_seniors,
-                "legacy_tax_rate": legacy_tax_rate,
-                "optimization_goal": eff_goal,
-                "roth_heir_factor": dp_roth_factor,
-                "grid_max_trad": cur_max_trad,
-                "grid_max_roth": cur_max_roth,
-                "grid_max_cash": cur_max_cash,
-                "grid_step_trad": cur_step_trad,
-                "grid_step_roth": cur_step_roth,
-                "grid_step_cash": cur_step_cash,
+                "legacy_tax_rate": legacy_tax_rate, "optimization_goal": eff_goal,
+                "roth_heir_factor": dp_roth_factor, "retiree_eff_tax_rate": retiree_eff_tax_rate,
+                "grid_max_trad": cur_max_trad, "grid_max_roth": cur_max_roth, "grid_max_cash": cur_max_cash,
+                "grid_step_trad": cur_step_trad, "grid_step_roth": cur_step_roth, "grid_step_cash": cur_step_cash,
                 "supplemental_income": supplemental_income,
                 "supplemental_income_start_age": supplemental_income_start_age,
                 "supplemental_income_end_age": supplemental_income_end_age,
-                "enable_sepp": enable_sepp,
-                "initial_trad_for_sepp": trad_bal,
-                "do_conversions": do_conversions,
-                "current_year": effective_current_year,
-                "state_tax_rate": state_tax_rate,
-                "taxable_basis_pct": taxable_basis_pct,
-                "inflation_rate": eff_inflation,
-                "age_spend_schedule": norm_spend_sched,
+                "enable_sepp": enable_sepp, "initial_trad_for_sepp": trad_bal,
+                "do_conversions": do_conversions, "current_year": effective_current_year,
+                "state_tax_rate": state_tax_rate, "taxable_basis_pct": taxable_basis_pct,
+                "inflation_rate": eff_inflation, "age_spend_schedule": norm_spend_sched,
                 "age_nontaxable_inflow_schedule": norm_nontax_sched,
                 "age_supplemental_income_schedule": norm_supp_sched,
-                "birth_year": actual_birth_year,
-                "spouse_birth_year": eff_spouse_birth_year,
-                "roth_fine_knee": eff_roth_knee,
-                "roth_fine_step": eff_roth_fine_step,
-                "extend_senior_bonus": extend_senior_bonus,
-                "primary_end_age": primary_end_age,
-                "spouse_end_age": spouse_end_age,
-                "initial_primary_sepp": initial_primary_sepp,
+                "birth_year": actual_birth_year, "spouse_birth_year": eff_spouse_birth_year,
+                "roth_fine_knee": eff_roth_knee, "roth_fine_step": eff_roth_fine_step,
+                "extend_senior_bonus": extend_senior_bonus, "primary_end_age": primary_end_age,
+                "spouse_end_age": spouse_end_age, "initial_primary_sepp": initial_primary_sepp,
                 "initial_spouse_sepp": initial_spouse_sepp,
                 "initial_primary_rmd_base": initial_primary_rmd_base,
                 "initial_younger_rmd_base": initial_younger_rmd_base,
                 "initial_primary_emp_rmd_base": initial_primary_emp_rmd_base,
                 "initial_younger_emp_rmd_base": initial_younger_emp_rmd_base,
-                "prior_2yr_magi": prior_2yr_magi,
-                "prior_1yr_magi": prior_1yr_magi,
-                "spending_policy": norm_policy,
-                "swr_adjustment": val_swr_adj,
-                "change_cap_upper": val_cap_up,
-                "change_cap_lower": val_cap_down,
-                "withdrawal_floor": val_floor,
-                "initial_total_balance": initial_total_balance,
-                "ss_pia_1": ss_pia_1,
-                "ss_pia_2": (ss_pia_2 if is_mfj else 0.0),
+                "prior_2yr_magi": prior_2yr_magi, "prior_1yr_magi": prior_1yr_magi,
+                "spending_policy": norm_policy, "swr_adjustment": val_swr_adj,
+                "change_cap_upper": val_cap_up, "change_cap_lower": val_cap_down,
+                "withdrawal_floor": val_floor, "initial_total_balance": initial_total_balance,
+                "ss_pia_1": ss_pia_1, "ss_pia_2": (ss_pia_2 if is_mfj else 0.0),
                 "age_qcd_schedule": norm_qcd_sched,
                 "primary_qcd_ineligible_share": primary_qcd_ineligible_share,
                 "younger_qcd_ineligible_share": younger_qcd_ineligible_share,
@@ -1069,42 +1060,29 @@ def run_tube_solve_withdrawal(
                 "initial_realized_ordinary_income_ytd": yr0_realized_ord_ytd,
                 "local_tax_rate": local_tax_rate,
                 "flat_state_tax_rate_override": flat_state_tax_rate_override,
-                "future_state": future_state,
-                "future_state_year": future_state_year,
-                "schedule_a": schedule_a,
-                "schedule_a_by_year": schedule_a_by_year,
+                "future_state": future_state, "future_state_year": future_state_year,
+                "schedule_a": schedule_a, "schedule_a_by_year": schedule_a_by_year,
                 "extend_salt_cap": extend_salt_cap,
                 "asset_location_mode": profile.asset_location_mode,
-                "w_stock": profile.w_stock,
-                "w_bond": profile.w_bond,
-                "w_cash": profile.w_cash,
-                "r_bond": profile.r_bond,
-                "r_cash": profile.r_cash,
-                "y_bond": profile.y_bond,
-                "y_cash": profile.y_cash,
+                "w_stock": profile.w_stock, "w_bond": profile.w_bond, "w_cash": profile.w_cash,
+                "r_bond": profile.r_bond, "r_cash": profile.r_cash,
+                "y_bond": profile.y_bond, "y_cash": profile.y_cash,
                 "y_stock_div": profile.y_stock_div,
-                "initial_roth_contrib_basis": eff_s1_roth_basis,
-                "user_timezone": user_timezone,
+                "initial_roth_contrib_basis": eff_s1_roth_basis, "user_timezone": user_timezone,
             }
 
             stage1_provider, ben4d_provider = get_registered_dp_tensor_cache_providers()
             ben4d_probe_kwargs: Optional[Dict[str, Any]] = (
                 {
-                    "year_specs": win_specs,
-                    "profile": profile,
+                    "year_specs": win_specs, "profile": profile,
                     "expiring_trad_specs": expiring_trad_specs,
-                    "init_trad_bal": trad_bal,
-                    "init_roth_bal": init_roth_plus_hsa,
-                    "init_cash_bal": cash_bal,
-                    "init_ben_balances": init_ben_bal_map,
-                    "init_rmd_bases": init_ben_rmd_base_map,
-                    "post_ben_age": post_ben_age,
-                    "grid_t_3d_max": cur_max_trad,
-                    "grid_r_3d_max": cur_max_roth,
-                    "grid_c_3d_max": cur_max_cash,
-                    "legacy_tax_rate": legacy_tax_rate,
-                    "roth_heir_factor": dp_roth_factor,
-                    "optimization_goal": eff_goal,
+                    "init_trad_bal": trad_bal, "init_roth_bal": init_roth_plus_hsa,
+                    "init_cash_bal": cash_bal, "init_ben_balances": init_ben_bal_map,
+                    "init_rmd_bases": init_ben_rmd_base_map, "post_ben_age": post_ben_age,
+                    "grid_t_3d_max": cur_max_trad, "grid_r_3d_max": cur_max_roth,
+                    "grid_c_3d_max": cur_max_cash, "legacy_tax_rate": legacy_tax_rate,
+                    "roth_heir_factor": dp_roth_factor, "optimization_goal": eff_goal,
+                    "retiree_eff_tax_rate": retiree_eff_tax_rate,
                     "taxable_basis_pct": taxable_basis_pct,
                     "initial_roth_contrib_basis": eff_s1_roth_basis,
                     "net_spend_by_year": net_spend_by_year_s2,
@@ -1149,6 +1127,8 @@ def run_tube_solve_withdrawal(
             grid_c = stage1["grid_cash"]
             value_tables = stage1["value_tables"]
             policy_tables = stage1["policy_tables"]
+            trad_spend_tables = stage1.get("trad_spend_tables", {})
+            preserve_stepup_tables = stage1.get("preserve_stepup_tables", {})
             trad_irmaa_rates_1d = stage1.get("trad_irmaa_tax_rate_1d", {})
             sepp_limit = exact_sepp_limit
 
@@ -1160,56 +1140,40 @@ def run_tube_solve_withdrawal(
                 elif win_specs:
                     if use_canonical_grid and ben4d_provider is not None:
                         win_4d, _ = ben4d_provider(
-                            dp_precision=active_tier,
-                            year_specs=win_specs,
-                            profile=profile,
+                            dp_precision=active_tier, year_specs=win_specs, profile=profile,
                             expiring_trad_specs=expiring_trad_specs,
-                            init_trad_bal=trad_bal,
-                            init_roth_bal=init_roth_plus_hsa,
-                            init_cash_bal=cash_bal,
-                            init_ben_balances=init_ben_bal_map,
+                            init_trad_bal=trad_bal, init_roth_bal=init_roth_plus_hsa,
+                            init_cash_bal=cash_bal, init_ben_balances=init_ben_bal_map,
                             init_rmd_bases=init_ben_rmd_base_map,
                             v_3d_post=value_tables.get(post_ben_age),
-                            grid_t_3d=grid_t,
-                            grid_r_3d=grid_r,
-                            grid_c_3d=grid_c,
+                            grid_t_3d=grid_t, grid_r_3d=grid_r, grid_c_3d=grid_c,
                             post_ben_age=post_ben_age,
                             stage1_cache_key=stage1.get("stage1_cache_key"),
-                            legacy_tax_rate=legacy_tax_rate,
-                            roth_heir_factor=dp_roth_factor,
+                            legacy_tax_rate=legacy_tax_rate, roth_heir_factor=dp_roth_factor,
                             optimization_goal=eff_goal,
+                            retiree_eff_tax_rate=retiree_eff_tax_rate,
                             taxable_basis_pct=taxable_basis_pct,
                             initial_roth_contrib_basis=eff_s1_roth_basis,
                             net_spend_by_year=net_spend_by_year_s2,
-                            cancel_check=cancel_check,
-                            emit_progress=emit_progress,
+                            cancel_check=cancel_check, emit_progress=emit_progress,
                         )
                     else:
                         win_4d = solve_beneficiary_window_4d(
-                            year_specs=win_specs,
-                            profile=profile,
+                            year_specs=win_specs, profile=profile,
                             expiring_trad_specs=expiring_trad_specs,
-                            init_trad_bal=trad_bal,
-                            init_roth_bal=init_roth_plus_hsa,
-                            init_cash_bal=cash_bal,
-                            init_ben_balances=init_ben_bal_map,
+                            init_trad_bal=trad_bal, init_roth_bal=init_roth_plus_hsa,
+                            init_cash_bal=cash_bal, init_ben_balances=init_ben_bal_map,
                             init_rmd_bases=init_ben_rmd_base_map,
                             v_3d_post=value_tables.get(post_ben_age),
-                            grid_t_3d=grid_t,
-                            grid_r_3d=grid_r,
-                            grid_c_3d=grid_c,
-                            legacy_tax_rate=legacy_tax_rate,
-                            roth_heir_factor=dp_roth_factor,
+                            grid_t_3d=grid_t, grid_r_3d=grid_r, grid_c_3d=grid_c,
+                            legacy_tax_rate=legacy_tax_rate, roth_heir_factor=dp_roth_factor,
                             optimization_goal=eff_goal,
+                            retiree_eff_tax_rate=retiree_eff_tax_rate,
                             taxable_basis_pct=taxable_basis_pct,
-                            n_t=n_t_4d,
-                            n_r=n_r_4d,
-                            n_c=n_c_4d,
-                            n_b=n_b_4d,
+                            n_t=n_t_4d, n_r=n_r_4d, n_c=n_c_4d, n_b=n_b_4d,
                             initial_roth_contrib_basis=eff_s1_roth_basis,
                             net_spend_by_year=net_spend_by_year_s2,
-                            cancel_check=cancel_check,
-                            emit_progress=emit_progress,
+                            cancel_check=cancel_check, emit_progress=emit_progress,
                         )
 
             prim_sepp = init_prim_sepp_eff
@@ -1239,6 +1203,8 @@ def run_tube_solve_withdrawal(
                     else scalar_real_return
                 )
 
+                # Intentional simplification (<1% impact): Stage 1 pools HSA onto R_grid while
+                # Stage 2 enforces exact qualified medical ceilings on AccountState.hsa_bal.
                 curr_roth_plus_hsa = acct_state.roth_bal + acct_state.hsa_bal
                 if (
                     acct_state.trad_bal > (cur_max_trad + MARGIN)
@@ -1401,6 +1367,10 @@ def run_tube_solve_withdrawal(
                     and sp_sepp.is_in_lock_in(owner_age_y_now)
                 )
                 all_locked_now = bool(prim_locked_now and (not is_mfj or sp_locked_now))
+                pen_p_now = ROTH_PENALTY_FREE_AGE if not prim_alive_now else owner_age_p_now
+                pen_y_now = (
+                    ROTH_PENALTY_FREE_AGE if (is_mfj and not sp_alive_now) else owner_age_y_now
+                )
                 both_under_60_now = owner_age_p_now < ROTH_PENALTY_FREE_AGE and (
                     not is_mfj or owner_age_y_now < ROTH_PENALTY_FREE_AGE
                 )
@@ -1410,6 +1380,56 @@ def run_tube_solve_withdrawal(
                     and (not all_locked_now)
                     and acct_state.trad_bal > 1e-2
                     and (acct_state.taxable_bal > 1e-2 or acct_state.roth_bal > 1e-2)
+                )
+                post60_p_ok_now = (pen_p_now >= ROTH_PENALTY_FREE_AGE) and (not prim_locked_now)
+                post60_y_ok_now = (
+                    is_mfj and (pen_y_now >= ROTH_PENALTY_FREE_AGE) and (not sp_locked_now)
+                )
+                any_post60_owner_now = (pen_p_now >= ROTH_PENALTY_FREE_AGE) or (
+                    is_mfj and not is_survivor_now and pen_y_now >= ROTH_PENALTY_FREE_AGE
+                )
+                grown_tax_now = max(
+                    0.0,
+                    acct_state.taxable_bal * (1.0 + baseline_row.r_taxable)
+                    + zero_conv_inputs.nontaxable_inflow,
+                )
+                grown_bas_now = (
+                    acct_state.taxable_basis
+                    + baseline_row.taxable_interest
+                    + baseline_row.taxable_qualified_dividends
+                    + zero_conv_inputs.nontaxable_inflow
+                )
+                actual_gf_now = (
+                    max(0.0, 1.0 - min(1.0, grown_bas_now / grown_tax_now))
+                    if grown_tax_now > 1.0
+                    else 0.0
+                )
+                act_st_now, _ = resolve_active_state_for_year(
+                    base_state=profile.state,
+                    future_state=future_state,
+                    future_state_year=future_state_year,
+                    tax_year=cal_year,
+                )
+                top_st_cg_now = resolve_state_top_ltcg_rate(act_st_now, eff_fs_now, profile)
+                has_appreciated_taxable_now = bool(
+                    is_heirs_goal
+                    and do_conversions
+                    and any_post60_owner_now
+                    and grown_tax_now > 1.0
+                    and (actual_gf_now * (0.238 + top_st_cg_now) > 0.85 * max(0.0, dp_roth_factor - 1.0))
+                )
+                can_post60_trad_spend_now = bool(
+                    has_appreciated_taxable_now
+                    and (post60_p_ok_now or post60_y_ok_now)
+                    and acct_state.trad_bal > 1.0
+                )
+                can_preserve_stepup_now = bool(
+                    has_appreciated_taxable_now
+                    and (
+                        acct_state.roth_bal > 1.0
+                        or acct_state.ben_roth_bal > 1.0
+                        or can_post60_trad_spend_now
+                    )
                 )
 
                 rem_exp_ben_now = (
@@ -1428,7 +1448,10 @@ def run_tube_solve_withdrawal(
                 )
 
                 if (not do_conversions and not active_ben_opt) or (
-                    max_conv <= 1e-2 and not can_ration_bridge and not active_ben_opt
+                    max_conv <= 1e-2
+                    and not can_ration_bridge
+                    and not active_ben_opt
+                    and not can_preserve_stepup_now
                 ):
                     base_roth_plus_hsa = baseline_state.roth_bal + baseline_state.hsa_bal
                     if (
@@ -1503,36 +1526,26 @@ def run_tube_solve_withdrawal(
                     + baseline_row.taxable_qualified_dividends
                 )
                 statutory_cliff_magis = generate_backward_magi_candidates(
-                    age=stat_age_now,
-                    trad_grown=trad_grown_now,
-                    cash_growth=tax_int_now,
+                    age=stat_age_now, trad_grown=trad_grown_now, cash_growth=tax_int_now,
                     ss_this_year=zero_conv_inputs.ss_income,
-                    supplemental_income=zero_conv_inputs.supplemental_income
-                    + zero_conv_inputs.realized_ordinary_income_ytd,
-                    forced_rmd=baseline_row.forced_rmd,
-                    target_spend=zero_conv_inputs.target_spend,
-                    filing_status=eff_fs_now,
-                    household_size=eff_hh_now,
-                    state=profile.state,
+                    supplemental_income=zero_conv_inputs.supplemental_income + zero_conv_inputs.realized_ordinary_income_ytd,
+                    forced_rmd=baseline_row.forced_rmd, target_spend=zero_conv_inputs.target_spend,
+                    filing_status=eff_fs_now, household_size=eff_hh_now, state=profile.state,
                     avoid_medicaid=avoid_medicaid_for_non_seniors,
                     spouse_age_diff=eff_spouse_age_diff if not is_survivor_now else 0,
-                    market_premium=market_premium,
-                    tax_year=cal_year,
-                    extend_senior_bonus=extend_senior_bonus,
-                    irmaa_lookback_seniors=n_seniors_t2,
-                    irmaa_lookback_filing_status=eff_fs_t2,
-                    max_ltcg=max_ltcg_now,
-                    inflation_rate=eff_inflation,
-                    local_tax_rate=local_tax_rate,
+                    market_premium=market_premium, tax_year=cal_year, extend_senior_bonus=extend_senior_bonus,
+                    irmaa_lookback_seniors=n_seniors_t2, irmaa_lookback_filing_status=eff_fs_t2,
+                    max_ltcg=max_ltcg_now, inflation_rate=eff_inflation, local_tax_rate=local_tax_rate,
                     flat_state_tax_rate_override=flat_state_tax_rate_override,
-                    future_state=future_state,
-                    future_state_year=future_state_year,
-                    schedule_a=profile.schedule_a_for_year(cal_year),
-                    extend_salt_cap=extend_salt_cap,
+                    future_state=future_state, future_state_year=future_state_year,
+                    schedule_a=profile.schedule_a_for_year(cal_year), extend_salt_cap=extend_salt_cap,
                 )
 
-                # Candidate triples `(planned_conversion, planned_trad_withdrawal, planned_ben_trad_withdrawal)`
-                cand_actions: List[Tuple[float, float, float]] = [(0.0, 0.0, 0.0)]
+                # Candidate 4-tuples `(conv, tw, ben_vol, preserve_stepup)`
+                cand_actions: List[Tuple[float, float, float, bool]] = [(0.0, 0.0, 0.0, False)]
+                pre_eval_actions: Dict[
+                    Tuple[float, float, float, bool], Tuple[AccountState, AnnualTrajectoryRow]
+                ] = {(0.0, 0.0, 0.0, False): (baseline_state, baseline_row)}
                 direct_fed_ord_convs: List[float] = []
                 yr_sched_a_now = profile.schedule_a_for_year(cal_year)
                 if (
@@ -1558,12 +1571,8 @@ def run_tube_solve_withdrawal(
                     )
                     sr_bonus_now = (
                         calculate_senior_bonus(
-                            0.0,
-                            eff_fs_now,
-                            eff_sr_fed_now,
-                            tax_year=cal_year,
-                            extend_senior_bonus=extend_senior_bonus,
-                            inflation_rate=eff_inflation,
+                            0.0, eff_fs_now, eff_sr_fed_now, tax_year=cal_year,
+                            extend_senior_bonus=extend_senior_bonus, inflation_rate=eff_inflation,
                         )
                         if eff_sr_fed_now > 0
                         else 0.0
@@ -1582,29 +1591,107 @@ def run_tube_solve_withdrawal(
                                     if 0.0 < c_br <= max_conv:
                                         direct_fed_ord_convs.append(c_br)
 
+                def _collect_solvent_convs(
+                    max_c_lim: float, base_in_c: YearCashFlowInputs, base_rw_c: AnnualTrajectoryRow,
+                    tw_tag: float, ps_tag: bool, include_corridor: bool, extra_seeds: Tuple[float, ...] = (),
+                ) -> List[float]:
+                    mc_st, mc_rw = execute_annual_decumulation_step(
+                        acct_state, replace(base_in_c, planned_conversion=max_c_lim), profile
+                    )
+                    if mc_rw.depleted:
+                        paid_nt = (
+                            mc_rw.paid_from_inflow + mc_rw.paid_hsa_med + mc_rw.paid_taxable
+                            + mc_rw.paid_roth + mc_rw.paid_ben_extra
+                        )
+                        c_solv = max(0.0, max_c_lim - max(0.0, mc_rw.total_friction - paid_nt - mc_rw.paid_trad) - 0.05)
+                        if c_solv <= 1e-2:
+                            return [0.0]
+                        if c_solv < max_c_lim - 1e-2:
+                            mc_st, mc_rw = execute_annual_decumulation_step(
+                                acct_state, replace(base_in_c, planned_conversion=c_solv), profile
+                            )
+                    if mc_rw.depleted:
+                        eff_mc, ceil_m = max(1e-2, c_solv), float("inf")
+                    else:
+                        eff_mc = min(max_c_lim, mc_rw.actual_conversion)
+                        mc_r2 = round(eff_mc, 2)
+                        if abs(mc_r2 - eff_mc) <= 1e-4:
+                            pre_eval_actions[(mc_r2, tw_tag, 0.0, ps_tag)] = (mc_st, mc_rw)
+                        if eff_mc <= 1e-2:
+                            return [0.0]
+                        ceil_m = mc_rw.magi
+                    macro_c = (
+                        round(eff_mc, 4) if (not mc_rw.depleted and macro_magi >= ceil_m - 1e-3)
+                        else _map_target_magi_core(
+                            macro_magi, acct_state, base_in_c, profile, baseline_row=base_rw_c,
+                            enforce_penalty_free_age=False, max_conv_override=eff_mc, fast_stepup_secant=ps_tag,
+                        )[0]
+                    )
+                    out_c: List[float] = [0.0, round(min(eff_mc, macro_c), 2)]
+                    for s_c in extra_seeds:
+                        if 0.0 < s_c <= eff_mc + 1e-2:
+                            out_c.append(min(round(eff_mc, 4), s_c))
+                    if include_corridor and eff_corridor_step_size > 0.0:
+                        c_lo, c_hi = max(0.0, macro_c - eff_corridor_half_width), min(eff_mc, macro_c + eff_corridor_half_width)
+                        if c_hi >= c_lo:
+                            out_c.extend(
+                                round(float(c), 2)
+                                for c in np.arange(c_lo, c_hi + eff_corridor_step_size, eff_corridor_step_size)
+                                if 0.0 <= c <= eff_mc + 1e-2
+                            )
+                    can_analytic_ps = bool(
+                        ps_tag and stat_age_now >= SENIOR_AGE
+                        and acct_state.roth_contrib_basis is None and not acct_state.unseasoned_conversions
+                        and (base_rw_c.w_taxable + base_rw_c.paid_taxable) <= 1e-6
+                    )
+                    rem_pf_r_ps = max(0.0, acct_state.roth_bal * (1.0 + base_rw_c.r_roth) - base_rw_c.w_roth) if can_analytic_ps else 0.0
+                    non_ss_ps0 = base_rw_c.magi - base_rw_c.taxable_ss
+                    prev_cm, prev_mm = 0.0, base_rw_c.magi
+                    for cliff_magi in statutory_cliff_magis:
+                        if cliff_magi <= base_rw_c.magi + 1.0:
+                            continue
+                        if cliff_magi >= ceil_m - 1e-3:
+                            out_c.append(round(eff_mc, 4))
+                            break
+                        used_analytic = False
+                        if can_analytic_ps:
+                            t_ns_ps = (
+                                invert_post65_magi_to_non_ss_income(
+                                    cliff_magi - 1e-4, base_rw_c.ss_income, eff_fs_now,
+                                    tax_year=cal_year, inflation_rate=eff_inflation,
+                                )
+                                if base_rw_c.ss_income > 0.0 else (cliff_magi - 1e-4)
+                            )
+                            raw_c_ps = min(eff_mc, max(0.0, t_ns_ps - non_ss_ps0))
+                            if rem_pf_r_ps > (base_rw_c.total_friction + 0.55 * raw_c_ps + 5_000.0):
+                                cm = round(raw_c_ps, 4)
+                                prev_cm, prev_mm, used_analytic = cm, (cliff_magi - 1e-4), True
+                        if not used_analytic:
+                            cm, cm_m = _map_target_magi_core(
+                                cliff_magi, acct_state, base_in_c, profile, baseline_row=base_rw_c,
+                                enforce_penalty_free_age=False, max_conv_override=eff_mc, fast_stepup_secant=ps_tag,
+                                lo_bound=(prev_cm if ps_tag else 0.0), lo_magi=(prev_mm if ps_tag else None),
+                            )
+                            if ps_tag and cm > prev_cm + 1e-3 and cm_m <= cliff_magi:
+                                prev_cm, prev_mm = cm, cm_m
+                        if 0.0 < cm <= eff_mc + 1e-2:
+                            out_c.append(min(round(eff_mc, 4), cm))
+                    return out_c
+
                 if active_ben_opt and win_4d is not None:
                     cur_exp_ben_bal = sum(
-                        bal
-                        for aid, bal in acct_state.beneficiary_balances
-                        if aid in expiring_trad_ids
+                        bal for aid, bal in acct_state.beneficiary_balances if aid in expiring_trad_ids
                     )
                     macro_ben_vol = quadrilinear_interpolate_4d(
-                        grid_t=win_4d.grid_t,
-                        grid_r=win_4d.grid_r,
-                        grid_c=win_4d.grid_c,
-                        grid_b=win_4d.grid_b,
-                        values_4d=win_4d.policy_ben_vol_tables[cal_year],
-                        q_t=acct_state.trad_bal,
-                        q_r=curr_roth_plus_hsa,
-                        q_c=acct_state.taxable_bal,
-                        q_b=cur_exp_ben_bal,
+                        grid_t=win_4d.grid_t, grid_r=win_4d.grid_r, grid_c=win_4d.grid_c,
+                        grid_b=win_4d.grid_b, values_4d=win_4d.policy_ben_vol_tables[cal_year],
+                        q_t=acct_state.trad_bal, q_r=curr_roth_plus_hsa,
+                        q_c=acct_state.taxable_bal, q_b=cur_exp_ben_bal,
                     )
                     macro_ben_vol = max(0.0, min(rem_exp_ben_now, macro_ben_vol))
                     yrs_left_win = max(1, win_4d.max_ben_final_year - cal_year + 1)
                     ben_vol_cands = [
-                        0.0,
-                        round(macro_ben_vol, 2),
-                        round(rem_exp_ben_now, 2),
+                        0.0, round(macro_ben_vol, 2), round(rem_exp_ben_now, 2),
                         round(rem_exp_ben_now / yrs_left_win, 2),
                         round(rem_exp_ben_now * 0.25, 2),
                         round(rem_exp_ben_now * 0.50, 2),
@@ -1622,41 +1709,30 @@ def run_tube_solve_withdrawal(
                     for cliff_magi in statutory_cliff_magis:
                         if cliff_magi > baseline_row.magi + 1.0:
                             bv_mapped = _map_magi_to_planned_ben_vol(
-                                cliff_magi,
-                                rem_exp_ben_now,
-                                acct_state,
-                                zero_conv_inputs,
-                                profile,
-                                baseline_row,
+                                cliff_magi, rem_exp_ben_now, acct_state,
+                                zero_conv_inputs, profile, baseline_row,
                             )
                             if 0.0 < bv_mapped <= rem_exp_ben_now:
                                 ben_vol_cands.append(bv_mapped)
                     unique_bvs = sorted(set(ben_vol_cands))
-                    cand_actions.extend((0.0, 0.0, bv) for bv in unique_bvs)
+                    cand_actions.extend((0.0, 0.0, bv, False) for bv in unique_bvs)
+                    if can_preserve_stepup_now:
+                        cand_actions.extend((0.0, 0.0, bv, True) for bv in unique_bvs)
 
                     if max_conv > 1e-2 and do_conversions:
                         macro_conv_4d = quadrilinear_interpolate_4d(
-                            grid_t=win_4d.grid_t,
-                            grid_r=win_4d.grid_r,
-                            grid_c=win_4d.grid_c,
-                            grid_b=win_4d.grid_b,
-                            values_4d=win_4d.policy_conv_tables[cal_year],
-                            q_t=acct_state.trad_bal,
-                            q_r=curr_roth_plus_hsa,
-                            q_c=acct_state.taxable_bal,
-                            q_b=cur_exp_ben_bal,
+                            grid_t=win_4d.grid_t, grid_r=win_4d.grid_r, grid_c=win_4d.grid_c,
+                            grid_b=win_4d.grid_b, values_4d=win_4d.policy_conv_tables[cal_year],
+                            q_t=acct_state.trad_bal, q_r=curr_roth_plus_hsa,
+                            q_c=acct_state.taxable_bal, q_b=cur_exp_ben_bal,
                         )
                         key_convs = [0.0, round(max(0.0, min(max_conv, macro_conv_4d)), 2)]
                         key_convs.extend(direct_fed_ord_convs)
                         for cliff_magi in statutory_cliff_magis:
                             if cliff_magi > baseline_row.magi + 1.0:
                                 c_mapped = map_target_magi_to_planned_conversion(
-                                    cliff_magi,
-                                    acct_state,
-                                    zero_conv_inputs,
-                                    profile,
-                                    baseline_row=baseline_row,
-                                    enforce_penalty_free_age=False,
+                                    cliff_magi, acct_state, zero_conv_inputs, profile,
+                                    baseline_row=baseline_row, enforce_penalty_free_age=False,
                                 )
                                 if 0.0 < c_mapped <= max_conv:
                                     key_convs.append(c_mapped)
@@ -1667,46 +1743,17 @@ def run_tube_solve_withdrawal(
                             if c_val <= 1e-2:
                                 continue
                             for bv_k in key_bvs_for_conv:
-                                cand_actions.append((c_val, 0.0, bv_k))
+                                cand_actions.append((c_val, 0.0, bv_k, False))
+                                if can_preserve_stepup_now:
+                                    cand_actions.append((c_val, 0.0, bv_k, True))
                 elif max_conv > 1e-2:
-                    macro_conv = map_target_magi_to_planned_conversion(
-                        macro_magi,
-                        acct_state,
-                        zero_conv_inputs,
-                        profile,
-                        baseline_row=baseline_row,
-                        enforce_penalty_free_age=False,
+                    cand_convs = _collect_solvent_convs(
+                        max_conv, zero_conv_inputs, baseline_row, 0.0, False,
+                        include_corridor=True, extra_seeds=tuple(direct_fed_ord_convs),
                     )
-                    conv_lo = max(0.0, macro_conv - eff_corridor_half_width)
-                    conv_hi = min(max_conv, macro_conv + eff_corridor_half_width)
-                    cand_convs = [0.0, round(macro_conv, 2), round(max_conv, 2)]
-                    cand_convs.extend(direct_fed_ord_convs)
-                    if eff_corridor_step_size > 0.0 and conv_hi >= conv_lo:
-                        cand_convs.extend(
-                            round(float(c), 2)
-                            for c in np.arange(
-                                conv_lo, conv_hi + eff_corridor_step_size, eff_corridor_step_size
-                            )
-                            if 0.0 <= c <= max_conv
-                        )
-                    for cliff_magi in statutory_cliff_magis:
-                        if cliff_magi > baseline_row.magi + 1.0:
-                            c_mapped = map_target_magi_to_planned_conversion(
-                                cliff_magi,
-                                acct_state,
-                                zero_conv_inputs,
-                                profile,
-                                baseline_row=baseline_row,
-                                enforce_penalty_free_age=False,
-                            )
-                            if 0.0 < c_mapped <= max_conv:
-                                cand_convs.append(c_mapped)
-                    cand_actions.extend((c_val, 0.0, 0.0) for c_val in set(cand_convs))
+                    cand_actions.extend((c_val, 0.0, 0.0, False) for c_val in set(cand_convs))
 
                 if can_ration_bridge and not (active_ben_opt and win_4d is not None):
-                    # Pre-60 Bridge Rationing: blend Traditional draws with Taxable/Roth
-                    # to target ACA §36B cliffs without unseasoned Roth conversions (capped at
-                    # `sepp_limit` when IRS Rule 72(t) SEPP is active so SEPP compliance is preserved).
                     trad_bridge_ceiling = (
                         min(
                             trad_grown_now,
@@ -1722,17 +1769,14 @@ def run_tube_solve_withdrawal(
                         hi_w = min(trad_bridge_ceiling, max(0.0, target_m))
                         if hi_w <= 1e-4:
                             return 0.0
-                        lo_w = 0.0
-                        best_w = 0.0
+                        lo_w, best_w = 0.0, 0.0
                         for _ in range(25):
                             if (hi_w - lo_w) <= 1e-3:
                                 break
                             mid_w = 0.5 * (lo_w + hi_w)
                             mid_in = replace(
-                                zero_conv_inputs,
-                                planned_conversion=0.0,
-                                planned_trad_withdrawal=mid_w,
-                                planned_ben_trad_withdrawal=0.0,
+                                zero_conv_inputs, planned_conversion=0.0,
+                                planned_trad_withdrawal=mid_w, planned_ben_trad_withdrawal=0.0,
                             )
                             _, mid_row = execute_annual_decumulation_step(
                                 acct_state, mid_in, profile
@@ -1765,7 +1809,91 @@ def run_tube_solve_withdrawal(
                             w_mapped = _map_magi_to_bridge_trad(cliff_magi)
                             if 0.0 < w_mapped <= trad_bridge_ceiling:
                                 cand_tws.append(w_mapped)
-                    cand_actions.extend((0.0, w_val, 0.0) for w_val in set(cand_tws))
+                    cand_actions.extend((0.0, w_val, 0.0, False) for w_val in set(cand_tws))
+
+                if can_preserve_stepup_now:
+                    stepup_zero_inputs = replace(
+                        zero_conv_inputs, preserve_taxable_for_stepup=True
+                    )
+                    stepup_state_0, stepup_row_0 = execute_annual_decumulation_step(
+                        acct_state, stepup_zero_inputs, profile
+                    )
+                    cand_actions.append((0.0, 0.0, 0.0, True))
+                    pre_eval_actions[(0.0, 0.0, 0.0, True)] = (stepup_state_0, stepup_row_0)
+                    if not stepup_row_0.depleted:
+                        has_roth_stepup_now = (acct_state.roth_bal > 1.0 or acct_state.ben_roth_bal > 1.0)
+                        max_conv_ps = (
+                            _compute_convertible_trad_ceiling(
+                                acct_state, stepup_zero_inputs, profile, stepup_row_0,
+                                enforce_penalty_free_age=False,
+                            )
+                            if has_roth_stepup_now
+                            else 0.0
+                        )
+                        if max_conv_ps > 1e-2 and not (active_ben_opt and win_4d is not None):
+                            ps_pref = (
+                                trilinear_interpolate_3d(
+                                    grid_t, grid_r, grid_c, preserve_stepup_tables[age],
+                                    acct_state.trad_bal, curr_roth_plus_hsa, acct_state.taxable_bal,
+                                )
+                                if age in preserve_stepup_tables
+                                else 0.0
+                            )
+                            ps_convs = _collect_solvent_convs(
+                                max_conv_ps, stepup_zero_inputs, stepup_row_0, 0.0, True,
+                                include_corridor=(ps_pref >= 0.20),
+                            )
+                            cand_actions.extend((c_ps, 0.0, 0.0, True) for c_ps in set(ps_convs))
+
+                        avail_post60_extra = (
+                            _compute_convertible_trad_ceiling(
+                                acct_state, stepup_zero_inputs, profile, stepup_row_0,
+                                enforce_penalty_free_age=True,
+                            )
+                            if can_post60_trad_spend_now
+                            else 0.0
+                        )
+                        s1_tw_hint = (
+                            trilinear_interpolate_3d(
+                                grid_t, grid_r, grid_c, trad_spend_tables[age],
+                                acct_state.trad_bal, curr_roth_plus_hsa, acct_state.taxable_bal,
+                            )
+                            if age in trad_spend_tables
+                            else None
+                        )
+                        dedup_tw, cover_set = build_stage2_post60_stepup_pivots(
+                            acct_state=acct_state,
+                            stepup_zero_inputs=stepup_zero_inputs,
+                            stepup_row_0=stepup_row_0,
+                            profile=profile,
+                            avail_post60_extra=avail_post60_extra,
+                            s1_tw_hint=s1_tw_hint,
+                            statutory_cliff_magis=statutory_cliff_magis,
+                            pre_eval_actions=pre_eval_actions,
+                            eval_step_fn=execute_annual_decumulation_step,
+                            eval_step_once_fn=execute_annual_decumulation_step_once,
+                            do_conversions=bool(do_conversions),
+                        )
+                        for tw_p in dedup_tw:
+                            cand_actions.append((0.0, tw_p, 0.0, True))
+                            tw_in = replace(stepup_zero_inputs, planned_trad_withdrawal=tw_p)
+                            cached_tw = pre_eval_actions.get((0.0, tw_p, 0.0, True))
+                            if cached_tw is None:
+                                tw_st, tw_rw = execute_annual_decumulation_step(acct_state, tw_in, profile)
+                                pre_eval_actions[(0.0, tw_p, 0.0, True)] = (tw_st, tw_rw)
+                            else:
+                                tw_st, tw_rw = cached_tw
+                            if tw_p in cover_set and not tw_rw.depleted:
+                                max_c_tw = _compute_convertible_trad_ceiling(
+                                    acct_state, tw_in, profile, tw_rw, enforce_penalty_free_age=False,
+                                )
+                                if max_c_tw > 1.0:
+                                    tw_convs = _collect_solvent_convs(
+                                        max_c_tw, tw_in, tw_rw, tw_p, True, include_corridor=False,
+                                    )
+                                    cand_actions.extend(
+                                        (cm_tw, tw_p, 0.0, True) for cm_tw in set(tw_convs) if cm_tw > 1.0
+                                    )
 
                 unique_actions = sorted(set(cand_actions))
                 v_next = value_tables[age + 1]
@@ -1804,10 +1932,6 @@ def run_tube_solve_withdrawal(
                     win_4d is not None and (cal_year + 1) in win_4d.v_4d_tables
                 )
 
-                pen_p_now = ROTH_PENALTY_FREE_AGE if not prim_alive_now else owner_age_p_now
-                pen_y_now = (
-                    ROTH_PENALTY_FREE_AGE if (is_mfj and not sp_alive_now) else owner_age_y_now
-                )
                 max_pen_age_now = (
                     max(pen_p_now, pen_y_now) if (is_mfj and not is_survivor_now) else pen_p_now
                 )
@@ -1824,18 +1948,23 @@ def run_tube_solve_withdrawal(
                     else 0
                 )
 
-                for conv_cand, tw_cand, bv_cand in unique_actions:
-                    if conv_cand <= 1e-6 and tw_cand <= 1e-6 and bv_cand <= 1e-6:
-                        cand_state, cand_row = baseline_state, baseline_row
+                for action_4 in unique_actions:
+                    conv_cand, tw_cand, bv_cand, ps_cand = action_4
+                    cached_pair = pre_eval_actions.get(action_4)
+                    if cached_pair is not None:
+                        cand_state, cand_row = cached_pair
                     else:
                         cand_inputs = replace(
                             zero_conv_inputs,
                             planned_conversion=conv_cand,
                             planned_trad_withdrawal=tw_cand,
                             planned_ben_trad_withdrawal=bv_cand,
+                            preserve_taxable_for_stepup=ps_cand,
                         )
-                        cand_state, cand_row = execute_annual_decumulation_step(
-                            acct_state, cand_inputs, profile
+                        cand_state, cand_row = (
+                            execute_annual_decumulation_step_once(acct_state, cand_inputs, profile)
+                            if (conv_cand > 0.0 and bv_cand == 0.0)
+                            else execute_annual_decumulation_step(acct_state, cand_inputs, profile)
                         )
 
                     if cand_row.depleted:
@@ -1871,6 +2000,8 @@ def run_tube_solve_withdrawal(
                                 dp_trad_tax_rate,
                                 dp_roth_factor,
                                 is_mfj=is_mfj,
+                                progressive_heir_tax=(not is_self_goal),
+                                include_estate_tax=(False if is_self_goal else None),
                             )
                         )
                     else:
@@ -1984,16 +2115,19 @@ def run_tube_solve_withdrawal(
                         else:
                             score = (
                                 trilinear_interpolate_3d(
-                                    grid_trad=grid_t,
-                                    grid_roth=grid_r,
-                                    grid_cash=grid_c,
-                                    values_3d=v_next,
-                                    q_trad=eff_t,
-                                    q_roth=eff_r,
-                                    q_cash=eff_c,
+                                    grid_trad=grid_t, grid_roth=grid_r, grid_cash=grid_c,
+                                    values_3d=v_next, q_trad=eff_t, q_roth=eff_r, q_cash=eff_c,
                                 )
                                 - comp_rem * irmaa_unfunded
                             )
+                        if cand_state.ben_roth_bal > 1e-2:
+                            rem_y_br = max(0, final_age - 1 - age)
+                            g_br, fin_cal_yr = max(0.0, 1.0 + scalar_real_return) ** rem_y_br, cal_year + rem_y_br
+                            br_specs = {s.account_id: s for s in profile.beneficiary_specs if s.tax_type == ACCOUNT_TYPE_ROTH}
+                            for b_aid, b_bal in cand_state.beneficiary_balances:
+                                b_sp = br_specs.get(b_aid)
+                                if b_sp is not None and b_bal > 1e-2:
+                                    score += b_bal * g_br * (dp_roth_factor if (b_sp.final_year is None or b_sp.final_year > fin_cal_yr) else 1.0)
 
                     if use_dynamic_guardrails:
                         spend_comp_rem = max(0.0, 1.0 + scalar_real_return) ** (
@@ -2054,96 +2188,10 @@ def run_tube_solve_withdrawal(
                 and total_wealth_with_nontax > 0.0
                 and ((final_age - retirement_age) >= 1 or has_expiring_ben_trad)
             ):
-                naive_res = simulate_naive_bridge_withdrawal(
-                    trad_bal=trad_bal,
-                    roth_bal=roth_bal,
-                    cash_bal=cash_bal,
-                    target_spend=target_spend,
-                    retirement_age=retirement_age,
-                    final_age=final_age,
-                    real_return=scalar_real_return,
-                    filing_status=norm_fs,
-                    state=profile.state,
-                    household_size=household_size,
-                    market_premium=market_premium,
-                    cash_percent_cash=cash_percent_cash,
-                    taxable_interest_yield_rate=taxable_interest_yield_rate,
-                    avoid_medicaid=avoid_medicaid_for_non_seniors,
-                    spouse_age_diff=eff_spouse_age_diff,
-                    younger_spouse_trad_share=eff_younger_trad_share,
-                    supplemental_income=supplemental_income,
-                    supplemental_income_start_age=supplemental_income_start_age,
-                    supplemental_income_end_age=supplemental_income_end_age,
-                    ss_benefit=ss_benefit,
-                    ss_benefit_start_age=ss_benefit_start_age,
-                    spouse_ss_benefit=eff_spouse_ss_benefit,
-                    spouse_ss_start_age=eff_spouse_ss_start_age,
-                    state_tax_rate=state_tax_rate,
-                    current_year=effective_current_year,
-                    enable_sepp=enable_sepp,
-                    sepp_limit=sepp_limit,
-                    taxable_basis_pct=taxable_basis_pct,
-                    inflation_rate=eff_inflation,
-                    age_spend_schedule=norm_spend_sched,
-                    age_nontaxable_inflow_schedule=norm_nontax_sched,
-                    age_supplemental_income_schedule=norm_supp_sched,
-                    prior_2yr_magi=prior_2yr_magi,
-                    prior_1yr_magi=prior_1yr_magi,
-                    birth_year=actual_birth_year,
-                    spouse_birth_year=eff_spouse_birth_year,
-                    extend_senior_bonus=extend_senior_bonus,
-                    primary_end_age=primary_end_age,
-                    spouse_end_age=spouse_end_age,
-                    initial_primary_sepp=initial_primary_sepp,
-                    initial_spouse_sepp=initial_spouse_sepp,
-                    initial_primary_rmd_base=initial_primary_rmd_base,
-                    initial_younger_rmd_base=initial_younger_rmd_base,
-                    initial_primary_emp_rmd_base=initial_primary_emp_rmd_base,
-                    initial_younger_emp_rmd_base=initial_younger_emp_rmd_base,
-                    spending_policy=norm_policy,
-                    swr_adjustment=val_swr_adj,
-                    change_cap_upper=val_cap_up,
-                    change_cap_lower=val_cap_down,
-                    withdrawal_floor=val_floor,
-                    beneficiary_specs=beneficiary_specs,
-                    initial_ben_balances=initial_ben_balances,
-                    initial_ben_rmd_bases=initial_ben_rmd_bases,
-                    ss_pia_1=ss_pia_1,
-                    ss_pia_2=(ss_pia_2 if is_mfj else 0.0),
-                    age_qcd_schedule=norm_qcd_sched,
-                    primary_qcd_ineligible_share=primary_qcd_ineligible_share,
-                    younger_qcd_ineligible_share=younger_qcd_ineligible_share,
-                    initial_primary_qcd_ytd=initial_primary_qcd_ytd,
-                    initial_younger_qcd_ytd=initial_younger_qcd_ytd,
-                    initial_primary_rmd_ytd=initial_primary_rmd_ytd,
-                    initial_younger_rmd_ytd=initial_younger_rmd_ytd,
-                    initial_primary_emp_rmd_ytd=initial_primary_emp_rmd_ytd,
-                    initial_younger_emp_rmd_ytd=initial_younger_emp_rmd_ytd,
-                    initial_primary_roth_converted_ytd=initial_primary_roth_converted_ytd,
-                    initial_younger_roth_converted_ytd=initial_younger_roth_converted_ytd,
-                    initial_primary_sepp_ytd=initial_primary_sepp_ytd,
-                    initial_younger_sepp_ytd=initial_younger_sepp_ytd,
-                    primary_is_person_2=primary_is_person_2,
-                    local_tax_rate=local_tax_rate,
-                    flat_state_tax_rate_override=flat_state_tax_rate_override,
-                    future_state=future_state,
-                    future_state_year=future_state_year,
-                    schedule_a=schedule_a,
-                    schedule_a_by_year=schedule_a_by_year,
-                    extend_salt_cap=extend_salt_cap,
-                    asset_location_mode=profile.asset_location_mode,
-                    w_stock=profile.w_stock,
-                    w_bond=profile.w_bond,
-                    w_cash=profile.w_cash,
-                    r_bond=profile.r_bond,
-                    r_cash=profile.r_cash,
-                    y_bond=profile.y_bond,
-                    y_cash=profile.y_cash,
-                    y_stock_div=profile.y_stock_div,
-                    initial_roth_contrib_basis=initial_roth_contrib_basis,
-                    initial_unseasoned_conversions=initial_unseasoned_conversions,
-                    initial_hsa_bal=initial_hsa_bal,
-                    age_medical_spend_schedule=norm_med_sched,
+                naive_res = (
+                    precomputed_naive_res
+                    if precomputed_naive_res is not None
+                    else _run_naive_baseline(sepp_limit)
                 )
                 if naive_res and len(naive_res) == len(results):
                     last_opt = results[-1]
@@ -2156,6 +2204,8 @@ def run_tube_solve_withdrawal(
                             dp_trad_tax_rate,
                             dp_roth_factor,
                             is_mfj=is_mfj,
+                            progressive_heir_tax=(not is_self_goal),
+                            include_estate_tax=(False if is_self_goal else None),
                         )
                     )
                     naive_net = float(
@@ -2166,6 +2216,8 @@ def run_tube_solve_withdrawal(
                             dp_trad_tax_rate,
                             dp_roth_factor,
                             is_mfj=is_mfj,
+                            progressive_heir_tax=(not is_self_goal),
+                            include_estate_tax=(False if is_self_goal else None),
                         )
                     )
                     opt_depleted = any(r.depleted for r in results)

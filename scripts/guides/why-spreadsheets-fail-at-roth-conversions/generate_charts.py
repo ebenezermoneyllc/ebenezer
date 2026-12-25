@@ -517,7 +517,7 @@ def build_charts(end_date: Optional[str] = None) -> Dict[str, Dict[str, Any]]:
 
     chart_wealth = {
         "title": "After-Tax Portfolio Value Trajectory Through Age 95",
-        "subtitle": "Valuing remaining Traditional balances net of 24% heir tax and Roth balances with 10-year tax-free compounding (log scale)",
+        "subtitle": "Valuing remaining Traditional balances net of progressive 10-year SECURE 2.0 heir tax (24% base) and Roth with 10-year tax-free compounding (log scale)",
         "data": [
             {
                 "type": "scatter",

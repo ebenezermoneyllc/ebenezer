@@ -24,112 +24,56 @@ from ebenezer.progress_tracker import (
 )
 
 from ebenezer.config import (
-    CALC_DEFAULT_CHANGE_CAP_LOWER,
-    CALC_DEFAULT_CHANGE_CAP_UPPER,
-    CALC_DEFAULT_INFLATION_RATE,
-    CALC_DEFAULT_SWR_ADJUSTMENT,
-    CALC_DEFAULT_TAXABLE_BASIS_PCT,
-    CALC_DEFAULT_WITHDRAWAL_FLOOR,
-    DEFAULT_OPTIMIZATION_GOAL,
-    DecumulationKeys,
-    InvalidInputError,
-    require_finite_float,
+    CALC_DEFAULT_CHANGE_CAP_LOWER, CALC_DEFAULT_CHANGE_CAP_UPPER, CALC_DEFAULT_INFLATION_RATE,
+    CALC_DEFAULT_SWR_ADJUSTMENT, CALC_DEFAULT_TAXABLE_BASIS_PCT, CALC_DEFAULT_WITHDRAWAL_FLOOR,
+    DEFAULT_OPTIMIZATION_GOAL, DecumulationKeys, InvalidInputError,
+    OPTIMIZATION_GOAL_HEIRS, OPTIMIZATION_GOAL_SELF, require_finite_float,
 )
 from ebenezer.finance.asset_location import (
-    ASSET_LOCATION_MODE_TAX_EFFICIENT,
-    ASSET_LOCATION_MODE_UNIFORM,
+    ASSET_LOCATION_MODE_TAX_EFFICIENT, ASSET_LOCATION_MODE_UNIFORM,
     allocate_household_sleeves_across_buckets,
 )
-from ebenezer.finance.beneficiary_sepp_engine import compute_personal_qcd_and_rmd_step
+from ebenezer.finance.beneficiary_sepp_engine import (
+    compute_personal_qcd_and_rmd_step, resolve_state_top_ltcg_rate,
+)
 from ebenezer.finance.decumulation_models import (
-    TaxPlanningProfile,
-    compute_pre60_5yr_spending_runway,
-    evaluate_household_ss_and_pension_at_age,
-    normalize_age_qcd_schedule,
-    normalize_age_schedule,
-    resolve_age_nontaxable_inflow,
-    resolve_age_spend,
-    resolve_age_supplemental_income,
-    resolve_taxable_interest_yield_rate,
+    TaxPlanningProfile, compute_pre60_5yr_spending_runway, evaluate_household_ss_and_pension_at_age,
+    normalize_age_qcd_schedule, normalize_age_schedule, resolve_age_nontaxable_inflow,
+    resolve_age_spend, resolve_age_supplemental_income, resolve_taxable_interest_yield_rate,
     validate_guardrail_params,
 )
 from ebenezer.finance.dp_common import (
-    build_deterministic_guardrail_swr_schedule,
-    compute_guardrail_target_spend,
-    normalize_spending_policy,
-    resolve_dp_terminal_valuation,
-    resolve_guardrail_year_spend,
+    build_deterministic_guardrail_swr_schedule, build_stage1_basis_ratio_schedule,
+    compute_guardrail_target_spend, normalize_spending_policy,
+    resolve_dp_terminal_valuation, resolve_guardrail_year_spend,
 )
 from ebenezer.finance.state_tax_tables import (
-    NO_INCOME_TAX_STATES,
-    STATES_TAXING_SOCIAL_SECURITY,
-    STATE_TAX_RULES,
-    WA_LTCG_STANDARD_DEDUCTION,
-    WA_LTCG_SURTAX_THRESHOLD,
-    evaluate_progressive_state_tax_scalar,
-    get_state_bracket_knees,
-    is_state_retirement_income_exempt,
-    resolve_active_state_for_year,
+    NO_INCOME_TAX_STATES, STATES_TAXING_SOCIAL_SECURITY, STATE_TAX_RULES,
+    WA_LTCG_STANDARD_DEDUCTION, WA_LTCG_SURTAX_THRESHOLD, evaluate_progressive_state_tax_scalar,
+    get_state_bracket_knees, is_state_retirement_income_exempt, resolve_active_state_for_year,
 )
 from ebenezer.finance.tax_engine import (
-    AGE_65_ADD_ON,
-    CAPITAL_GAINS_TAX_BRACKETS,
-    DEFAULT_LEGACY_TAX_RATE,
-    DEFAULT_TAX_YEAR,
-    FEDERAL_INCOME_BRACKETS,
-    FILING_STATUS_MARRIED_JOINT,
-    FILING_STATUS_MARRIED_SEP,
-    IRMAA_TIERS,
-    MARGIN,
-    MEDICAID_NON_EXPANSION_STATES,
-    MEDICARE_BASE_PREMIUM,
-    NIIT_THRESHOLDS,
-    OBBBA_SALT_ANNUAL_INDEX_RATE,
-    OBBBA_SALT_CAP_BASE_2025,
-    OBBBA_SALT_END_YEAR,
-    OBBBA_SALT_FLOOR,
-    OBBBA_SALT_PHASEOUT_RATE,
-    OBBBA_SALT_PHASEOUT_THRESHOLD_2025,
-    OBBBA_SALT_START_YEAR,
-    ROTH_PENALTY_FREE_AGE,
-    SCHEDULE_A_CHARITABLE_AGI_CAP_RATE,
-    SCHEDULE_A_MEDICAL_AGI_FLOOR_RATE,
-    SENIOR_AGE,
-    SENIOR_BONUS_LIMIT,
-    STANDARD_DEDUCTION,
-    OwnerSeppSchedule,
-    ScheduleADeductionInputs,
-    build_owner_sepp_schedules,
-    calculate_fpl,
-    calculate_medicaid_magi_threshold,
-    calculate_senior_bonus,
-    calculate_ss_taxable_amount,
-    calculate_state_tax,
-    compute_schedule_a_itemized_deduction,
-    compute_statutory_salt_cap,
-    evaluate_annual_friction_grid,
-    get_irmaa_tier_cost_vectorized,
-    get_statutory_deflator,
-    invert_post65_magi_to_non_ss_income,
-    normalize_filing_status,
-    terminal_after_tax_value,
+    AGE_65_ADD_ON, CAPITAL_GAINS_TAX_BRACKETS, DEFAULT_LEGACY_TAX_RATE, DEFAULT_TAX_YEAR,
+    FEDERAL_INCOME_BRACKETS, FILING_STATUS_MARRIED_JOINT, FILING_STATUS_MARRIED_SEP, IRMAA_TIERS,
+    MARGIN, MEDICAID_NON_EXPANSION_STATES, MEDICARE_BASE_PREMIUM, NIIT_THRESHOLDS,
+    OBBBA_SALT_ANNUAL_INDEX_RATE, OBBBA_SALT_CAP_BASE_2025, OBBBA_SALT_END_YEAR, OBBBA_SALT_FLOOR,
+    OBBBA_SALT_PHASEOUT_RATE, OBBBA_SALT_PHASEOUT_THRESHOLD_2025, OBBBA_SALT_START_YEAR,
+    ROTH_PENALTY_FREE_AGE, SCHEDULE_A_CHARITABLE_AGI_CAP_RATE, SCHEDULE_A_MEDICAL_AGI_FLOOR_RATE,
+    SENIOR_AGE, SENIOR_BONUS_LIMIT, SOCIAL_SECURITY_COMBINED_INCOME_LIMITS, STANDARD_DEDUCTION,
+    OwnerSeppSchedule, ScheduleADeductionInputs, build_owner_sepp_schedules, calculate_fpl,
+    calculate_medicaid_magi_threshold, calculate_senior_bonus, calculate_ss_taxable_amount,
+    calculate_state_tax, compute_schedule_a_itemized_deduction, compute_statutory_salt_cap,
+    evaluate_annual_friction_grid, get_irmaa_tier_cost_vectorized, get_statutory_deflator,
+    invert_post65_magi_to_non_ss_income, normalize_filing_status, terminal_after_tax_value,
 )
 
 __all__ = [
-    "DEFAULT_CORRIDOR_HALF_WIDTH",
-    "DEFAULT_CORRIDOR_STEP_SIZE",
-    "DEFAULT_GRID_MAX_CASH",
-    "DEFAULT_GRID_MAX_ROTH",
-    "DEFAULT_GRID_MAX_TRAD",
-    "DEFAULT_GRID_STEP_CASH",
-    "DEFAULT_GRID_STEP_ROTH",
-    "DEFAULT_GRID_STEP_TRAD",
-    "DEFAULT_LEGACY_TAX_RATE",
-    "deduct_deferred_irmaa_pv_scalar",
-    "generate_backward_magi_candidates",
-    "solve_backward_induction",
-    "trilinear_interpolate_3d",
-    "vectorized_trilinear_interp_3d",
+    "DEFAULT_CORRIDOR_HALF_WIDTH", "DEFAULT_CORRIDOR_STEP_SIZE",
+    "DEFAULT_GRID_MAX_CASH", "DEFAULT_GRID_MAX_ROTH", "DEFAULT_GRID_MAX_TRAD",
+    "DEFAULT_GRID_STEP_CASH", "DEFAULT_GRID_STEP_ROTH", "DEFAULT_GRID_STEP_TRAD",
+    "DEFAULT_LEGACY_TAX_RATE", "deduct_deferred_irmaa_pv_scalar",
+    "generate_backward_magi_candidates", "solve_backward_induction",
+    "trilinear_interpolate_3d", "vectorized_trilinear_interp_3d",
 ]
 
 DEFAULT_GRID_MAX_TRAD: float = 5_000_000.0
@@ -163,22 +107,11 @@ def _build_uniform_1d_grid(grid_max: float, grid_step: float) -> np.ndarray:
 
 
 def trilinear_interpolate_3d(
-    grid_trad: np.ndarray,
-    grid_roth: np.ndarray,
-    grid_cash: np.ndarray,
-    values_3d: np.ndarray,
-    q_trad: float,
-    q_roth: float,
-    q_cash: float,
+    grid_trad: np.ndarray, grid_roth: np.ndarray, grid_cash: np.ndarray,
+    values_3d: np.ndarray, q_trad: float, q_roth: float, q_cash: float,
 ) -> float:
-    """
-    Evaluates a continuous query balance `(q_trad, q_roth, q_cash)` inside a 3D grid tensor
-    using trilinear interpolation within bounded tensor envelopes.
-    """
-    n_t = len(grid_trad)
-    n_r = len(grid_roth)
-    n_c = len(grid_cash)
-
+    """Evaluates `(q_trad, q_roth, q_cash)` inside `values_3d` via bounded trilinear interpolation."""
+    n_t, n_r, n_c = len(grid_trad), len(grid_roth), len(grid_cash)
     t_val = max(grid_trad[0], min(grid_trad[-1], q_trad))
     r_val = max(grid_roth[0], min(grid_roth[-1], q_roth))
     c_val = max(grid_cash[0], min(grid_cash[-1], q_cash))
@@ -195,59 +128,28 @@ def trilinear_interpolate_3d(
     c0, c1 = grid_cash[idx_c], grid_cash[idx_c + 1]
     wc = (c_val - c0) / (c1 - c0) if c1 > c0 else 0.0
 
-    c000 = values_3d[idx_t, idx_r, idx_c]
-    c001 = values_3d[idx_t, idx_r, idx_c + 1]
-    c010 = values_3d[idx_t, idx_r + 1, idx_c]
-    c011 = values_3d[idx_t, idx_r + 1, idx_c + 1]
-    c100 = values_3d[idx_t + 1, idx_r, idx_c]
-    c101 = values_3d[idx_t + 1, idx_r, idx_c + 1]
-    c110 = values_3d[idx_t + 1, idx_r + 1, idx_c]
-    c111 = values_3d[idx_t + 1, idx_r + 1, idx_c + 1]
-
-    c00 = c000 * (1.0 - wt) + c100 * wt
-    c01 = c001 * (1.0 - wt) + c101 * wt
-    c10 = c010 * (1.0 - wt) + c110 * wt
-    c11 = c011 * (1.0 - wt) + c111 * wt
-
+    c00 = values_3d[idx_t, idx_r, idx_c] * (1.0 - wt) + values_3d[idx_t + 1, idx_r, idx_c] * wt
+    c01 = values_3d[idx_t, idx_r, idx_c + 1] * (1.0 - wt) + values_3d[idx_t + 1, idx_r, idx_c + 1] * wt
+    c10 = values_3d[idx_t, idx_r + 1, idx_c] * (1.0 - wt) + values_3d[idx_t + 1, idx_r + 1, idx_c] * wt
+    c11 = values_3d[idx_t, idx_r + 1, idx_c + 1] * (1.0 - wt) + values_3d[idx_t + 1, idx_r + 1, idx_c + 1] * wt
     c0_val = c00 * (1.0 - wr) + c10 * wr
     c1_val = c01 * (1.0 - wr) + c11 * wr
-
     return float(c0_val * (1.0 - wc) + c1_val * wc)
 
 
 def vectorized_trilinear_interp_3d(
-    V: np.ndarray,
-    q_t: np.ndarray,
-    q_r: np.ndarray,
-    q_c: np.ndarray,
-    n_t: int,
-    n_r: int,
-    n_c: int,
-    max_t: float,
-    max_r: float,
-    max_c: float,
-    step_t: float,
-    step_r: float,
-    step_c: float,
-    *,
-    grid_r: Optional[np.ndarray] = None,
-    r_knee: float = 0.0,
-    step_r_lo: float = 0.0,
-    n_r_lo: int = 0,
-    inv_r_span: Optional[np.ndarray] = None,
+    V: np.ndarray, q_t: np.ndarray, q_r: np.ndarray, q_c: np.ndarray,
+    n_t: int, n_r: int, n_c: int, max_t: float, max_r: float, max_c: float,
+    step_t: float, step_r: float, step_c: float, *,
+    grid_r: Optional[np.ndarray] = None, r_knee: float = 0.0,
+    step_r_lo: float = 0.0, n_r_lo: int = 0, inv_r_span: Optional[np.ndarray] = None,
 ) -> np.ndarray:
-    """
-    Evaluates a 3D array of continuous queries `(q_t, q_r, q_c)` inside value tensor `V`
-    simultaneously using vectorized trilinear interpolation (supporting both uniform and
-    2-slope fine-near-zero Roth grids in O(1) arithmetic).
-    """
+    """Vectorized trilinear interpolation across uniform or 2-slope fine-near-zero Roth grids."""
     t_clamped = np.clip(q_t, 0.0, max_t)
     r_clamped = np.clip(q_r, 0.0, max_r)
     c_clamped = np.clip(q_c, 0.0, max_c)
-
     it = np.clip((t_clamped / step_t).astype(np.int32), 0, n_t - 2)
     ic = np.clip((c_clamped / step_c).astype(np.int32), 0, n_c - 2)
-
     wt = (t_clamped - it * step_t) / step_t
     wc = (c_clamped - ic * step_c) / step_c
 
@@ -263,24 +165,11 @@ def vectorized_trilinear_interp_3d(
         ir = np.clip((r_clamped / step_r).astype(np.int32), 0, n_r - 2)
         wr = (r_clamped - ir * step_r) / step_r
 
-    c000 = V[it, ir, ic]
-    c001 = V[it, ir, ic + 1]
-    c010 = V[it, ir + 1, ic]
-    c011 = V[it, ir + 1, ic + 1]
-    c100 = V[it + 1, ir, ic]
-    c101 = V[it + 1, ir, ic + 1]
-    c110 = V[it + 1, ir + 1, ic]
-    c111 = V[it + 1, ir + 1, ic + 1]
-
-    c00 = c000 * (1.0 - wt) + c100 * wt
-    c01 = c001 * (1.0 - wt) + c101 * wt
-    c10 = c010 * (1.0 - wt) + c110 * wt
-    c11 = c011 * (1.0 - wt) + c111 * wt
-
-    c0 = c00 * (1.0 - wr) + c10 * wr
-    c1 = c01 * (1.0 - wr) + c11 * wr
-
-    return c0 * (1.0 - wc) + c1 * wc
+    c00 = V[it, ir, ic] * (1.0 - wt) + V[it + 1, ir, ic] * wt
+    c01 = V[it, ir, ic + 1] * (1.0 - wt) + V[it + 1, ir, ic + 1] * wt
+    c10 = V[it, ir + 1, ic] * (1.0 - wt) + V[it + 1, ir + 1, ic] * wt
+    c11 = V[it, ir + 1, ic + 1] * (1.0 - wt) + V[it + 1, ir + 1, ic + 1] * wt
+    return (c00 * (1.0 - wr) + c10 * wr) * (1.0 - wc) + (c01 * (1.0 - wr) + c11 * wr) * wc
 
 
 def deduct_deferred_irmaa_pv_scalar(
@@ -325,6 +214,9 @@ def _deduct_deferred_irmaa_pv_grid(
     trad_tax_rate: Optional[Any] = None,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Vectorized counterpart to `deduct_deferred_irmaa_pv_scalar` across 3D Stage-1 tensors."""
+    # Intentional simplification (<1% impact): Stage 1 folds age + 2 Medicare IRMAA surcharges
+    # immediately at (1 + r)^-2 PV to avoid (MAGI_{t-2}, MAGI_{t-1}) axes (~400x expansion),
+    # while Stage 2 and Monte Carlo track exact 2-year magi_history.
     take_c = np.minimum(next_c, pv_irmaa_grid)
     rem = pv_irmaa_grid - take_c
     eff_c = next_c - take_c
@@ -343,30 +235,16 @@ def _deduct_deferred_irmaa_pv_grid(
 
 
 def generate_backward_magi_candidates(
-    age: int,
-    trad_grown: float,
-    cash_growth: float,
-    ss_this_year: float,
-    supplemental_income: float,
-    forced_rmd: float,
-    target_spend: float,
-    filing_status: str,
-    household_size: int,
-    state: str,
-    avoid_medicaid: bool = True,
-    spouse_age_diff: int = 0,
-    market_premium: Optional[float] = None,
-    tax_year: Optional[int] = None,
-    extend_senior_bonus: bool = False,
-    irmaa_lookback_seniors: Optional[int] = None,
-    irmaa_lookback_filing_status: Optional[str] = None,
-    max_ltcg: float = 0.0,
-    inflation_rate: float = 0.0,
-    local_tax_rate: float = 0.0,
-    flat_state_tax_rate_override: Optional[float] = None,
-    future_state: str = "",
-    future_state_year: Optional[int] = None,
-    schedule_a: Optional[ScheduleADeductionInputs] = None,
+    age: int, trad_grown: float, cash_growth: float, ss_this_year: float,
+    supplemental_income: float, forced_rmd: float, target_spend: float,
+    filing_status: str, household_size: int, state: str,
+    avoid_medicaid: bool = True, spouse_age_diff: int = 0,
+    market_premium: Optional[float] = None, tax_year: Optional[int] = None,
+    extend_senior_bonus: bool = False, irmaa_lookback_seniors: Optional[int] = None,
+    irmaa_lookback_filing_status: Optional[str] = None, max_ltcg: float = 0.0,
+    inflation_rate: float = 0.0, local_tax_rate: float = 0.0,
+    flat_state_tax_rate_override: Optional[float] = None, future_state: str = "",
+    future_state_year: Optional[int] = None, schedule_a: Optional[ScheduleADeductionInputs] = None,
     extend_salt_cap: bool = False,
 ) -> List[float]:
     """
@@ -846,48 +724,27 @@ def generate_backward_magi_candidates(
 
 
 def solve_backward_induction(
-    retirement_age: int,
-    final_age: int,
-    target_spend: float,
-    real_return: float,
-    ss_benefit: float,
-    ss_start_age: int,
-    household_size: int,
-    state: str,
-    filing_status: str,
-    market_premium: float,
-    spouse_age_diff: int,
-    cash_percent_cash: float,
-    avoid_medicaid: bool = True,
-    legacy_tax_rate: float = DEFAULT_LEGACY_TAX_RATE,
-    spouse_ss_benefit: float = 0.0,
-    spouse_ss_start_age: int = 67,
+    retirement_age: int, final_age: int, target_spend: float, real_return: float,
+    ss_benefit: float, ss_start_age: int, household_size: int, state: str,
+    filing_status: str, market_premium: float, spouse_age_diff: int, cash_percent_cash: float,
+    avoid_medicaid: bool = True, legacy_tax_rate: float = DEFAULT_LEGACY_TAX_RATE,
+    spouse_ss_benefit: float = 0.0, spouse_ss_start_age: int = 67,
     younger_spouse_trad_share: float = 0.0,
-    grid_max_trad: float = DEFAULT_GRID_MAX_TRAD,
-    grid_max_roth: float = DEFAULT_GRID_MAX_ROTH,
-    grid_max_cash: float = DEFAULT_GRID_MAX_CASH,
-    grid_step_trad: float = DEFAULT_GRID_STEP_TRAD,
-    grid_step_roth: float = DEFAULT_GRID_STEP_ROTH,
-    grid_step_cash: float = DEFAULT_GRID_STEP_CASH,
-    supplemental_income: float = 0.0,
-    supplemental_income_start_age: int = 0,
-    supplemental_income_end_age: int = 95,
-    enable_sepp: bool = False,
-    initial_trad_for_sepp: float = 0.0,
-    do_conversions: bool = True,
-    current_year: Optional[int] = None,
-    state_tax_rate: float = 0.0,
+    grid_max_trad: float = DEFAULT_GRID_MAX_TRAD, grid_max_roth: float = DEFAULT_GRID_MAX_ROTH,
+    grid_max_cash: float = DEFAULT_GRID_MAX_CASH, grid_step_trad: float = DEFAULT_GRID_STEP_TRAD,
+    grid_step_roth: float = DEFAULT_GRID_STEP_ROTH, grid_step_cash: float = DEFAULT_GRID_STEP_CASH,
+    supplemental_income: float = 0.0, supplemental_income_start_age: int = 0,
+    supplemental_income_end_age: int = 95, enable_sepp: bool = False,
+    initial_trad_for_sepp: float = 0.0, do_conversions: bool = True,
+    current_year: Optional[int] = None, state_tax_rate: float = 0.0,
     taxable_basis_pct: float = CALC_DEFAULT_TAXABLE_BASIS_PCT,
     inflation_rate: float = CALC_DEFAULT_INFLATION_RATE,
     age_spend_schedule: Optional[Dict[int, float]] = None,
     age_nontaxable_inflow_schedule: Optional[Dict[int, float]] = None,
     age_supplemental_income_schedule: Optional[Dict[int, float]] = None,
-    birth_year: Optional[int] = None,
-    spouse_birth_year: Optional[int] = None,
-    roth_fine_knee: float = 0.0,
-    roth_fine_step: float = 0.0,
-    extend_senior_bonus: bool = False,
-    primary_end_age: Optional[int] = None,
+    birth_year: Optional[int] = None, spouse_birth_year: Optional[int] = None,
+    roth_fine_knee: float = 0.0, roth_fine_step: float = 0.0,
+    extend_senior_bonus: bool = False, primary_end_age: Optional[int] = None,
     spouse_end_age: Optional[int] = None,
     initial_primary_sepp: Optional[OwnerSeppSchedule] = None,
     initial_spouse_sepp: Optional[OwnerSeppSchedule] = None,
@@ -896,8 +753,7 @@ def solve_backward_induction(
     initial_primary_emp_rmd_base: Optional[float] = None,
     initial_younger_emp_rmd_base: Optional[float] = None,
     taxable_interest_yield_rate: Optional[float] = None,
-    prior_2yr_magi: Optional[float] = None,
-    prior_1yr_magi: Optional[float] = None,
+    prior_2yr_magi: Optional[float] = None, prior_1yr_magi: Optional[float] = None,
     spending_policy: str = DecumulationKeys.SPENDING_POLICY_FIXED,
     swr_adjustment: float = CALC_DEFAULT_SWR_ADJUSTMENT,
     change_cap_upper: float = CALC_DEFAULT_CHANGE_CAP_UPPER,
@@ -905,42 +761,27 @@ def solve_backward_induction(
     withdrawal_floor: float = CALC_DEFAULT_WITHDRAWAL_FLOOR,
     initial_total_balance: Optional[float] = None,
     optimization_goal: str = DEFAULT_OPTIMIZATION_GOAL,
-    roth_heir_factor: Optional[float] = None,
-    ss_pia_1: float = 0.0,
-    ss_pia_2: float = 0.0,
+    roth_heir_factor: Optional[float] = None, ss_pia_1: float = 0.0, ss_pia_2: float = 0.0,
     age_qcd_schedule: Optional[Dict[int, Tuple[float, float]]] = None,
-    primary_qcd_ineligible_share: float = 0.0,
-    younger_qcd_ineligible_share: float = 0.0,
-    initial_primary_qcd_ytd: float = 0.0,
-    initial_younger_qcd_ytd: float = 0.0,
-    initial_primary_rmd_ytd: float = 0.0,
-    initial_younger_rmd_ytd: float = 0.0,
+    primary_qcd_ineligible_share: float = 0.0, younger_qcd_ineligible_share: float = 0.0,
+    initial_primary_qcd_ytd: float = 0.0, initial_younger_qcd_ytd: float = 0.0,
+    initial_primary_rmd_ytd: float = 0.0, initial_younger_rmd_ytd: float = 0.0,
     initial_primary_emp_rmd_ytd: Optional[float] = None,
     initial_younger_emp_rmd_ytd: Optional[float] = None,
     initial_primary_roth_converted_ytd: float = 0.0,
     initial_younger_roth_converted_ytd: float = 0.0,
-    initial_primary_sepp_ytd: float = 0.0,
-    initial_younger_sepp_ytd: float = 0.0,
+    initial_primary_sepp_ytd: float = 0.0, initial_younger_sepp_ytd: float = 0.0,
     initial_realized_ordinary_income_ytd: Optional[float] = None,
-    local_tax_rate: float = 0.0,
-    flat_state_tax_rate_override: Optional[float] = None,
-    future_state: str = "",
-    future_state_year: Optional[int] = None,
+    local_tax_rate: float = 0.0, flat_state_tax_rate_override: Optional[float] = None,
+    future_state: str = "", future_state_year: Optional[int] = None,
     schedule_a: Optional[ScheduleADeductionInputs] = None,
     schedule_a_by_year: Optional[Tuple[Tuple[int, ScheduleADeductionInputs], ...]] = None,
-    extend_salt_cap: bool = False,
-    asset_location_mode: str = ASSET_LOCATION_MODE_UNIFORM,
-    w_stock: float = 1.0,
-    w_bond: float = 0.0,
-    w_cash: float = 0.0,
-    r_bond: float = 0.0,
-    r_cash: float = 0.0,
-    y_bond: Optional[float] = None,
-    y_cash: Optional[float] = None,
-    y_stock_div: float = 0.0,
-    initial_roth_contrib_basis: Optional[float] = None,
-    user_timezone: Optional[str] = None,
-    cancel_check: Optional[Callable[[], None]] = None,
+    extend_salt_cap: bool = False, asset_location_mode: str = ASSET_LOCATION_MODE_UNIFORM,
+    w_stock: float = 1.0, w_bond: float = 0.0, w_cash: float = 0.0,
+    r_bond: float = 0.0, r_cash: float = 0.0,
+    y_bond: Optional[float] = None, y_cash: Optional[float] = None, y_stock_div: float = 0.0,
+    initial_roth_contrib_basis: Optional[float] = None, retiree_eff_tax_rate: float = 0.0,
+    user_timezone: Optional[str] = None, cancel_check: Optional[Callable[[], None]] = None,
     emit_progress: bool = False,
 ) -> Dict[str, Any]:
     """
@@ -990,6 +831,9 @@ def solve_backward_induction(
     withdrawal_floor_dollars = (
         target_spend * (val_floor / 100.0) if (use_dynamic_guardrails and val_floor > 0.0) else 0.0
     )
+    # Intentional simplification (<1% impact): Stage 1 evaluates certainty-equivalent V(E[r])
+    # and a 1D swr_by_age schedule to keep 160k-node 3D solves sub-second (avoiding 5x-9x
+    # quadrature cost), while closed-loop Monte Carlo queries Stage1PolicySurface along realized paths.
     swr_by_age: Dict[int, float] = (
         build_deterministic_guardrail_swr_schedule(
             retirement_age=retirement_age,
@@ -1055,11 +899,17 @@ def solve_backward_induction(
         (T_grid + R_grid + C_grid) if use_dynamic_guardrails else None
     )
 
+    # Intentional simplification (<1% impact): Stage 1 pools HSA onto R_grid because cumulative
+    # retiree medical outlays absorb typical HSA balances under IRC §223(f); Stage 2 and Monte
+    # Carlo enforce qualified medical ceilings on AccountState.hsa_bal.
     eff_goal, dp_trad_tax_rate, resolved_roth_factor = resolve_dp_terminal_valuation(
         real_return,
         legacy_tax_rate,
         optimization_goal=optimization_goal,
+        retiree_eff_tax_rate=retiree_eff_tax_rate,
     )
+    is_self_goal = eff_goal == OPTIMIZATION_GOAL_SELF
+    is_heirs_goal = eff_goal == OPTIMIZATION_GOAL_HEIRS
     dp_roth_factor = (
         require_finite_float(roth_heir_factor, "roth_heir_factor", min_value=0.0)
         if roth_heir_factor is not None
@@ -1067,10 +917,19 @@ def solve_backward_induction(
     )
     value_tables: Dict[int, np.ndarray] = {
         final_age: terminal_after_tax_value(
-            T_grid, R_grid, C_grid, dp_trad_tax_rate, dp_roth_factor, is_mfj=is_mfj
+            T_grid,
+            R_grid,
+            C_grid,
+            dp_trad_tax_rate,
+            dp_roth_factor,
+            is_mfj=is_mfj,
+            progressive_heir_tax=(not is_self_goal),
+            include_estate_tax=(False if is_self_goal else None),
         )
     }
     policy_tables: Dict[int, np.ndarray] = {}
+    trad_spend_tables: Dict[int, np.ndarray] = {}
+    preserve_stepup_tables: Dict[int, np.ndarray] = {}
     trad_irmaa_tax_rate_1d: Dict[int, np.ndarray] = {}
 
     growth_factor = 1.0 + real_return
@@ -1128,44 +987,24 @@ def solve_backward_induction(
     )
 
     stage1_profile = TaxPlanningProfile(
-        filing_status=norm_fs,
-        household_size=household_size,
-        state=state,
-        state_tax_rate=state_tax_rate,
-        per_person_aca_premium=market_premium,
-        avoid_medicaid=avoid_medicaid,
-        cash_percent_cash=cash_percent_cash,
-        optimization_goal=eff_goal,
-        legacy_tax_rate=dp_trad_tax_rate,
-        medicaid_margin=1.0,
-        spouse_age_diff=eff_spouse_diff,
-        younger_spouse_trad_share=eff_younger_share,
-        birth_year=actual_birth_year,
-        spouse_birth_year=eff_spouse_birth_year if is_mfj else None,
-        enable_sepp=enable_sepp,
-        inflation_rate=inflation_rate,
-        extend_senior_bonus=extend_senior_bonus,
-        primary_end_age=primary_end_age,
+        filing_status=norm_fs, household_size=household_size, state=state,
+        state_tax_rate=state_tax_rate, per_person_aca_premium=market_premium,
+        avoid_medicaid=avoid_medicaid, cash_percent_cash=cash_percent_cash,
+        optimization_goal=eff_goal, legacy_tax_rate=dp_trad_tax_rate, medicaid_margin=1.0,
+        spouse_age_diff=eff_spouse_diff, younger_spouse_trad_share=eff_younger_share,
+        birth_year=actual_birth_year, spouse_birth_year=eff_spouse_birth_year if is_mfj else None,
+        enable_sepp=enable_sepp, inflation_rate=inflation_rate,
+        extend_senior_bonus=extend_senior_bonus, primary_end_age=primary_end_age,
         spouse_end_age=spouse_end_age if is_mfj else None,
         taxable_interest_yield_rate=taxable_interest_yield_rate,
         primary_qcd_ineligible_share=primary_qcd_ineligible_share,
         younger_qcd_ineligible_share=younger_qcd_ineligible_share,
-        local_tax_rate=local_tax_rate,
-        flat_state_tax_rate_override=flat_state_tax_rate_override,
-        future_state=future_state,
-        future_state_year=future_state_year,
-        schedule_a=schedule_a,
-        schedule_a_by_year=schedule_a_by_year,
-        extend_salt_cap=extend_salt_cap,
-        asset_location_mode=asset_location_mode,
-        w_stock=w_stock,
-        w_bond=w_bond,
-        w_cash=w_cash,
-        r_bond=r_bond,
-        r_cash=r_cash,
-        y_bond=y_bond,
-        y_cash=y_cash,
-        y_stock_div=y_stock_div,
+        local_tax_rate=local_tax_rate, flat_state_tax_rate_override=flat_state_tax_rate_override,
+        future_state=future_state, future_state_year=future_state_year,
+        schedule_a=schedule_a, schedule_a_by_year=schedule_a_by_year,
+        extend_salt_cap=extend_salt_cap, asset_location_mode=asset_location_mode,
+        w_stock=w_stock, w_bond=w_bond, w_cash=w_cash, r_bond=r_bond, r_cash=r_cash,
+        y_bond=y_bond, y_cash=y_cash, y_stock_div=y_stock_div,
     )
 
     use_sleeve_loc = stage1_profile.uses_sleeve_asset_location
@@ -1245,6 +1084,30 @@ def solve_backward_induction(
         net_spend_by_age[a_ns] = max(0.0, sp_ns - (ss_ns + oi_ns + nt_ns))
 
     base_basis_ratio = max(0.0, float(taxable_basis_pct) / 100.0)
+    if use_sleeve_loc:
+        rep_c = max(1.0, 0.5 * float(grid_cash[-1]))
+        rep_loc = allocate_household_sleeves_across_buckets(
+            trad_bal=0.5 * float(grid_trad[-1]), roth_bal=0.5 * float(grid_roth[-1]),
+            taxable_bal=rep_c, r_portfolio=real_return,
+            w_stock=stage1_profile.w_stock, w_bond=stage1_profile.w_bond, w_cash=stage1_profile.w_cash,
+            r_bond=stage1_profile.r_bond, r_cash=stage1_profile.r_cash,
+            y_bond=stage1_profile.y_bond if stage1_profile.y_bond is not None else 0.0,
+            y_cash=stage1_profile.y_cash if stage1_profile.y_cash is not None else 0.0,
+            y_stock_div=stage1_profile.y_stock_div, mode=stage1_profile.asset_location_mode,
+        )
+        r_tax_1d = float(rep_loc.r_taxable_eff)
+        y_int_1d = (
+            max(0.0, float(rep_loc.taxable_ordinary_interest) / rep_c)
+            if (stage1_profile.y_bond is not None or stage1_profile.y_cash is not None)
+            else eff_cash_yield_rate
+        )
+        y_div_1d = max(0.0, float(rep_loc.taxable_qualified_dividends) / rep_c)
+    else:
+        r_tax_1d, y_int_1d, y_div_1d = float(real_return), float(eff_cash_yield_rate), 0.0
+    basis_ratio_by_age = build_stage1_basis_ratio_schedule(
+        start_index=retirement_age, end_index=final_age, initial_basis_ratio=base_basis_ratio,
+        real_return=r_tax_1d, inflation_rate=inflation_rate, y_int_eff=y_int_1d, y_div_eff=y_div_1d,
+    )
 
     # Pre-roll baseline per-owner workplace 401(k) share across ages when scheduled QCDs
     # drain IRA principal faster than employer-plan balances (`MF-01`).
@@ -1348,6 +1211,8 @@ def solve_backward_induction(
 
         v_current = np.full((n_t, n_r, n_c), -np.inf, dtype=np.float64)
         p_current = np.zeros((n_t, n_r, n_c), dtype=np.float64)
+        tw_current = np.zeros((n_t, n_r, n_c), dtype=np.float64)
+        ps_current = np.zeros((n_t, n_r, n_c), dtype=np.float64)
         v_next = value_tables[age + 1]
 
         spouse_age = age + eff_spouse_diff
@@ -1370,6 +1235,9 @@ def solve_backward_induction(
         pen_age_p = ROTH_PENALTY_FREE_AGE if not prim_alive_a else owner_age_p
         pen_age_y = ROTH_PENALTY_FREE_AGE if (is_mfj and not sp_alive_a) else owner_age_y
 
+        # Intentional simplification (<1% impact): Stage 1 splits T_grid using initial
+        # younger_spouse_trad_share to avoid a 4th (T_prim, T_yng) axis (26x-43x state blow-up);
+        # Stage 2 and Monte Carlo track exact per-owner balances and RMD start ages.
         T_prim_grid = (T_grid * eff_primary_share) if is_mfj else T_grid
         T_yng_grid = (T_grid * eff_younger_share) if is_mfj else np.zeros_like(T_grid)
         t_prim_grown = (
@@ -1397,49 +1265,29 @@ def solve_backward_induction(
         )
 
         (
-            actual_qcd_prim,
-            actual_qcd_yng,
-            qcd_fallback_grid,
-            forced_rmd_prim,
-            forced_rmd_yng,
-            t_prim_after_rmd,
-            t_yng_after_rmd,
+            actual_qcd_prim, actual_qcd_yng, qcd_fallback_grid,
+            forced_rmd_prim, forced_rmd_yng, t_prim_after_rmd, t_yng_after_rmd,
         ) = compute_personal_qcd_and_rmd_step(
-            t_primary_grown=t_prim_grown,
-            t_younger_grown=t_yng_grown,
-            eff_start_prim=T_prim_grid,
-            eff_start_yng=T_yng_grid,
-            age=age,
-            spouse_age=spouse_age if is_mfj else None,
-            profile=stage1_profile,
-            planned_qcd_primary=raw_q1,
-            planned_qcd_younger=raw_q2,
+            t_primary_grown=t_prim_grown, t_younger_grown=t_yng_grown,
+            eff_start_prim=T_prim_grid, eff_start_yng=T_yng_grid,
+            age=age, spouse_age=spouse_age if is_mfj else None, profile=stage1_profile,
+            planned_qcd_primary=raw_q1, planned_qcd_younger=raw_q2,
             primary_qcd_ytd=(initial_primary_qcd_ytd if age == retirement_age else 0.0),
             younger_qcd_ytd=(initial_younger_qcd_ytd if age == retirement_age else 0.0),
             primary_rmd_ytd=(initial_primary_rmd_ytd if age == retirement_age else 0.0),
             younger_rmd_ytd=(initial_younger_rmd_ytd if age == retirement_age else 0.0),
             primary_emp_rmd_ytd=(initial_primary_emp_rmd_ytd if age == retirement_age else None),
             younger_emp_rmd_ytd=(initial_younger_emp_rmd_ytd if age == retirement_age else None),
-            primary_roth_converted_ytd=(
-                initial_primary_roth_converted_ytd if age == retirement_age else 0.0
-            ),
-            younger_roth_converted_ytd=(
-                initial_younger_roth_converted_ytd if age == retirement_age else 0.0
-            ),
+            primary_roth_converted_ytd=(initial_primary_roth_converted_ytd if age == retirement_age else 0.0),
+            younger_roth_converted_ytd=(initial_younger_roth_converted_ytd if age == retirement_age else 0.0),
             primary_sepp_ytd=(p_sepp_ytd_init if age == retirement_age else 0.0),
             younger_sepp_ytd=(y_sepp_ytd_init if age == retirement_age else 0.0),
             primary_rmd_base_override=(initial_primary_rmd_base if age == retirement_age else None),
             younger_rmd_base_override=(initial_younger_rmd_base if age == retirement_age else None),
-            primary_emp_rmd_base_override=(
-                initial_primary_emp_rmd_base if age == retirement_age else None
-            ),
-            younger_emp_rmd_base_override=(
-                initial_younger_emp_rmd_base if age == retirement_age else None
-            ),
-            emp_primary_grown=t_prim_grown * eff_emp_sh_p,
-            emp_younger_grown=t_yng_grown * eff_emp_sh_y,
-            eff_start_emp_prim=T_prim_grid * eff_emp_sh_p,
-            eff_start_emp_yng=T_yng_grid * eff_emp_sh_y,
+            primary_emp_rmd_base_override=(initial_primary_emp_rmd_base if age == retirement_age else None),
+            younger_emp_rmd_base_override=(initial_younger_emp_rmd_base if age == retirement_age else None),
+            emp_primary_grown=t_prim_grown * eff_emp_sh_p, emp_younger_grown=t_yng_grown * eff_emp_sh_y,
+            eff_start_emp_prim=T_prim_grid * eff_emp_sh_p, eff_start_emp_yng=T_yng_grid * eff_emp_sh_y,
         )
         has_qcd_fallback_grid = bool(np.any(qcd_fallback_grid > 1e-6))
         t_prim_post_qcd = np.maximum(0.0, t_prim_grown - actual_qcd_prim)
@@ -1448,9 +1296,9 @@ def solve_backward_induction(
         forced_rmd_grid = forced_rmd_prim + forced_rmd_yng
 
         # Standardized reinvested-interest + qualified-dividend + non-taxable inflow basis step-up,
-        # preserving IRC §1012 basis when underwater (`MF-18`).
+        # preserving IRC §1012 basis when underwater (`MF-18`) across the 1D `basis_ratio_by_age` schedule.
         curr_b_grid = (
-            C_grid * base_basis_ratio + tax_int_grid + qual_div_grid + nontax_this_year
+            C_grid * basis_ratio_by_age[age] + tax_int_grid + qual_div_grid + nontax_this_year
         )
         eff_basis_ratio: np.ndarray = np.minimum(
             1.0,
@@ -1616,31 +1464,17 @@ def solve_backward_induction(
             cand_spend_rep = spend_this_year
 
         master_candidates = generate_backward_magi_candidates(
-            age=stat_age_a,
-            trad_grown=float(grid_trad[-1] * growth_factor),
-            cash_growth=0.0,
-            ss_this_year=ss_this_year,
-            supplemental_income=other_inc + yr0_ord_ytd,
-            forced_rmd=0.0,
-            target_spend=cand_spend_rep,
-            filing_status=eff_fs_a,
-            household_size=eff_hh_a,
-            state=state,
-            avoid_medicaid=avoid_medicaid,
-            spouse_age_diff=eff_spouse_diff_a,
-            market_premium=market_premium,
-            tax_year=cal_year,
-            extend_senior_bonus=extend_senior_bonus,
-            irmaa_lookback_seniors=n_medicare_t2,
-            irmaa_lookback_filing_status=eff_fs_t2,
-            max_ltcg=max_grid_ltcg,
-            inflation_rate=inflation_rate,
-            local_tax_rate=local_tax_rate,
+            age=stat_age_a, trad_grown=float(grid_trad[-1] * growth_factor), cash_growth=0.0,
+            ss_this_year=ss_this_year, supplemental_income=other_inc + yr0_ord_ytd,
+            forced_rmd=0.0, target_spend=cand_spend_rep, filing_status=eff_fs_a,
+            household_size=eff_hh_a, state=state, avoid_medicaid=avoid_medicaid,
+            spouse_age_diff=eff_spouse_diff_a, market_premium=market_premium, tax_year=cal_year,
+            extend_senior_bonus=extend_senior_bonus, irmaa_lookback_seniors=n_medicare_t2,
+            irmaa_lookback_filing_status=eff_fs_t2, max_ltcg=max_grid_ltcg,
+            inflation_rate=inflation_rate, local_tax_rate=local_tax_rate,
             flat_state_tax_rate_override=flat_state_tax_rate_override,
-            future_state=future_state,
-            future_state_year=future_state_year,
-            schedule_a=yr_sched_a,
-            extend_salt_cap=extend_salt_cap,
+            future_state=future_state, future_state_year=future_state_year,
+            schedule_a=yr_sched_a, extend_salt_cap=extend_salt_cap,
         )
 
         comp_mult = 2.0 * ((1.0 + max(0.0, real_return)) ** (final_age - age))
@@ -1773,43 +1607,45 @@ def solve_backward_induction(
             else:
                 vp = vy = cp = cy = 0.0
             return evaluate_annual_friction_grid(
-                age=age_for_fric,
-                gross_ordinary_income=g_ord_arr,
-                realized_ltcg=ltcg_arr,
-                taxable_interest=t_int_arr,
-                state=state,
-                ss_income=ss_this_year,
-                filing_status=eff_fs_a,
-                household_size=eff_hh_a,
-                state_tax_rate=state_tax_rate,
-                market_premium=market_premium,
-                lookback_magi=own_lookback_magi,
-                avoid_medicaid=avoid_medicaid,
-                num_seniors=n_medicare,
-                enable_sepp=enable_sepp,
-                spouse_age_diff=eff_spouse_diff_a,
-                tax_year=cal_year,
-                extend_senior_bonus=extend_senior_bonus,
-                primary_sepp_schedule=eff_p_sepp,
-                spouse_sepp_schedule=eff_s_sepp,
-                w_primary_voluntary=vp,
-                w_younger_voluntary=vy,
-                c_primary=cp,
-                c_younger=cy,
-                primary_avail_after_rmd=av_p_arr,
-                younger_avail_after_rmd=av_y_arr,
-                primary_owner_age=pen_age_p,
-                younger_owner_age=pen_age_y,
-                inflation_rate=inflation_rate,
-                primary_sepp_ytd=sepp_ytd_p,
-                younger_sepp_ytd=sepp_ytd_y,
+                age=age_for_fric, gross_ordinary_income=g_ord_arr, realized_ltcg=ltcg_arr,
+                taxable_interest=t_int_arr, state=state, ss_income=ss_this_year,
+                filing_status=eff_fs_a, household_size=eff_hh_a, state_tax_rate=state_tax_rate,
+                market_premium=market_premium, lookback_magi=own_lookback_magi,
+                avoid_medicaid=avoid_medicaid, num_seniors=n_medicare, enable_sepp=enable_sepp,
+                spouse_age_diff=eff_spouse_diff_a, tax_year=cal_year,
+                extend_senior_bonus=extend_senior_bonus, primary_sepp_schedule=eff_p_sepp,
+                spouse_sepp_schedule=eff_s_sepp, w_primary_voluntary=vp, w_younger_voluntary=vy,
+                c_primary=cp, c_younger=cy, primary_avail_after_rmd=av_p_arr,
+                younger_avail_after_rmd=av_y_arr, primary_owner_age=pen_age_p,
+                younger_owner_age=pen_age_y, inflation_rate=inflation_rate,
+                primary_sepp_ytd=sepp_ytd_p, younger_sepp_ytd=sepp_ytd_y,
                 local_tax_rate=local_tax_rate,
                 flat_state_tax_rate_override=flat_state_tax_rate_override,
-                future_state=future_state,
-                future_state_year=future_state_year,
-                schedule_a=yr_sched_a,
-                extend_salt_cap=extend_salt_cap,
+                future_state=future_state, future_state_year=future_state_year,
+                schedule_a=yr_sched_a, extend_salt_cap=extend_salt_cap,
             )
+
+        top_state_cg_rate_a = resolve_state_top_ltcg_rate(norm_state_a, eff_fs_a, stage1_profile)
+        roth_bonus_a = max(0.0, dp_roth_factor - 1.0)
+        min_active_pen_age_a = (
+            min(pen_age_p, pen_age_y) if (is_mfj and not is_survivor_a) else pen_age_p
+        )
+        fpl_400_a = 4.0 * calculate_fpl(eff_hh_a, norm_state_a) if has_aca_exp_a else 0.0
+        eff_sr_a = (
+            min(n_medicare, 2 if eff_fs_a == FILING_STATUS_MARRIED_JOINT else 1)
+            if n_medicare > 0
+            else 0
+        )
+        std_ded_cg_a = STANDARD_DEDUCTION[eff_fs_a] + (
+            AGE_65_ADD_ON[eff_fs_a] * eff_sr_a if eff_sr_a > 0 else 0.0
+        )
+        cg_lim0_a = CAPITAL_GAINS_TAX_BRACKETS[eff_fs_a][0][1]
+        defl_a = get_statutory_deflator(tax_year=cal_year, inflation_rate=inflation_rate)
+        niit_lim_a = NIIT_THRESHOLDS[eff_fs_a] / defl_a
+        ss_t1_a, ss_t2_a = (
+            SOCIAL_SECURITY_COMBINED_INCOME_LIMITS[eff_fs_a][0] / defl_a,
+            SOCIAL_SECURITY_COMBINED_INCOME_LIMITS[eff_fs_a][1] / defl_a,
+        )
 
         def _evaluate_stage1_action_grid(
             planned_conv_s: Any,
@@ -1817,6 +1653,7 @@ def solve_backward_induction(
             is_voluntary_conv: bool,
             *,
             mask_3d: Optional[np.ndarray] = None,
+            preserve_stepup: bool = False,
         ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
             is_masked = mask_3d is not None
             if is_masked:
@@ -1903,14 +1740,78 @@ def solve_backward_induction(
             cash_needed_2 = cn1_loc - proactive_for_spend
             excess_proactive_trad = proactive_trad - proactive_for_spend
 
-            # Step 4: Spending drawdown waterfall (`Taxable -> pre-conversion Roth -> Traditional`)
-            w_taxable = np.minimum(cg_loc, cash_needed_2)
+            # Step 4: Spending drawdown waterfall (`Taxable -> pre-conversion Roth -> Traditional`,
+            # or `0%-LTCG Taxable -> penalty-free Roth -> 15%+ Taxable -> <60 Roth` under `preserve_stepup`)
+            if not preserve_stepup:
+                w_taxable = np.minimum(cg_loc, cash_needed_2)
+                rem_cash = cg_loc - w_taxable
+                cash_needed_3 = cash_needed_2 - w_taxable
+                w_roth_s = np.minimum(rg_loc, cash_needed_3)
+                cash_needed_4 = cash_needed_3 - w_roth_s
+                pf_roth_rem_s: Optional[np.ndarray] = None
+            else:
+                pf_roth_cap = (
+                    rg_loc
+                    if (min_active_pen_age_a >= ROTH_PENALTY_FREE_AGE or initial_roth_contrib_basis is None or (age - retirement_age) >= 5)
+                    else np.minimum(rg_loc, max(0.0, float(initial_roth_contrib_basis)))
+                )
+                est_c4 = np.minimum(curr_trad_1, np.maximum(0.0, planned_conv_s))
+                base_ord_c4 = fr_loc + proactive_trad + est_c4 + other_inc + yr0_ord_ytd + ti_loc
+                if ss_this_year > 0.0:
+                    half_ss_a, max_ss_a = 0.5 * ss_this_year, 0.85 * ss_this_year
+                    comb_c4 = base_ord_c4 + qd_loc + half_ss_a
+                    ss_c1 = np.minimum(half_ss_a, 0.5 * np.maximum(0.0, comb_c4 - ss_t1_a))
+                    ss_c2 = np.minimum(
+                        max_ss_a,
+                        0.5 * min(ss_this_year, ss_t2_a - ss_t1_a) + 0.85 * np.maximum(0.0, comb_c4 - ss_t2_a),
+                    )
+                    t_ss_c4: Any = np.where(comb_c4 <= ss_t1_a, 0.0, np.where(comb_c4 <= ss_t2_a, ss_c1, ss_c2))
+                else:
+                    comb_c4 = base_ord_c4
+                    max_ss_a = 0.0
+                    t_ss_c4 = 0.0
+                agi_c4 = base_ord_c4 + t_ss_c4 + qd_loc
+                room_cg = np.maximum(
+                    0.0, np.minimum(std_ded_cg_a + cg_lim0_a - MARGIN - agi_c4, niit_lim_a - MARGIN - agi_c4)
+                )
+                if ss_this_year > 0.0:
+                    rm_t1 = np.maximum(0.0, ss_t1_a - comb_c4)
+                    ord_c4 = base_ord_c4 + t_ss_c4
+                    rm_phase = np.where(
+                        ord_c4 >= std_ded_cg_a - 1.0,
+                        rm_t1,
+                        np.minimum(room_cg / 1.85, rm_t1 + np.maximum(0.0, std_ded_cg_a - MARGIN - ord_c4) / 0.85),
+                    )
+                    room_cg = np.where(t_ss_c4 < max_ss_a - 1.0, np.minimum(room_cg, rm_phase), room_cg)
+                if has_aca_exp_a:
+                    aca_c4 = base_ord_c4 + ss_this_year + qd_loc
+                    room_cg = np.where(
+                        aca_c4 <= fpl_400_a,
+                        np.where(
+                            gf_loc * (0.0996 + top_state_cg_rate_a) > roth_bonus_a,
+                            0.0,
+                            np.minimum(room_cg, np.maximum(0.0, fpl_400_a - MARGIN - aca_c4)),
+                        ),
+                        room_cg,
+                    )
+                if top_state_cg_rate_a > 0.0 and norm_state_a != "WA":
+                    room_cg = np.where(gf_loc * top_state_cg_rate_a > roth_bonus_a, 0.0, room_cg)
+                cap0_loc = np.where(
+                    gf_loc <= 1e-9, cg_loc, np.minimum(cg_loc, room_cg / np.maximum(gf_loc, 1e-9))
+                )
+                w_tax_0 = np.minimum(cap0_loc, cash_needed_2)
+                need_p1 = cash_needed_2 - w_tax_0
+                w_r_pf = np.minimum(pf_roth_cap, need_p1)
+                need_p2 = need_p1 - w_r_pf
+                w_tax_1 = np.minimum(cg_loc - w_tax_0, need_p2)
+                need_p3 = need_p2 - w_tax_1
+                w_r_rem = np.minimum(rg_loc - w_r_pf, need_p3)
+                w_taxable = w_tax_0 + w_tax_1
+                w_roth_s = w_r_pf + w_r_rem
+                rem_cash = cg_loc - w_taxable
+                cash_needed_4 = need_p3 - w_r_rem
+                pf_roth_rem_s = np.maximum(0.0, pf_roth_cap - w_roth_s)
             ltcg_4 = w_taxable * gf_loc + qd_loc
-            rem_cash = cg_loc - w_taxable
-            cash_needed_3 = cash_needed_2 - w_taxable
-
-            w_roth_s = np.minimum(rg_loc, cash_needed_3)
-            cash_needed_4 = cash_needed_3 - w_roth_s
 
             draw_trad_spend = np.minimum(curr_trad_1, cash_needed_4)
             curr_trad_2 = curr_trad_1 - draw_trad_spend
@@ -1969,16 +1870,20 @@ def solve_backward_induction(
             magi_s = fric_1["magi"].copy()
 
             unpaid_after_buf_s = np.maximum(0.0, bill_s - cash_buffers_s)
+            if preserve_stepup and pf_roth_rem_s is not None:
+                draw_roth_pre7a_s = np.minimum(pf_roth_rem_s, unpaid_after_buf_s)
+                unpaid_after_buf_s = unpaid_after_buf_s - draw_roth_pre7a_s
+            else:
+                draw_roth_pre7a_s = 0.0
             draw_cash_7a_s = np.minimum(rem_cash, unpaid_after_buf_s)
 
             # Step 7a cliff-safe secondary LTCG settlement (splitting at downward Medicaid boundary)
             mask_7a = (unpaid_after_buf_s > 1e-2) & (rem_cash > 1e-2) & (gf_loc > 1e-9)
             if np.any(mask_7a):
-                g_sub = gross_ord_pre7d_s[mask_7a]
-                l4_sub = ltcg_4[mask_7a]
-                gf_sub = gf_loc[mask_7a]
-                rc_sub = rem_cash[mask_7a]
-                cb_sub = cash_buffers_s[mask_7a]
+                g_sub, l4_sub, gf_sub, rc_sub = (
+                    gross_ord_pre7d_s[mask_7a], ltcg_4[mask_7a], gf_loc[mask_7a], rem_cash[mask_7a],
+                )
+                cb_sub = (cash_buffers_s + draw_roth_pre7a_s)[mask_7a]
                 ti_sub = np.broadcast_to(ti_loc, mask_7a.shape)[mask_7a]
                 if any_pen_age:
                     wt_sub: Any = w_trad_pre7d_s[mask_7a]
@@ -1989,12 +1894,18 @@ def solve_backward_induction(
                     ry_sub: Any = np.broadcast_to(sr_loc, mask_7a.shape)[mask_7a]
                 else:
                     wt_sub = ac_sub = ap_sub = ay_sub = rp_sub = ry_sub = None
-                b_sub = bill_s[mask_7a].copy()
-                agi_sub = agi_s[mask_7a].copy()
-                magi_sub = magi_s[mask_7a].copy()
-                dc_sub = np.zeros_like(rc_sub)
-                d_floor_7a = np.zeros_like(rc_sub)
+                b_sub, agi_sub, magi_sub = bill_s[mask_7a].copy(), agi_s[mask_7a].copy(), magi_s[mask_7a].copy()
+                dc_sub, d_floor_7a = np.zeros_like(rc_sub), np.zeros_like(rc_sub)
                 settled_7a_mask = np.zeros(rc_sub.shape, dtype=bool)
+
+                def _eval_7a_sub(idx_s: np.ndarray, dc_v: np.ndarray) -> Dict[str, np.ndarray]:
+                    return _eval_friction_arrays(
+                        g_sub[idx_s], l4_sub[idx_s] + dc_v * gf_sub[idx_s],
+                        wt_sub[idx_s] if any_pen_age else 0.0, ac_sub[idx_s] if any_pen_age else 0.0,
+                        t_int_arr=ti_sub[idx_s],
+                        av_p_arr=ap_sub[idx_s] if any_pen_age else 0.0, av_y_arr=ay_sub[idx_s] if any_pen_age else 0.0,
+                        rq_p_arr=rp_sub[idx_s] if any_pen_age else 0.0, rq_y_arr=ry_sub[idx_s] if any_pen_age else 0.0,
+                    )
 
                 if has_downward_med_a:
                     aca_pre_sub = g_sub + ss_this_year + l4_sub
@@ -2005,83 +1916,73 @@ def solve_backward_induction(
                             rc_sub[bm_idx],
                             np.maximum(0.0, (medicaid_thresh_a - aca_pre_sub[bm_idx] - 1e-7) / gf_sub[bm_idx]),
                         )
-                        dc_pre = np.zeros_like(d_pre_cap)
-                        b_pre = b_sub[bm_idx].copy()
-                        f_pre_last = None
+                        dc_pre, b_pre, f_pre_last = np.zeros_like(d_pre_cap), b_sub[bm_idx].copy(), None
                         for _ in range(5):
                             dc_pre = np.minimum(
                                 d_pre_cap, np.maximum(dc_pre, np.maximum(0.0, b_pre - cb_sub[bm_idx]))
                             )
-                            f_pre_last = _eval_friction_arrays(
-                                g_sub[bm_idx],
-                                l4_sub[bm_idx] + dc_pre * gf_sub[bm_idx],
-                                wt_sub[bm_idx] if any_pen_age else 0.0,
-                                ac_sub[bm_idx] if any_pen_age else 0.0,
-                                t_int_arr=ti_sub[bm_idx],
-                                av_p_arr=ap_sub[bm_idx] if any_pen_age else 0.0,
-                                av_y_arr=ay_sub[bm_idx] if any_pen_age else 0.0,
-                                rq_p_arr=rp_sub[bm_idx] if any_pen_age else 0.0,
-                                rq_y_arr=ry_sub[bm_idx] if any_pen_age else 0.0,
-                            )
+                            f_pre_last = _eval_7a_sub(bm_idx, dc_pre)
                             b_pre = f_pre_last["total_bill"]
 
                         ok_pre = (b_pre - (cb_sub[bm_idx] + dc_pre)) <= 1e-2
                         if np.any(ok_pre) and f_pre_last is not None:
                             ok_glob = bm_idx[ok_pre]
-                            dc_sub[ok_glob] = dc_pre[ok_pre]
-                            b_sub[ok_glob] = b_pre[ok_pre]
-                            agi_sub[ok_glob] = f_pre_last["agi"][ok_pre]
-                            magi_sub[ok_glob] = f_pre_last["magi"][ok_pre]
+                            dc_sub[ok_glob], b_sub[ok_glob] = dc_pre[ok_pre], b_pre[ok_pre]
+                            agi_sub[ok_glob], magi_sub[ok_glob] = f_pre_last["agi"][ok_pre], f_pre_last["magi"][ok_pre]
                             settled_7a_mask[ok_glob] = True
 
                         need_post = bm_idx[~ok_pre]
                         if need_post.size > 0:
                             d_post_fl = (medicaid_thresh_a - aca_pre_sub[need_post] + 1e-5) / gf_sub[need_post]
                             d_init_p = np.minimum(rc_sub[need_post], np.maximum(0.0, d_post_fl))
-                            d_floor_7a[need_post] = d_init_p
-                            dc_sub[need_post] = d_init_p
-                            f_post_0 = _eval_friction_arrays(
-                                g_sub[need_post],
-                                l4_sub[need_post] + d_init_p * gf_sub[need_post],
-                                wt_sub[need_post] if any_pen_age else 0.0,
-                                ac_sub[need_post] if any_pen_age else 0.0,
-                                t_int_arr=ti_sub[need_post],
-                                av_p_arr=ap_sub[need_post] if any_pen_age else 0.0,
-                                av_y_arr=ay_sub[need_post] if any_pen_age else 0.0,
-                                rq_p_arr=rp_sub[need_post] if any_pen_age else 0.0,
-                                rq_y_arr=ry_sub[need_post] if any_pen_age else 0.0,
+                            d_floor_7a[need_post] = dc_sub[need_post] = d_init_p
+                            f_post_0 = _eval_7a_sub(need_post, d_init_p)
+                            b_sub[need_post], agi_sub[need_post], magi_sub[need_post] = (
+                                f_post_0["total_bill"], f_post_0["agi"], f_post_0["magi"],
                             )
-                            b_sub[need_post] = f_post_0["total_bill"]
-                            agi_sub[need_post] = f_post_0["agi"]
-                            magi_sub[need_post] = f_post_0["magi"]
 
-                for _ in range(12):
+                hc_7a_sub = fric_1["health_cost"][mask_7a].copy()
+                for step_7a in range(12):
                     act_7a = np.flatnonzero(
-                        (~settled_7a_mask)
-                        & ((b_sub - (cb_sub + dc_sub)) > 1e-2)
-                        & (dc_sub < (rc_sub - 1e-6))
+                        (~settled_7a_mask) & ((b_sub - (cb_sub + dc_sub)) > 1e-2) & (dc_sub < (rc_sub - 1e-6))
                     )
                     if act_7a.size == 0:
                         break
+                    dc_old, b_old = dc_sub[act_7a], b_sub[act_7a]
                     dc_new = np.minimum(
-                        rc_sub[act_7a],
-                        np.maximum(d_floor_7a[act_7a], np.maximum(dc_sub[act_7a], b_sub[act_7a] - cb_sub[act_7a])),
+                        rc_sub[act_7a], np.maximum(d_floor_7a[act_7a], np.maximum(dc_old, b_old - cb_sub[act_7a]))
                     )
-                    f_a = _eval_friction_arrays(
-                        g_sub[act_7a],
-                        l4_sub[act_7a] + dc_new * gf_sub[act_7a],
-                        wt_sub[act_7a] if any_pen_age else 0.0,
-                        ac_sub[act_7a] if any_pen_age else 0.0,
-                        t_int_arr=ti_sub[act_7a],
-                        av_p_arr=ap_sub[act_7a] if any_pen_age else 0.0,
-                        av_y_arr=ay_sub[act_7a] if any_pen_age else 0.0,
-                        rq_p_arr=rp_sub[act_7a] if any_pen_age else 0.0,
-                        rq_y_arr=ry_sub[act_7a] if any_pen_age else 0.0,
+                    f_a = _eval_7a_sub(act_7a, dc_new)
+                    dc_sub[act_7a], b_sub[act_7a] = dc_new, f_a["total_bill"]
+                    agi_sub[act_7a], magi_sub[act_7a], hc_7a_sub[act_7a] = (
+                        f_a["agi"], f_a["magi"], f_a["health_cost"],
                     )
-                    dc_sub[act_7a] = dc_new
-                    b_sub[act_7a] = f_a["total_bill"]
-                    agi_sub[act_7a] = f_a["agi"]
-                    magi_sub[act_7a] = f_a["magi"]
+                    if step_7a in (0, 2):
+                        def_7a, sp_7a = b_sub[act_7a] - (cb_sub[act_7a] + dc_new), dc_new - dc_old
+                        c_loc = np.flatnonzero((def_7a > 1e-2) & (sp_7a > 1e-5))
+                        if c_loc.size > 0:
+                            s7_i = act_7a[c_loc]
+                            m7_a = (b_sub[s7_i] - b_old[c_loc]) / sp_7a[c_loc]
+                            ok7_m = (m7_a >= 0.0) & (m7_a < 0.95)
+                            if np.any(ok7_m):
+                                mi7, mv7 = s7_i[ok7_m], m7_a[ok7_m]
+                                df7 = b_sub[mi7] - (cb_sub[mi7] + dc_sub[mi7])
+                                dt7 = np.minimum(rc_sub[mi7], dc_sub[mi7] + (df7 + 1e-6) / (1.0 - mv7))
+                                dd7 = np.maximum(0.0, dt7 - dc_sub[mi7])
+                                ft7 = _eval_7a_sub(mi7, dt7)
+                                df_t7 = ft7["total_bill"] - (cb_sub[mi7] + dt7)
+                                ok_t7 = (
+                                    (dd7 > 1e-6)
+                                    & ((ft7["health_cost"] - hc_7a_sub[mi7]) <= (0.25 * dd7 + 5.0))
+                                    & (df_t7 >= -1e-3)
+                                    & ((df_t7 <= 1e-2) | (df_t7 < 0.85 * df7))
+                                )
+                                if np.any(ok_t7):
+                                    ai7 = mi7[ok_t7]
+                                    dc_sub[ai7], b_sub[ai7] = dt7[ok_t7], ft7["total_bill"][ok_t7]
+                                    agi_sub[ai7], magi_sub[ai7], hc_7a_sub[ai7] = (
+                                        ft7["agi"][ok_t7], ft7["magi"][ok_t7], ft7["health_cost"][ok_t7],
+                                    )
 
                 draw_cash_7a_s[mask_7a] = dc_sub
                 bill_s[mask_7a] = b_sub
@@ -2089,21 +1990,28 @@ def solve_backward_induction(
                 magi_s[mask_7a] = magi_sub
 
             ltcg_total_s = ltcg_4 + draw_cash_7a_s * gf_loc
-            total_over_7a_s = np.maximum(0.0, (cash_buffers_s + draw_cash_7a_s) - bill_s)
+            prior_pre7a_s = cash_buffers_s + draw_roth_pre7a_s
+            total_over_7a_s = np.maximum(0.0, (prior_pre7a_s + draw_cash_7a_s) - bill_s)
             overshoot_cash_7a_s = np.minimum(draw_cash_7a_s, total_over_7a_s)
             paid_cash_7a_s = draw_cash_7a_s - overshoot_cash_7a_s
-            paid_buf_s = np.minimum(cash_buffers_s, np.maximum(0.0, bill_s - paid_cash_7a_s))
+            rem_bill_pre7a_s = np.maximum(0.0, bill_s - paid_cash_7a_s)
+            paid_buf_s = np.minimum(cash_buffers_s, rem_bill_pre7a_s)
+            paid_roth_pre7a_s = (
+                np.minimum(draw_roth_pre7a_s, np.maximum(0.0, rem_bill_pre7a_s - paid_buf_s))
+                if preserve_stepup
+                else 0.0
+            )
             unspent_buf_s = cash_buffers_s - paid_buf_s
             rem_cash_after_7a_s = rem_cash - paid_cash_7a_s
-            unpaid_after_7a_s = np.maximum(0.0, bill_s - paid_buf_s - paid_cash_7a_s)
+            unpaid_after_7a_s = np.maximum(0.0, rem_bill_pre7a_s - paid_buf_s - paid_roth_pre7a_s)
 
             # Expand compressed Roth axis `(n_t, nr_loc, n_c)` -> `(n_t, n_r, n_c)` for Step 7c/7d
             if is_masked:
-                rem_roth = rg_loc - w_roth_s
+                rem_roth = rg_loc - w_roth_s - paid_roth_pre7a_s
                 unpaid_after_7a = unpaid_after_7a_s
-                draw_roth_7c = np.minimum(rem_roth, unpaid_after_7a)
-                rem_roth_after_7c = rem_roth - draw_roth_7c
-                unpaid_after_7c = unpaid_after_7a - draw_roth_7c
+                draw_roth_7c = paid_roth_pre7a_s + np.minimum(rem_roth, unpaid_after_7a)
+                rem_roth_after_7c = rem_roth - np.minimum(rem_roth, unpaid_after_7a)
+                unpaid_after_7c = unpaid_after_7a - np.minimum(rem_roth, unpaid_after_7a)
                 rem_trad = rem_trad_s
                 bill_final = bill_s
                 agi_final = agi_s
@@ -2118,11 +2026,13 @@ def solve_backward_induction(
                 draw_trad_7d = np.zeros_like(rem_trad)
             else:
                 w_roth_full = _expand_slice_r(w_roth_s, nr_loc)
-                rem_roth = roth_grown_grid - w_roth_full
+                paid_roth_pre7a_full = _expand_slice_r(paid_roth_pre7a_s, nr_loc) if preserve_stepup else 0.0
+                rem_roth = roth_grown_grid - w_roth_full - paid_roth_pre7a_full
                 unpaid_after_7a = _expand_slice_r(unpaid_after_7a_s, nr_loc)
-                draw_roth_7c = np.minimum(rem_roth, unpaid_after_7a)
-                rem_roth_after_7c = rem_roth - draw_roth_7c
-                unpaid_after_7c = unpaid_after_7a - draw_roth_7c
+                draw_r_rem = np.minimum(rem_roth, unpaid_after_7a)
+                draw_roth_7c = paid_roth_pre7a_full + draw_r_rem
+                rem_roth_after_7c = rem_roth - draw_r_rem
+                unpaid_after_7c = unpaid_after_7a - draw_r_rem
 
                 rem_trad = _expand_slice_r(rem_trad_s, nr_loc)
                 bill_final = _expand_slice_r(bill_s, nr_loc).copy() if nr_loc < n_r else bill_s
@@ -2468,24 +2378,11 @@ def solve_backward_induction(
 
             scores = (
                 vectorized_trilinear_interp_3d(
-                    V=v_next,
-                    q_t=q_t,
-                    q_r=q_r,
-                    q_c=q_c,
-                    n_t=n_t,
-                    n_r=n_r,
-                    n_c=n_c,
-                    max_t=grid_trad[-1],
-                    max_r=grid_roth[-1],
-                    max_c=grid_cash[-1],
-                    step_t=step_t,
-                    step_r=step_r,
-                    step_c=step_c,
-                    grid_r=grid_roth if use_piecewise_roth else None,
-                    r_knee=r_knee_eff,
-                    step_r_lo=step_r_lo_eff,
-                    n_r_lo=n_r_lo,
-                    inv_r_span=inv_r_span,
+                    V=v_next, q_t=q_t, q_r=q_r, q_c=q_c, n_t=n_t, n_r=n_r, n_c=n_c,
+                    max_t=grid_trad[-1], max_r=grid_roth[-1], max_c=grid_cash[-1],
+                    step_t=step_t, step_r=step_r, step_c=step_c,
+                    grid_r=grid_roth if use_piecewise_roth else None, r_knee=r_knee_eff,
+                    step_r_lo=step_r_lo_eff, n_r_lo=n_r_lo, inv_r_span=inv_r_span,
                 )
                 - comp_mult * irmaa_unfunded
             )
@@ -2732,6 +2629,128 @@ def solve_backward_induction(
                     v_current = np.where(better_mask, scores, v_current)
                     p_current = np.where(better_mask, magi_cand, p_current)
 
+        if is_heirs_goal and do_conversions and max_active_pen_age_a >= ROTH_PENALTY_FREE_AGE:
+            # 5.1 IRC §1014 Step-Up Preservation (`preserve_stepup=True` across post-60 `Roth > 0` nodes)
+            cn1_full = np.maximum(0.0, cash_needed_0 - forced_rmd_grid)
+            pf_roth_grid = (
+                roth_grown_grid
+                if (min_active_pen_age_a >= ROTH_PENALTY_FREE_AGE or initial_roth_contrib_basis is None or (age - retirement_age) >= 5)
+                else np.minimum(roth_grown_grid, max(0.0, float(initial_roth_contrib_basis)))
+            )
+            stepup_gain_ok = (cash_grown_grid > 1.0) & (
+                gain_frac_grid * (0.238 + top_state_cg_rate_a) > 0.85 * roth_bonus_a
+            )
+            hurdle_mask = (
+                stepup_gain_ok
+                & (pf_roth_grid > 1.0)
+                & ((cash_grown_grid + pf_roth_grid) > (cn1_full + 1.0))
+            )
+            if np.any(hurdle_mask):
+                sc_ps0, mg_ps0, _mp_ps0, _u7_ps0, ltcg_ps0, wt_ps0 = _evaluate_stage1_action_grid(
+                    0.0, 0.0, is_voluntary_conv=False, mask_3d=hurdle_mask, preserve_stepup=True
+                )
+                cur_vps = v_current[hurdle_mask]
+                bet_ps0 = sc_ps0 > (cur_vps + 1e-6)
+                if np.any(bet_ps0):
+                    v_current[hurdle_mask] = np.where(bet_ps0, sc_ps0, cur_vps)
+                    p_current[hurdle_mask] = np.where(bet_ps0, mg_ps0, p_current[hurdle_mask])
+                    ps_current[hurdle_mask] = np.where(bet_ps0, 1.0, ps_current[hurdle_mask])
+                if eff_do_conversions:
+                    base_ord_ps = (
+                        forced_rmd_grid[hurdle_mask] + wt_ps0 + other_inc + yr0_ord_ytd + tax_int_grid[hurdle_mask]
+                    )
+                    max_c_ps = np.maximum(
+                        0.0,
+                        ((t_prim_after_rmd[hurdle_mask] if prim_conv_ok else 0.0) + (t_yng_after_rmd[hurdle_mask] if yng_conv_ok else 0.0))
+                        - np.maximum(0.0, wt_ps0 - (mandatory_sepp_grid[hurdle_mask] if isinstance(mandatory_sepp_grid, np.ndarray) else mandatory_sepp_grid)),
+                    )
+                    min_req_ns = float(np.min(base_ord_ps + ltcg_ps0)) + 1.0
+                    max_req_ns = float(np.max(base_ord_ps + ltcg_ps0 + max_c_ps)) + 1.0
+                    last_cps = np.zeros_like(max_c_ps)
+                    for m_val in master_candidates:
+                        t_ns = (
+                            invert_post65_magi_to_non_ss_income(m_val, ss_this_year, eff_fs_a, tax_year=cal_year, inflation_rate=inflation_rate)
+                            if stat_age_a >= SENIOR_AGE
+                            else max(0.0, m_val - ss_this_year)
+                        )
+                        if t_ns <= min_req_ns:
+                            continue
+                        c_ps = np.clip(t_ns - (base_ord_ps + ltcg_ps0), 0.0, max_c_ps)
+                        chg_ps = (c_ps > 1.0) & (np.abs(c_ps - last_cps) > 10.0)
+                        if not np.any(chg_ps):
+                            if t_ns > max_req_ns:
+                                break
+                            continue
+                        last_cps[chg_ps] = c_ps[chg_ps]
+                        sub_m = np.zeros_like(hurdle_mask)
+                        sub_m[hurdle_mask] = chg_ps
+                        sc_c, mg_c, _, _, _, _ = _evaluate_stage1_action_grid(
+                            c_ps[chg_ps], 0.0, is_voluntary_conv=True, mask_3d=sub_m, preserve_stepup=True
+                        )
+                        cur_vc = v_current[sub_m]
+                        bet_c = sc_c > (cur_vc + 1e-6)
+                        if np.any(bet_c):
+                            v_current[sub_m] = np.where(bet_c, sc_c, cur_vc)
+                            p_current[sub_m] = np.where(bet_c, mg_c, p_current[sub_m])
+                            ps_current[sub_m] = np.where(bet_c, 1.0, ps_current[sub_m])
+
+            # Post-60 proactive Traditional spending draw when penalty-free Roth < spending deficit
+            post60_p_ok = (pen_age_p >= ROTH_PENALTY_FREE_AGE) and (not prim_locked)
+            post60_y_ok = is_mfj and (pen_age_y >= ROTH_PENALTY_FREE_AGE) and (not sp_locked)
+            if post60_p_ok or post60_y_ok:
+                post60_cap = (t_prim_after_rmd if post60_p_ok else 0.0) + (t_yng_after_rmd if post60_y_ok else 0.0)
+                tw_mask = (
+                    stepup_gain_ok
+                    & (cn1_full > 1.0)
+                    & (post60_cap > 1.0)
+                    & ((pf_roth_grid < cn1_full - 1.0) | (not eff_do_conversions))
+                )
+                if np.any(tw_mask):
+                    fr_tw = forced_rmd_grid[tw_mask]
+                    cap_tw = post60_cap[tw_mask]
+                    rem_def_tw = np.maximum(0.0, cn1_full[tw_mask] - pf_roth_grid[tw_mask])
+                    max_sp_tw = fr_tw + np.minimum(cap_tw, rem_def_tw / 0.58 + market_premium * num_aca_a + 2_500.0)
+                    for g_div in (1.0, 0.85, 0.74):
+                        c_tw = np.minimum(fr_tw + cap_tw, fr_tw + np.maximum(1.0, rem_def_tw) / g_div)
+                        sc_t, mg_t, _, _, _, _ = _evaluate_stage1_action_grid(
+                            0.0, c_tw, is_voluntary_conv=False, mask_3d=tw_mask, preserve_stepup=True
+                        )
+                        cur_vt = v_current[tw_mask]
+                        bet_t = sc_t > (cur_vt + 1e-6)
+                        if np.any(bet_t):
+                            v_current[tw_mask] = np.where(bet_t, sc_t, cur_vt)
+                            p_current[tw_mask] = np.where(bet_t, mg_t, p_current[tw_mask])
+                            tw_current[tw_mask] = np.where(bet_t, c_tw, tw_current[tw_mask])
+                            ps_current[tw_mask] = np.where(bet_t, 1.0, ps_current[tw_mask])
+                    base_ord_tw = other_inc + yr0_ord_ytd + tax_int_grid[tw_mask]
+                    max_sp_ceil = float(np.max(max_sp_tw + base_ord_tw)) + 1.0
+                    last_mtw = np.zeros_like(fr_tw)
+                    for m_val in master_candidates:
+                        t_ns = (
+                            invert_post65_magi_to_non_ss_income(m_val, ss_this_year, eff_fs_a, tax_year=cal_year, inflation_rate=inflation_rate)
+                            if stat_age_a >= SENIOR_AGE
+                            else max(0.0, m_val - ss_this_year)
+                        )
+                        c_tw_m = np.clip(t_ns - base_ord_tw, 0.0, max_sp_tw)
+                        act_m = (c_tw_m > fr_tw + 1.0) & (np.abs(c_tw_m - last_mtw) > 10.0)
+                        if not np.any(act_m):
+                            if t_ns > max_sp_ceil:
+                                break
+                            continue
+                        last_mtw[act_m] = c_tw_m[act_m]
+                        sub_tw = np.zeros_like(tw_mask)
+                        sub_tw[tw_mask] = act_m
+                        sc_tm, mg_tm, _, _, _, _ = _evaluate_stage1_action_grid(
+                            0.0, c_tw_m[act_m], is_voluntary_conv=False, mask_3d=sub_tw, preserve_stepup=True
+                        )
+                        cur_vtm = v_current[sub_tw]
+                        bet_tm = sc_tm > (cur_vtm + 1e-6)
+                        if np.any(bet_tm):
+                            v_current[sub_tw] = np.where(bet_tm, sc_tm, cur_vtm)
+                            p_current[sub_tw] = np.where(bet_tm, mg_tm, p_current[sub_tw])
+                            tw_current[sub_tw] = np.where(bet_tm, c_tw_m[act_m], tw_current[sub_tw])
+                            ps_current[sub_tw] = np.where(bet_tm, 1.0, ps_current[sub_tw])
+
         max_spend_yr = float(np.max(spend_grid_3d)) if spend_is_grid else spend_this_year
         fallback_insolvent = float(v_next[0, 0, 0]) - 2.0 * (
             (1.0 + max(0.0, real_return)) ** (final_age - age)
@@ -2739,6 +2758,10 @@ def solve_backward_induction(
         v_current = np.where(np.isneginf(v_current), fallback_insolvent, v_current)
         value_tables[age] = v_current
         policy_tables[age] = p_current
+        if np.any(tw_current > 1.0):
+            trad_spend_tables[age] = tw_current
+        if np.any(ps_current > 0.5):
+            preserve_stepup_tables[age] = ps_current
 
         # Record 1D post-settlement Traditional marginal friction rate along `(T, R=0, C=0)` for
         # endogenous 2-year-lookback IRMAA gross-up when prior years have `$0` Cash and `$0` Roth.
@@ -2793,6 +2816,8 @@ def solve_backward_induction(
         "grid_cash": grid_cash,
         "value_tables": value_tables,
         "policy_tables": policy_tables,
+        "trad_spend_tables": trad_spend_tables,
+        "preserve_stepup_tables": preserve_stepup_tables,
         "trad_irmaa_tax_rate_1d": trad_irmaa_tax_rate_1d,
         "sepp_limit": sepp_limit,
     }

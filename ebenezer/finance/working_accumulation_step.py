@@ -15,7 +15,7 @@ import math
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
-from ebenezer.config import DecumulationKeys
+from ebenezer.config import DecumulationKeys, OPTIMIZATION_GOAL_SELF
 from ebenezer.progress_tracker import check_progress_cancelled
 from ebenezer.finance.asset_location import allocate_household_sleeves_across_buckets
 from ebenezer.finance.beneficiary_sepp_engine import (
@@ -46,7 +46,8 @@ from ebenezer.finance.tax_engine import (
     OwnerSeppSchedule, ROTH_PENALTY_FREE_AGE, SENIOR_AGE, STANDARD_DEDUCTION,
     build_owner_sepp_schedule, calculate_federal_tax, calculate_fpl, calculate_state_tax,
     evaluate_annual_friction_grid, evaluate_annual_friction_state, get_irmaa_tier_cost,
-    get_irmaa_tier_cost_vectorized, normalize_filing_status, terminal_after_tax_value,
+    get_irmaa_tier_cost_vectorized, normalize_filing_status, progressive_heir_marginal_tax_rate,
+    terminal_after_tax_value,
 )
 
 __all__ = [
@@ -1589,6 +1590,7 @@ def build_working_year_conversion_candidates(
 def _resample_3d_surface_onto_meshgrid(
     v_src: np.ndarray, gt_src: np.ndarray, gr_src: np.ndarray, gc_src: np.ndarray, q_t: np.ndarray,
     q_r: np.ndarray, q_c: np.ndarray, legacy_tax_rate: float, roth_heir_factor: float = 1.0,
+    *, progressive_heir_tax: bool = True,
 ) -> np.ndarray:
     """
     Resamples an arbitrary monotonic 3D value surface `(gt_src, gr_src, gc_src, v_src)`
@@ -1622,12 +1624,12 @@ def _resample_3d_surface_onto_meshgrid(
     c0 = c00 * (1.0 - wr) + c10 * wr
     c1 = c01 * (1.0 - wr) + c11 * wr
     base_v = c0 * (1.0 - wc) + c1 * wc
-    return (
-        base_v
-        + ex_t * (1.0 - float(legacy_tax_rate))
-        + ex_r * float(roth_heir_factor)
-        + ex_c
+    ceil_t_slope = 1.0 - (
+        float(progressive_heir_marginal_tax_rate(max_t_s, legacy_tax_rate))
+        if progressive_heir_tax
+        else float(legacy_tax_rate)
     )
+    return base_v + ex_t * ceil_t_slope + ex_r * float(roth_heir_factor) + ex_c
 
 
 def _replay_working_window_stage2(
@@ -2003,10 +2005,14 @@ def _replay_working_window_stage2(
                         gt_3d, gr_3d, gc_3d, v3d_ret_start, et_w, er_w, ec_w,
                     )
                 else:
+                    is_self_w = work_profile.optimization_goal == OPTIMIZATION_GOAL_SELF
                     base_cont_v = float(
                         terminal_after_tax_value(
                             et_w + c_st.ben_trad_bal, er_w + c_st.ben_roth_bal, ec_w,
-                            dp_trad_tax_rate, dp_roth_factor, is_mfj=has_partner and work_profile.is_mfj,
+                            dp_trad_tax_rate, dp_roth_factor,
+                            is_mfj=has_partner and work_profile.is_mfj,
+                            progressive_heir_tax=(not is_self_w),
+                            include_estate_tax=(False if is_self_w else None),
                         )
                     )
                 sc_w = base_cont_v - 2.0 * iunf_w
@@ -2137,6 +2143,7 @@ def solve_working_conversion_3d_window(
         and grid_r_3d is not None
         and grid_c_3d is not None
     )
+    is_self_w3 = work_profile.optimization_goal == OPTIMIZATION_GOAL_SELF
     if has_post_surface:
         assert (
             v_3d_post is not None
@@ -2146,12 +2153,14 @@ def solve_working_conversion_3d_window(
         )
         v_next_w = _resample_3d_surface_onto_meshgrid(
             v_3d_post, grid_t_3d, grid_r_3d, grid_c_3d, T3, R3, C3, dp_trad_tax_rate,
-            dp_roth_factor,
+            dp_roth_factor, progressive_heir_tax=(not is_self_w3),
         )
     else:
         v_next_w = np.asarray(
             terminal_after_tax_value(
-                T3, R3, C3, dp_trad_tax_rate, dp_roth_factor, is_mfj=work_profile.is_mfj
+                T3, R3, C3, dp_trad_tax_rate, dp_roth_factor, is_mfj=work_profile.is_mfj,
+                progressive_heir_tax=(not is_self_w3),
+                include_estate_tax=(False if is_self_w3 else None),
             ),
             dtype=np.float64,
         )

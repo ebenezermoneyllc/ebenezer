@@ -19,41 +19,19 @@ import logging
 import numpy as np
 
 from ebenezer.config import (
-    BENEFICIARY_RULE_NONE,
-    BENEFICIARY_RULE_TEN_YEAR_ANNUAL_RMD,
-    BENEFICIARY_RULE_TEN_YEAR_NO_ANNUAL,
-    DEFAULT_ACA_BENCHMARK_PREMIUM,
-    DEFAULT_ACA_BENCHMARK_SINGLE,
-    DecumulationKeys,
-    FILING_STATUS_HEAD_OF_HOUSEHOLD,
-    FILING_STATUS_HOH,
-    FILING_STATUS_MARRIED_FILING_JOINTLY,
-    FILING_STATUS_MARRIED_FILING_SEPARATELY,
-    FILING_STATUS_MARRIED_JOINT,
-    FILING_STATUS_MARRIED_SEP,
-    FILING_STATUS_SINGLE,
-    LIMIT_QCD_PER_PERSON_2026,
-    QCD_ELIGIBLE_AGE,
-    VALID_BENEFICIARY_RULES,
-    require_int,
+    BENEFICIARY_RULE_NONE, BENEFICIARY_RULE_TEN_YEAR_ANNUAL_RMD, BENEFICIARY_RULE_TEN_YEAR_NO_ANNUAL,
+    DEFAULT_ACA_BENCHMARK_PREMIUM, DEFAULT_ACA_BENCHMARK_SINGLE, DecumulationKeys,
+    FILING_STATUS_HEAD_OF_HOUSEHOLD, FILING_STATUS_HOH, FILING_STATUS_MARRIED_FILING_JOINTLY,
+    FILING_STATUS_MARRIED_FILING_SEPARATELY, FILING_STATUS_MARRIED_JOINT, FILING_STATUS_MARRIED_SEP,
+    FILING_STATUS_SINGLE, LIMIT_QCD_PER_PERSON_2026, QCD_ELIGIBLE_AGE, VALID_BENEFICIARY_RULES, require_int,
 )
 from ebenezer.finance.state_tax_tables import (
-    IA_RETIREMENT_EXEMPT_AGE,
-    MA_MILLIONAIRE_SURTAX_THRESHOLD,
-    NO_INCOME_TAX_STATES,
-    STATES_TAXING_SOCIAL_SECURITY,
-    STATE_TAX_RULES,
-    StateTaxRule,
-    VALID_STATE_AND_DC_CODES,
-    WA_LTCG_STANDARD_DEDUCTION,
-    WA_LTCG_SURTAX_THRESHOLD,
-    compute_state_taxable_ordinary_income,
-    compute_state_taxable_social_security,
-    evaluate_progressive_state_tax_scalar,
-    evaluate_progressive_state_tax_vectorized,
-    get_state_top_marginal_rate,
-    is_state_retirement_income_exempt,
-    resolve_active_state_for_year,
+    IA_RETIREMENT_EXEMPT_AGE, MA_MILLIONAIRE_SURTAX_THRESHOLD, NO_INCOME_TAX_STATES,
+    STATES_TAXING_SOCIAL_SECURITY, STATE_TAX_RULES, StateTaxRule, VALID_STATE_AND_DC_CODES,
+    WA_LTCG_STANDARD_DEDUCTION, WA_LTCG_SURTAX_THRESHOLD, compute_state_taxable_ordinary_income,
+    compute_state_taxable_social_security, evaluate_progressive_state_tax_scalar,
+    evaluate_progressive_state_tax_vectorized, get_state_top_marginal_rate,
+    is_state_retirement_income_exempt, resolve_active_state_for_year,
 )
 
 logger = logging.getLogger(__name__)
@@ -214,28 +192,11 @@ SOCIAL_SECURITY_COMBINED_INCOME_LIMITS: Dict[str, Tuple[float, float]] = {
     FILING_STATUS_HOH: (25000.0, 34000.0)
 }
 
-# ---------------------------------------------------------------------------
-# Social Security Retirement Benefit Constants (Statutory 2025/2026 Baseline)
-# ---------------------------------------------------------------------------
-# Social Security Old-Age, Survivors, and Disability Insurance (OASDI) rules:
-#   1. Insured Status: Requires 40 lifetime work credits (quarters of coverage).
-#      A worker can earn up to 4 credits per year ($1,890/credit in 2026, or
-#      $7,560/yr in earnings), meaning at least 10 years of qualifying work.
-#   2. OASDI Wage Base: Earnings above the annual maximum taxable wage base
-#      ($184,500 in 2026 / $176,100 in 2025) are not subject to Social Security
-#      payroll tax and do not count toward retirement benefit calculations.
-#   3. AIME & Bend Points: Benefits evaluate the highest 35 years of capped
-#      earnings to determine Average Indexed Monthly Earnings (AIME). The Primary
-#      Insurance Amount (PIA) at Full Retirement Age (FRA = 67) applies a 3-tier
-#      progressive formula with bend points ($1,286 and $7,749 in 2026).
-#   4. Claiming Age: Earliest claiming age is 62 (subject to 30% reduction at 62),
-#      FRA is 67 (100% of PIA), and Delayed Retirement Credits add 8% per year
-#      for claiming after FRA up to age 70 (max 124% of PIA).
-# ---------------------------------------------------------------------------
+# Social Security Retirement Benefit Constants (2026 OASDI Statutory Baseline: 40 credits, FRA=67, 62–70 claiming)
 SOCIAL_SECURITY_WAGE_BASE: float = 184_500.0  # 2026 OASDI Max Taxable Earnings Cap
-SOCIAL_SECURITY_CAREER_YEARS_AIME: int = 35     # Highest 35 years used for AIME calculation
-SOCIAL_SECURITY_BEND_POINTS: Tuple[float, float] = (1286.0, 7749.0)  # 2026 monthly bend points
-SOCIAL_SECURITY_FULL_RETIREMENT_AGE: int = 67   # FRA for workers born 1960+
+SOCIAL_SECURITY_CAREER_YEARS_AIME: int = 35
+SOCIAL_SECURITY_BEND_POINTS: Tuple[float, float] = (1286.0, 7749.0)  # 2026 monthly PIA bend points
+SOCIAL_SECURITY_FULL_RETIREMENT_AGE: int = 67
 SOCIAL_SECURITY_EARLIEST_CLAIM_AGE: int = 62
 SOCIAL_SECURITY_SURVIVOR_EARLIEST_AGE: int = 60
 SOCIAL_SECURITY_MAX_DELAY_AGE: int = 70
@@ -2667,101 +2628,183 @@ FEDERAL_ESTATE_TAX_RATE: float = 0.40
 FEDERAL_ESTATE_EXEMPTION_SINGLE_2026: float = 15_000_000.0
 FEDERAL_ESTATE_EXEMPTION_MFJ_2026: float = 30_000_000.0
 
+_SINGLE_HEIR_RATES_NP: np.ndarray = np.array([r for r, _ in FEDERAL_INCOME_BRACKETS[FILING_STATUS_SINGLE]], dtype=np.float64)
+_SINGLE_HEIR_LOWS_NP: np.ndarray = np.array([0.0] + [lim for _, lim in FEDERAL_INCOME_BRACKETS[FILING_STATUS_SINGLE][:-1]], dtype=np.float64)
+_SINGLE_HEIR_HIGHS_NP: np.ndarray = np.array([lim for _, lim in FEDERAL_INCOME_BRACKETS[FILING_STATUS_SINGLE]], dtype=np.float64)
 
-def terminal_after_tax_value(
-    trad_bal: Any,
-    roth_bal: Any,
-    taxable_bal: Any,
-    legacy_tax_rate: Any,
-    roth_heir_factor: Any,
-    filing_status: str = FILING_STATUS_SINGLE,
-    *,
-    is_mfj: Optional[bool] = None,
-    estate_exemption: Optional[float] = None,
-    include_estate_tax: Optional[bool] = None,
-) -> Any:
-    """
-    Canonical after-tax terminal value shared by the Bellman DP, the naive baseline comparison,
-    the Monte Carlo cone, and Ebenezer Money:
-        trad · (1 - legacy_tax_rate) + roth · roth_heir_factor + taxable
-        - 0.40 · E + legacy_tax_rate · (0.40 · min(E, max(0, trad)))
-    where `E = max(0, trad + roth + taxable - exemption)` (`$15M` Single / `$30M` MFJ under
-    OBBBA P.L. 119-21 IRC §2001 + §691(c) IRD deduction). When `include_estate_tax is False` or
-    (`include_estate_tax is None` and `legacy_tax_rate <= 0.0` under `optimization_goal == "self"`),
-    the federal estate tax adjustment is omitted. Returns `float` for scalar inputs and
-    `np.ndarray` for array inputs.
-    """
+
+def _validate_heir_tax_inputs(trad_bal: Any, legacy_tax_rate: Any) -> Tuple[np.ndarray, np.ndarray, bool]:
+    if isinstance(trad_bal, bool):
+        raise ValueError(f"trad_bal must be numeric; got {trad_bal!r}.")
     if isinstance(legacy_tax_rate, bool):
         raise ValueError(f"legacy_tax_rate must be numeric in [0.0, 1.0]; got {legacy_tax_rate!r}.")
+    t_chk = np.asarray(trad_bal, dtype=np.float64)
+    if not np.all(np.isfinite(t_chk)):
+        raise ValueError(f"trad_bal must be finite; got {trad_bal!r}.")
     leg_chk = np.asarray(legacy_tax_rate, dtype=np.float64)
     if not np.all(np.isfinite(leg_chk)) or not np.all(leg_chk >= 0.0) or not np.all(leg_chk <= 1.0):
         raise ValueError(f"legacy_tax_rate must be in [0.0, 1.0]; got {legacy_tax_rate!r}.")
+    is_arr = isinstance(trad_bal, np.ndarray) or isinstance(legacy_tax_rate, np.ndarray)
+    return t_chk, leg_chk, is_arr
 
+
+def calculate_progressive_heir_trad_tax(trad_bal: Any, legacy_tax_rate: Any) -> Any:
+    """
+    Evaluates the 10-year SECURE 2.0 progressive heir ordinary-income tax on `trad_bal`
+    starting at first-dollar marginal rate `legacy_tax_rate` (`t_0 in [0.0, 1.0]`):
+      - `t_0 <= 0.0`: `$0.0` everywhere.
+      - `t_0 >= 0.37`: flat `t_0 * max(0.0, trad_bal)` (including `0.99` Roth-bequest penalty).
+      - `0.0 < t_0 < 0.37`: maps `t_0` continuously onto 2026 Single taxable income `y_anchor(t_0)`,
+        integrates `d_yr = max(0.0, trad_bal) / 10.0` above `y_anchor(t_0)` at `max(t_0, r_slice)`,
+        and multiplies by `10.0`. Polymorphic over scalar `float` and `np.ndarray`.
+    """
+    t_chk, leg_chk, is_arr = _validate_heir_tax_inputs(trad_bal, legacy_tax_rate)
+    if not is_arr:
+        t_pos, t0 = max(0.0, float(t_chk)), float(leg_chk)
+        if t0 <= 0.0 or t_pos <= 0.0:
+            return 0.0
+        if t0 >= 0.37:
+            return float(t0 * t_pos)
+        y_anc = float(np.interp(t0, _SINGLE_HEIR_RATES_NP, _SINGLE_HEIR_LOWS_NP))
+        y_top = y_anc + t_pos * 0.1
+        yr_tax = 0.0
+        for r_s, lo_s, hi_s in zip(_SINGLE_HEIR_RATES_NP, _SINGLE_HEIR_LOWS_NP, _SINGLE_HEIR_HIGHS_NP):
+            if y_top <= float(lo_s):
+                break
+            if float(hi_s) <= y_anc:
+                continue
+            yr_tax += (min(y_top, float(hi_s)) - max(y_anc, float(lo_s))) * max(t0, float(r_s))
+        return float(yr_tax * 10.0)
+
+    t_b, leg_b = np.broadcast_arrays(np.maximum(0.0, t_chk), leg_chk)
+    out = np.zeros(t_b.shape, dtype=np.float64)
+    flat_hi = (leg_b >= 0.37) & (t_b > 0.0)
+    if np.any(flat_hi):
+        out[flat_hi] = leg_b[flat_hi] * t_b[flat_hi]
+    mid = (leg_b > 0.0) & (leg_b < 0.37) & (t_b > 0.0)
+    if np.any(mid):
+        t0_m = leg_b[mid]
+        y_anc_m = np.interp(t0_m, _SINGLE_HEIR_RATES_NP, _SINGLE_HEIR_LOWS_NP)
+        y_top_m = y_anc_m + t_b[mid] * 0.1
+        yr_tax_m = np.zeros_like(t0_m)
+        for r_s, lo_s, hi_s in zip(_SINGLE_HEIR_RATES_NP, _SINGLE_HEIR_LOWS_NP, _SINGLE_HEIR_HIGHS_NP):
+            span = np.maximum(0.0, np.minimum(y_top_m, float(hi_s)) - np.maximum(y_anc_m, float(lo_s)))
+            yr_tax_m += span * np.maximum(t0_m, float(r_s))
+        out[mid] = yr_tax_m * 10.0
+    return out
+
+
+def progressive_heir_marginal_tax_rate(trad_bal: Any, legacy_tax_rate: Any) -> Any:
+    """Right-hand marginal tax rate `d(Tax_10yr)/d(trad_bal)` of `calculate_progressive_heir_trad_tax`."""
+    t_chk, leg_chk, is_arr = _validate_heir_tax_inputs(trad_bal, legacy_tax_rate)
+    if not is_arr:
+        t0 = float(leg_chk)
+        if t0 <= 0.0:
+            return 0.0
+        if t0 >= 0.37:
+            return t0
+        y_top = float(np.interp(t0, _SINGLE_HEIR_RATES_NP, _SINGLE_HEIR_LOWS_NP)) + max(0.0, float(t_chk)) * 0.1
+        idx = int(np.searchsorted(_SINGLE_HEIR_HIGHS_NP[:-1], y_top, side="right"))
+        return float(max(t0, float(_SINGLE_HEIR_RATES_NP[idx])))
+
+    t_b, leg_b = np.broadcast_arrays(np.maximum(0.0, t_chk), leg_chk)
+    out = np.where(leg_b <= 0.0, 0.0, leg_b).astype(np.float64)
+    mid = (leg_b > 0.0) & (leg_b < 0.37)
+    if np.any(mid):
+        t0_m = leg_b[mid]
+        y_top_m = np.interp(t0_m, _SINGLE_HEIR_RATES_NP, _SINGLE_HEIR_LOWS_NP) + t_b[mid] * 0.1
+        idx_m = np.searchsorted(_SINGLE_HEIR_HIGHS_NP[:-1], y_top_m, side="right")
+        out[mid] = np.maximum(t0_m, _SINGLE_HEIR_RATES_NP[idx_m])
+    return out
+
+
+def _resolve_estate_exemption(
+    filing_status: str, is_mfj: Optional[bool], estate_exemption: Optional[float], include_estate_tax: Optional[bool],
+) -> float:
     if is_mfj is not None and not isinstance(is_mfj, bool):
         raise ValueError(f"is_mfj must be a bool or None; got {is_mfj!r}.")
     if include_estate_tax is not None and not isinstance(include_estate_tax, bool):
         raise ValueError(f"include_estate_tax must be a bool or None; got {include_estate_tax!r}.")
     if estate_exemption is not None:
         if isinstance(estate_exemption, bool) or not isinstance(estate_exemption, numbers.Real):
-            raise ValueError(
-                f"estate_exemption must be a finite real number >= 0.0; got {estate_exemption!r}."
-            )
+            raise ValueError(f"estate_exemption must be a finite real number >= 0.0; got {estate_exemption!r}.")
         ex_f = float(estate_exemption)
         if not math.isfinite(ex_f) or ex_f < 0.0:
             raise ValueError(f"estate_exemption must be finite and >= 0.0; got {ex_f}.")
-    else:
-        eff_is_mfj = (
-            is_mfj
-            if is_mfj is not None
-            else (normalize_filing_status(filing_status) == FILING_STATUS_MARRIED_JOINT)
-        )
-        ex_f = (
-            FEDERAL_ESTATE_EXEMPTION_MFJ_2026
-            if eff_is_mfj
-            else FEDERAL_ESTATE_EXEMPTION_SINGLE_2026
-        )
+        return ex_f
+    eff_is_mfj = is_mfj if is_mfj is not None else (normalize_filing_status(filing_status) == FILING_STATUS_MARRIED_JOINT)
+    return FEDERAL_ESTATE_EXEMPTION_MFJ_2026 if eff_is_mfj else FEDERAL_ESTATE_EXEMPTION_SINGLE_2026
 
-    is_arr = (
-        isinstance(trad_bal, np.ndarray)
-        or isinstance(roth_bal, np.ndarray)
-        or isinstance(taxable_bal, np.ndarray)
-        or isinstance(legacy_tax_rate, np.ndarray)
-        or isinstance(roth_heir_factor, np.ndarray)
-    )
-    base_val = trad_bal * (1.0 - legacy_tax_rate) + roth_bal * roth_heir_factor + taxable_bal
 
-    if include_estate_tax is False:
-        return np.asarray(base_val, dtype=np.float64) if is_arr else float(base_val)
+def calculate_terminal_deferred_trad_tax(
+    trad_bal: float, gross_estate: float, legacy_tax_rate: float, filing_status: str = FILING_STATUS_SINGLE,
+    *, is_mfj: Optional[bool] = None, estate_exemption: Optional[float] = None,
+    include_estate_tax: Optional[bool] = None, progressive_heir_tax: bool = True,
+) -> float:
+    """Deferred heir ordinary-income tax on ending Traditional principal net of IRC §691(c) IRD relief."""
+    if not isinstance(progressive_heir_tax, bool):
+        raise ValueError(f"progressive_heir_tax must be a bool; got {progressive_heir_tax!r}.")
+    if isinstance(gross_estate, bool) or not isinstance(gross_estate, numbers.Real) or not math.isfinite(float(gross_estate)):
+        raise ValueError(f"gross_estate must be a finite real number; got {gross_estate!r}.")
+    t_chk, leg_chk, _ = _validate_heir_tax_inputs(trad_bal, legacy_tax_rate)
+    ex_f = _resolve_estate_exemption(filing_status, is_mfj, estate_exemption, include_estate_tax)
+    t_f, leg_f = float(t_chk), float(leg_chk)
+    excess = max(0.0, float(gross_estate) - ex_f) if ((include_estate_tax is True) or (include_estate_tax is None and leg_f > 0.0)) else 0.0
+    d_ird = FEDERAL_ESTATE_TAX_RATE * min(excess, max(0.0, t_f)) if excess > 0.0 else 0.0
+    t_ird = max(0.0, max(0.0, t_f) - d_ird)
+    return float(calculate_progressive_heir_trad_tax(t_ird, leg_f)) if progressive_heir_tax else float((t_f - d_ird) * leg_f if t_f < 0.0 else t_ird * leg_f)
 
+
+def terminal_after_tax_value(
+    trad_bal: Any, roth_bal: Any, taxable_bal: Any, legacy_tax_rate: Any, roth_heir_factor: Any,
+    filing_status: str = FILING_STATUS_SINGLE, *, is_mfj: Optional[bool] = None,
+    estate_exemption: Optional[float] = None, include_estate_tax: Optional[bool] = None,
+    progressive_heir_tax: bool = True,
+) -> Any:
+    """
+    Canonical after-tax terminal value shared by the Bellman DP, naive baseline, Monte Carlo cone,
+    and Ebenezer Money: deducts IRC §691(c) estate-tax IRD relief `D_ird = 0.40 * min(E, max(0, T))`
+    from taxable Traditional principal `T_taxable_ird` before evaluating 10-year progressive heir tax
+    (or flat `T_taxable_ird * legacy_tax_rate` when `progressive_heir_tax=False`), returning
+    `(trad_bal - trad_tax) + roth_bal * roth_heir_factor + taxable_bal - 0.40 * E`.
+    """
+    if not isinstance(progressive_heir_tax, bool):
+        raise ValueError(f"progressive_heir_tax must be a bool; got {progressive_heir_tax!r}.")
+    t_chk, leg_chk, _ = _validate_heir_tax_inputs(trad_bal, legacy_tax_rate)
+    ex_f = _resolve_estate_exemption(filing_status, is_mfj, estate_exemption, include_estate_tax)
+
+    is_arr = any(isinstance(x, np.ndarray) for x in (trad_bal, roth_bal, taxable_bal, legacy_tax_rate, roth_heir_factor))
     if not is_arr:
-        leg_f = float(legacy_tax_rate)
-        if include_estate_tax is None and leg_f <= 0.0:
-            return float(base_val)
-        t_f = float(trad_bal)
-        r_f = float(roth_bal)
-        c_f = float(taxable_bal)
-        excess = max(0.0, (t_f + r_f + c_f) - ex_f)
-        if excess <= 0.0:
-            return float(base_val)
-        estate_tax = FEDERAL_ESTATE_TAX_RATE * excess
-        ird_credit = leg_f * (FEDERAL_ESTATE_TAX_RATE * min(excess, max(0.0, t_f)))
-        return float(base_val) - estate_tax + ird_credit
+        t_f, r_f, c_f, leg_f, rhf_f = float(t_chk), float(roth_bal), float(taxable_bal), float(leg_chk), float(roth_heir_factor)
+        gross_f = t_f + r_f + c_f
+        apply_est = (include_estate_tax is True) or (include_estate_tax is None and leg_f > 0.0)
+        estate_tax = FEDERAL_ESTATE_TAX_RATE * max(0.0, gross_f - ex_f) if apply_est else 0.0
+        trad_tax = calculate_terminal_deferred_trad_tax(
+            t_f, gross_f, leg_f, is_mfj=is_mfj, estate_exemption=ex_f,
+            include_estate_tax=include_estate_tax, progressive_heir_tax=progressive_heir_tax,
+        )
+        return float((t_f - trad_tax) + r_f * rhf_f + c_f - estate_tax)
 
-    t_arr = np.asarray(trad_bal, dtype=np.float64)
-    r_arr = np.asarray(roth_bal, dtype=np.float64)
-    c_arr = np.asarray(taxable_bal, dtype=np.float64)
-    base_arr = np.asarray(base_val, dtype=np.float64)
-    if include_estate_tax is None and not np.any(leg_chk > 0.0):
-        return base_arr
-    excess_arr = np.maximum(0.0, (t_arr + r_arr + c_arr) - ex_f)
-    estate_tax_arr = FEDERAL_ESTATE_TAX_RATE * excess_arr
-    ird_credit_arr = leg_chk * (
-        FEDERAL_ESTATE_TAX_RATE * np.minimum(excess_arr, np.maximum(0.0, t_arr))
+    t_b, r_b, c_b, leg_b, rhf_b = np.broadcast_arrays(
+        np.asarray(trad_bal, dtype=np.float64), np.asarray(roth_bal, dtype=np.float64),
+        np.asarray(taxable_bal, dtype=np.float64), leg_chk, np.asarray(roth_heir_factor, dtype=np.float64),
     )
-    net_adj = -estate_tax_arr + ird_credit_arr
-    if include_estate_tax is None:
-        net_adj = np.where(leg_chk > 0.0, net_adj, 0.0)
-    return np.asarray(base_arr + net_adj, dtype=np.float64)
+    if include_estate_tax is False or (include_estate_tax is None and not np.any(leg_b > 0.0)):
+        estate_tax_arr = np.zeros_like(t_b)
+        d_ird_arr = np.zeros_like(t_b)
+    else:
+        raw_ex = np.maximum(0.0, (t_b + r_b + c_b) - ex_f)
+        if include_estate_tax is None:
+            raw_ex = np.where(leg_b > 0.0, raw_ex, 0.0)
+        estate_tax_arr = FEDERAL_ESTATE_TAX_RATE * raw_ex
+        d_ird_arr = FEDERAL_ESTATE_TAX_RATE * np.minimum(raw_ex, np.maximum(0.0, t_b))
+    t_ird_arr = np.maximum(0.0, np.maximum(0.0, t_b) - d_ird_arr)
+    trad_tax_arr = (
+        calculate_progressive_heir_trad_tax(t_ird_arr, leg_b)
+        if progressive_heir_tax
+        else np.where(t_b < 0.0, (t_b - d_ird_arr) * leg_b, t_ird_arr * leg_b)
+    )
+    return np.asarray((t_b - trad_tax_arr) + r_b * rhf_b + c_b - estate_tax_arr, dtype=np.float64)
 
 
 def roth_inheritance_value_factor(real_return, tax_rate, years: int = 10):

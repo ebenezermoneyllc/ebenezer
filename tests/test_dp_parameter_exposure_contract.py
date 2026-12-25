@@ -272,9 +272,21 @@ def test_normalize_optimization_goal_and_terminal_valuation_math():
     assert g_self == OPTIMIZATION_GOAL_SELF
     assert trad_self == 0.0
     assert roth_self == 1.0
-    assert terminal_after_tax_value(400_000.0, 250_000.0, 150_000.0, trad_self, roth_self) == pytest.approx(
-        800_000.0
+    assert terminal_after_tax_value(
+        400_000.0, 250_000.0, 150_000.0, trad_self, roth_self,
+        progressive_heir_tax=False, include_estate_tax=False,
+    ) == pytest.approx(800_000.0)
+
+    g_self_eff, trad_self_eff, roth_self_eff = resolve_dp_terminal_valuation(
+        r, leg, optimization_goal="self", retiree_eff_tax_rate=0.165
     )
+    assert g_self_eff == OPTIMIZATION_GOAL_SELF
+    assert trad_self_eff == pytest.approx(0.165)
+    assert roth_self_eff == 1.0
+    assert terminal_after_tax_value(
+        400_000.0, 250_000.0, 150_000.0, trad_self_eff, roth_self_eff,
+        progressive_heir_tax=False, include_estate_tax=False,
+    ) == pytest.approx(400_000.0 * (1.0 - 0.165) + 250_000.0 + 150_000.0)
 
     g_heirs, trad_heirs, roth_heirs = resolve_dp_terminal_valuation(r, leg, optimization_goal="heirs")
     assert g_heirs == OPTIMIZATION_GOAL_HEIRS

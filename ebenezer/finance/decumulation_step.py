@@ -17,7 +17,9 @@ from ebenezer.finance.asset_location import allocate_household_sleeves_across_bu
 from ebenezer.finance.beneficiary_sepp_engine import (
     allocate_two_owner_trad_flows,
     compute_personal_qcd_and_rmd_step,
+    compute_zero_tax_taxable_harvest_cap,
     draw_beneficiary_extra,
+    execute_step4_spending_drawdown,
     finalize_beneficiary_step,
     step_beneficiary_accounts,
 )
@@ -73,80 +75,41 @@ def execute_depleted_year_step(
     eff_other = year_inputs.pension_income + year_inputs.supplemental_income
 
     fric = evaluate_annual_friction_state(
-        age=stat_age,
-        gross_ordinary_income=eff_other + year_inputs.realized_ordinary_income_ytd,
-        realized_ltcg=0.0,
-        total_trad_withdrawal=0.0,
-        state=profile.state,
-        taxable_interest=0.0,
-        ss_income=year_inputs.ss_income,
-        filing_status=eff_fs,
-        household_size=eff_hh_size,
-        state_tax_rate=profile.state_tax_rate,
-        market_premium=profile.per_person_aca_premium,
-        lookback_magi=year_inputs.lookback_magi,
-        avoid_medicaid=profile.avoid_medicaid,
-        num_seniors=num_seniors,
-        enable_sepp=False,
-        sepp_limit=0.0,
-        spouse_age_diff=(
-            profile.eff_spouse_age_diff if (profile.is_mfj and prim_alive and sp_alive) else 0
-        ),
-        younger_spouse_trad_share=0.0,
-        tax_year=year_inputs.year,
-        extend_senior_bonus=profile.extend_senior_bonus,
-        inflation_rate=profile.inflation_rate,
+        age=stat_age, gross_ordinary_income=eff_other + year_inputs.realized_ordinary_income_ytd,
+        realized_ltcg=0.0, total_trad_withdrawal=0.0, state=profile.state, taxable_interest=0.0,
+        ss_income=year_inputs.ss_income, filing_status=eff_fs, household_size=eff_hh_size,
+        state_tax_rate=profile.state_tax_rate, market_premium=profile.per_person_aca_premium,
+        lookback_magi=year_inputs.lookback_magi, avoid_medicaid=profile.avoid_medicaid,
+        num_seniors=num_seniors, enable_sepp=False, sepp_limit=0.0,
+        spouse_age_diff=(profile.eff_spouse_age_diff if (profile.is_mfj and prim_alive and sp_alive) else 0),
+        younger_spouse_trad_share=0.0, tax_year=year_inputs.year,
+        extend_senior_bonus=profile.extend_senior_bonus, inflation_rate=profile.inflation_rate,
         non_retirement_ordinary_income=year_inputs.non_retirement_ordinary_income,
-        local_tax_rate=profile.local_tax_rate,
-        flat_state_tax_rate_override=profile.flat_state_tax_rate_override,
-        future_state=profile.future_state,
-        future_state_year=profile.future_state_year,
+        local_tax_rate=profile.local_tax_rate, flat_state_tax_rate_override=profile.flat_state_tax_rate_override,
+        future_state=profile.future_state, future_state_year=profile.future_state_year,
         schedule_a=profile.schedule_a_for_year(year_inputs.year, override=year_inputs.schedule_a_override),
         extend_salt_cap=profile.extend_salt_cap,
     )
 
     gross_cash = year_inputs.ss_income + eff_other + year_inputs.nontaxable_inflow
     net_guaranteed = max(0.0, gross_cash - fric.total_bill)
-    eff_dep_target_spend = (
-        year_inputs.target_spend
-        + year_inputs.planned_qcd_primary
-        + year_inputs.planned_qcd_younger
-    )
+    eff_dep_target_spend = year_inputs.target_spend + year_inputs.planned_qcd_primary + year_inputs.planned_qcd_younger
     shortfall = max(0.0, eff_dep_target_spend - net_guaranteed)
     actual_spend = max(0.0, eff_dep_target_spend - shortfall)
 
     zero_state = AccountState.zero(profile.beneficiary_specs)
     row = AnnualTrajectoryRow.depleted_from_inflows(
-        year=year_inputs.year,
-        age=age,
-        spouse_age=spouse_age,
-        r_trad=year_inputs.r_trad,
-        r_roth=year_inputs.r_roth,
-        r_taxable=year_inputs.r_taxable,
-        target_spend=eff_dep_target_spend,
-        actual_spend=actual_spend,
-        shortfall=shortfall,
-        ss_income=year_inputs.ss_income,
-        pension_income=year_inputs.pension_income,
-        supplemental_income=year_inputs.supplemental_income,
-        nontaxable_inflow=year_inputs.nontaxable_inflow,
-        magi=fric.magi,
-        aca_magi=fric.aca_magi,
-        agi=fric.agi,
-        taxable_ss=fric.taxable_ss,
-        fed_tax=fric.fed_tax,
-        state_tax=fric.state_tax,
-        penalty=fric.penalty,
-        total_tax=fric.total_tax,
-        health_cost=fric.health_cost,
-        aca_subsidy=fric.aca_subsidy,
-        irmaa_cost=fric.irmaa_cost,
-        irmaa_tier=fric.irmaa_tier,
-        total_friction=fric.total_bill,
-        marginal_rate=fric.marginal_rate,
+        year=year_inputs.year, age=age, spouse_age=spouse_age, r_trad=year_inputs.r_trad,
+        r_roth=year_inputs.r_roth, r_taxable=year_inputs.r_taxable, target_spend=eff_dep_target_spend,
+        actual_spend=actual_spend, shortfall=shortfall, ss_income=year_inputs.ss_income,
+        pension_income=year_inputs.pension_income, supplemental_income=year_inputs.supplemental_income,
+        nontaxable_inflow=year_inputs.nontaxable_inflow, magi=fric.magi, aca_magi=fric.aca_magi,
+        agi=fric.agi, taxable_ss=fric.taxable_ss, fed_tax=fric.fed_tax, state_tax=fric.state_tax,
+        penalty=fric.penalty, total_tax=fric.total_tax, health_cost=fric.health_cost,
+        aca_subsidy=fric.aca_subsidy, irmaa_cost=fric.irmaa_cost, irmaa_tier=fric.irmaa_tier,
+        total_friction=fric.total_bill, marginal_rate=fric.marginal_rate,
         corridor_label=year_inputs.corridor_label or "Insolvent / Plan Depleted",
-        capex_net_flow=year_inputs.capex_net_flow,
-        beneficiary_specs=profile.beneficiary_specs,
+        capex_net_flow=year_inputs.capex_net_flow, beneficiary_specs=profile.beneficiary_specs,
     )
     return zero_state, row
 
@@ -157,6 +120,7 @@ def solve_cliff_safe_smallest_draw(
     medicaid_split_draw: Optional[float],
     eval_friction_fn: Any,
     medicaid_magi_slope: float = 1.0,
+    f_at_zero: Optional[FrictionState] = None,
 ) -> Tuple[float, FrictionState, bool]:
     """
     Finds the smallest draw `d` in `[0.0, max_draw]` satisfying
@@ -193,11 +157,14 @@ def solve_cliff_safe_smallest_draw(
                 lo = mid
         return best_d, best_f
 
+    last_hi_eval: List[Optional[Tuple[float, FrictionState]]] = [None]
+
     def _solve_monotone_bill_segment(
         d_lo: float,
         d_hi: float,
+        f_init: Optional[FrictionState] = None,
     ) -> Optional[Tuple[float, FrictionState]]:
-        f_curr = eval_friction_fn(d_lo)
+        f_curr = f_init if f_init is not None else eval_friction_fn(d_lo)
         def_curr = f_curr.total_bill - (prior_paid + d_lo)
         if def_curr <= 1e-5:
             if def_curr > 0.0 and d_lo < d_hi:
@@ -212,6 +179,7 @@ def solve_cliff_safe_smallest_draw(
             d_next_raw = d_curr + def_curr
             if d_next_raw > d_hi + 1e-5:
                 f_hi = eval_friction_fn(d_hi)
+                last_hi_eval[0] = (d_hi, f_hi)
                 if f_hi.total_bill - (prior_paid + d_hi) <= 1e-4:
                     return d_hi, f_hi
                 return None
@@ -236,21 +204,15 @@ def solve_cliff_safe_smallest_draw(
                     if d_next < d_sec <= d_hi:
                         f_sec = eval_friction_fn(d_sec)
                         def_sec = f_sec.total_bill - (prior_paid + d_sec)
-                        no_aca_cliff = not (
-                            f_next.aca_subsidy > 0.0 and f_sec.aca_subsidy == 0.0
-                        ) and not (f_next.health_cost == 0.0 and f_sec.health_cost > 0.0)
+                        no_aca_cliff = not (f_next.aca_subsidy > 0.0 and f_sec.aca_subsidy == 0.0) and not (
+                            f_next.health_cost == 0.0 and f_sec.health_cost > 0.0
+                        )
                         no_irmaa_cliff = f_sec.irmaa_tier <= f_next.irmaa_tier
-                        no_pen_cliff = (f_sec.penalty - f_next.penalty) <= (
-                            0.10 * (d_sec - d_next) + 0.50
-                        )
-                        no_slope_jump = (f_sec.total_bill - f_next.total_bill) <= (
-                            0.999 * (d_sec - d_next)
-                        )
+                        no_pen_cliff = (f_sec.penalty - f_next.penalty) <= (0.10 * (d_sec - d_next) + 0.50)
+                        no_slope_jump = (f_sec.total_bill - f_next.total_bill) <= 0.999 * (d_sec - d_next)
                         if no_aca_cliff and no_irmaa_cliff and no_pen_cliff and no_slope_jump:
                             if def_sec <= 0.0:
-                                if def_sec >= -1e-5:
-                                    return d_sec, f_sec
-                                return _bisect_monotone_bracket(d_next, d_sec, d_sec, f_sec)
+                                return (d_sec, f_sec) if def_sec >= -1e-5 else _bisect_monotone_bracket(d_next, d_sec, d_sec, f_sec)
                             if def_sec < 0.90 * def_next:
                                 d_mid_s = 0.5 * (d_next + d_sec)
                                 f_mid_s = eval_friction_fn(d_mid_s)
@@ -306,7 +268,7 @@ def solve_cliff_safe_smallest_draw(
         post_eps = max(1e-3 / eff_slope, abs(medicaid_split_draw) * 1e-10)
         d_pre_med = max(0.0, medicaid_split_draw - pre_eps)
         if d_pre_med > 0.0:
-            res_pre = _solve_monotone_bill_segment(0.0, d_pre_med)
+            res_pre = _solve_monotone_bill_segment(0.0, d_pre_med, f_init=f_at_zero)
             if res_pre is not None:
                 return res_pre[0], res_pre[1], True
 
@@ -318,18 +280,20 @@ def solve_cliff_safe_smallest_draw(
             )
             return best_m, best_f, True
 
-        res_post = _solve_monotone_bill_segment(d_post_med, max_draw)
+        res_post = _solve_monotone_bill_segment(d_post_med, max_draw, f_init=f_post)
         if res_post is not None:
             return res_post[0], res_post[1], True
 
-        f_max = eval_friction_fn(max_draw)
+        cached_hi = last_hi_eval[0]
+        f_max = cached_hi[1] if (cached_hi is not None and cached_hi[0] == max_draw) else eval_friction_fn(max_draw)
         return max_draw, f_max, (f_max.total_bill - (prior_paid + max_draw) <= 1e-4)
 
-    res_single = _solve_monotone_bill_segment(0.0, max_draw)
+    res_single = _solve_monotone_bill_segment(0.0, max_draw, f_init=f_at_zero)
     if res_single is not None:
         return res_single[0], res_single[1], True
 
-    f_max = eval_friction_fn(max_draw)
+    cached_hi = last_hi_eval[0]
+    f_max = cached_hi[1] if (cached_hi is not None and cached_hi[0] == max_draw) else eval_friction_fn(max_draw)
     return max_draw, f_max, (f_max.total_bill - (prior_paid + max_draw) <= 1e-4)
 
 
@@ -614,58 +578,72 @@ def execute_annual_decumulation_step_once(
     cash_needed -= proactive_for_spend
     excess_proactive_trad = max(0.0, proactive_trad - proactive_for_spend)
 
-    # 4. Spending Drawdown Waterfall: HSA (qualified medical only) -> Taxable -> pre-conversion Roth ->
-    #    Beneficiary Roth -> Beneficiary Traditional (0% penalty) -> Personal Traditional -> HSA (non-medical fallback)
-    w_taxable = 0.0
-    w_roth = 0.0
-    w_hsa_med = 0.0
-    w_hsa_nonmed = 0.0
-    draw_trad_spend = 0.0
-    realized_ltcg = 0.0
+    min_roth_pen_age = (
+        min(pen_age_prim, pen_age_yng) if (is_mfj_struct and not is_survivor_single) else pen_age_prim
+    )
+    max_roth_pen_age = (
+        max(pen_age_prim, pen_age_yng) if (is_mfj_struct and not is_survivor_single) else pen_age_prim
+    )
+    any_owner_alive = bool(prim_alive or (is_mfj_struct and sp_alive))
+    max_hsa_age = (
+        (max(age, spouse_age if spouse_age is not None else age) if (is_mfj_struct and not is_survivor_single) else stat_age)
+        if any_owner_alive
+        else SENIOR_AGE
+    )
+    hsa_under_65 = max_hsa_age < SENIOR_AGE
+    has_tracked_roth_basis = state.roth_contrib_basis is not None or bool(state.unseasoned_conversions)
+    avail_seasoned_roth_0 = (
+        (
+            max(0.0, float(state.roth_contrib_basis or 0.0))
+            + sum(
+                float(c_amt)
+                for c_yr, c_amt in state.unseasoned_conversions
+                if (year_inputs.year - int(c_yr)) >= 5
+            )
+        )
+        if has_tracked_roth_basis
+        else grown_roth_8606
+    )
 
-    if cash_needed > 0.0 and curr_hsa > 0.0 and year_med_outflow > 0.0:
-        w_hsa_med = min(curr_hsa, cash_needed, year_med_outflow)
-        curr_hsa = max(0.0, curr_hsa - w_hsa_med)
-        cash_needed -= w_hsa_med
-    rem_med_outflow = max(0.0, year_med_outflow - w_hsa_med)
+    preserve_stepup = year_inputs.preserve_taxable_for_stepup
+    cap4_zero_tax = 0.0
+    pf_roth_cap_4 = 0.0
+    if preserve_stepup and cash_needed > 0.0:
+        est_conv_4 = min(curr_trad, max(0.0, year_inputs.planned_conversion))
+        cap4_zero_tax = compute_zero_tax_taxable_harvest_cap(
+            curr_taxable=curr_taxable, curr_basis=curr_basis,
+            base_gross_ord=(
+                forced_rmd + ben_vol_draw + proactive_for_spend + excess_proactive_trad
+                + est_conv_4 + eff_other_income + eff_interest
+                + year_inputs.realized_ordinary_income_ytd + year_inputs.non_retirement_ordinary_income
+            ),
+            taxable_interest=eff_interest, existing_ltcg=eff_qual_div, ss_income=ss_income,
+            eff_fs=eff_fs, eff_hh_size=eff_hh_size, num_seniors=num_seniors,
+            active_state=active_state_yr, cal_year=year_inputs.year, profile=profile,
+            r_roth=eff_r_roth, base_sched_a=base_sched_a,
+        )
+        pf_roth_cap_4 = (
+            curr_roth
+            if (min_roth_pen_age >= ROTH_PENALTY_FREE_AGE or not has_tracked_roth_basis)
+            else min(curr_roth, avail_seasoned_roth_0)
+        )
 
-    if cash_needed > 0.0 and curr_taxable > 0.0:
-        w_taxable = min(curr_taxable, cash_needed)
-        lot_basis_ratio = max(0.0, curr_basis / curr_taxable)
-        basis_drawn = min(curr_basis, w_taxable * lot_basis_ratio)
-        realized_ltcg = max(0.0, w_taxable - basis_drawn)
-        if realized_ltcg < 1e-9:
-            realized_ltcg = 0.0
-        curr_taxable = max(0.0, curr_taxable - w_taxable)
-        curr_basis = 0.0 if curr_taxable <= 1e-9 else max(0.0, curr_basis - basis_drawn)
-        cash_needed -= w_taxable
-
-    if cash_needed > 0.0 and curr_roth > 0.0:
-        w_roth = min(curr_roth, cash_needed)
-        curr_roth = max(0.0, curr_roth - w_roth)
-        cash_needed -= w_roth
-
-    if cash_needed > 0.0 and curr_ben_roth > 0.0:
-        d_ben_roth_spend = draw_beneficiary_extra(ben_records, ACCOUNT_TYPE_ROTH, cash_needed)
-        curr_ben_roth = max(0.0, curr_ben_roth - d_ben_roth_spend)
-        cash_needed -= d_ben_roth_spend
-
-    if cash_needed > 0.0 and curr_ben_trad > 0.0:
-        d_ben_trad_spend = draw_beneficiary_extra(ben_records, ACCOUNT_TYPE_TRADITIONAL, cash_needed)
-        curr_ben_trad = max(0.0, curr_ben_trad - d_ben_trad_spend)
-        ben_vol_draw += d_ben_trad_spend
-        cash_needed -= d_ben_trad_spend
-
-    if cash_needed > 0.0 and curr_trad > 0.0:
-        draw_trad_spend = min(curr_trad, cash_needed)
-        curr_trad = max(0.0, curr_trad - draw_trad_spend)
-        cash_needed -= draw_trad_spend
-
-    if cash_needed > 0.0 and curr_hsa > 0.0:
-        w_hsa_nonmed = min(curr_hsa, cash_needed)
-        curr_hsa = max(0.0, curr_hsa - w_hsa_nonmed)
-        cash_needed -= w_hsa_nonmed
-
+    # 4. Spending Drawdown Waterfall (delegated to `execute_step4_spending_drawdown`)
+    # Intentional simplification (<1% impact): Taxable sales realize account-wide proportional
+    # Average Cost basis (1 - curr_basis / curr_taxable) to preserve pure-register parsimony
+    # without SpecID/HIFO tax-lot ledgers.
+    (
+        cash_needed, curr_hsa, curr_taxable, curr_basis, curr_roth, curr_ben_roth,
+        curr_ben_trad, curr_trad, ben_vol_draw, w_taxable, w_roth, w_hsa_med,
+        w_hsa_nonmed, draw_trad_spend, realized_ltcg, rem_med_outflow,
+    ) = execute_step4_spending_drawdown(
+        cash_needed=cash_needed, curr_hsa=curr_hsa, year_med_outflow=year_med_outflow,
+        curr_taxable=curr_taxable, curr_basis=curr_basis, curr_roth=curr_roth,
+        curr_ben_roth=curr_ben_roth, curr_ben_trad=curr_ben_trad, curr_trad=curr_trad,
+        ben_records=ben_records, ben_vol_draw=ben_vol_draw,
+        preserve_taxable_for_stepup=preserve_stepup, zero_tax_taxable_cap=cap4_zero_tax,
+        penalty_free_roth_cap=pf_roth_cap_4,
+    )
     w_hsa = w_hsa_med + w_hsa_nonmed
     w_trad = proactive_for_spend + excess_proactive_trad + draw_trad_spend
 
@@ -692,33 +670,6 @@ def execute_annual_decumulation_step_once(
         and year_inputs.sepp_limit > 0.0
         and year_inputs.primary_sepp_schedule is None
         and year_inputs.spouse_sepp_schedule is None
-    )
-
-    min_roth_pen_age = (
-        min(pen_age_prim, pen_age_yng) if (is_mfj_struct and not is_survivor_single) else pen_age_prim
-    )
-    max_roth_pen_age = (
-        max(pen_age_prim, pen_age_yng) if (is_mfj_struct and not is_survivor_single) else pen_age_prim
-    )
-    any_owner_alive = bool(prim_alive or (is_mfj_struct and sp_alive))
-    max_hsa_age = (
-        (max(age, spouse_age if spouse_age is not None else age) if (is_mfj_struct and not is_survivor_single) else stat_age)
-        if any_owner_alive
-        else SENIOR_AGE
-    )
-    hsa_under_65 = max_hsa_age < SENIOR_AGE
-    has_tracked_roth_basis = state.roth_contrib_basis is not None or bool(state.unseasoned_conversions)
-    avail_seasoned_roth_0 = (
-        (
-            max(0.0, float(state.roth_contrib_basis or 0.0))
-            + sum(
-                float(c_amt)
-                for c_yr, c_amt in state.unseasoned_conversions
-                if (year_inputs.year - int(c_yr)) >= 5
-            )
-        )
-        if has_tracked_roth_basis
-        else grown_roth_8606
     )
 
     def _eval_step_friction(
@@ -1149,15 +1100,21 @@ def execute_annual_decumulation_step_once(
         *,
         iters: int = 10,
         medicaid_magi_slope: float = 1.0,
+        f_at_zero: Optional[FrictionState] = None,
     ) -> Tuple[float, FrictionState, bool]:
         nonlocal paid_hsa_med, curr_hsa
-        for _ in range(iters):
+        if curr_hsa <= 1e-6 and paid_hsa_med <= 1e-6:
+            return solve_cliff_safe_smallest_draw(
+                max_draw=max_draw, prior_paid=other_paid,
+                medicaid_split_draw=medicaid_split_draw, eval_friction_fn=eval_friction_fn,
+                medicaid_magi_slope=medicaid_magi_slope, f_at_zero=f_at_zero,
+            )
+        for iter_idx in range(iters):
             b_draw, b_fric, settled = solve_cliff_safe_smallest_draw(
-                max_draw=max_draw,
-                prior_paid=other_paid + paid_hsa_med,
-                medicaid_split_draw=medicaid_split_draw,
-                eval_friction_fn=eval_friction_fn,
+                max_draw=max_draw, prior_paid=other_paid + paid_hsa_med,
+                medicaid_split_draw=medicaid_split_draw, eval_friction_fn=eval_friction_fn,
                 medicaid_magi_slope=medicaid_magi_slope,
+                f_at_zero=(f_at_zero if iter_idx == 0 else None),
             )
             elig_cap = min(
                 b_fric.health_cost + rem_med_outflow,
@@ -1176,85 +1133,137 @@ def execute_annual_decumulation_step_once(
             medicaid_magi_slope=medicaid_magi_slope,
         )
 
-    pre_7a_taxable = curr_taxable
-    pre_7a_basis = curr_basis
-    pre_7a_ltcg = curr_total_ltcg
-    lot_basis_ratio_7a = max(0.0, pre_7a_basis / pre_7a_taxable) if pre_7a_taxable > 0.0 else 1.0
-    basis_frac_7a = min(1.0, lot_basis_ratio_7a)
-    gain_frac_7a = max(0.0, 1.0 - basis_frac_7a)
-    prior_paid_7a = paid_from_inflow + paid_hsa_med + paid_roth + paid_trad
-    unpaid_7a_init = fric.total_bill - prior_paid_7a
-
-    if unpaid_7a_init > 1e-4 and pre_7a_taxable > 1e-6:
-        if gain_frac_7a <= 1e-9:
-            draw_7a_flat = min(pre_7a_taxable, unpaid_7a_init)
-            basis_drawn_7a_flat = min(pre_7a_basis, draw_7a_flat * lot_basis_ratio_7a)
-            curr_taxable = max(0.0, pre_7a_taxable - draw_7a_flat)
-            curr_basis = 0.0 if curr_taxable <= 1e-9 else max(0.0, pre_7a_basis - basis_drawn_7a_flat)
-            paid_taxable = draw_7a_flat
+    def _settle_taxable_slice_7a(max_taxable_slice: float) -> None:
+        nonlocal curr_taxable, curr_basis, curr_total_ltcg, paid_taxable, taxable_overshoot_redeposit, fric
+        pre_t = curr_taxable
+        if max_taxable_slice <= 1e-6 or pre_t <= 1e-6:
+            return
+        cap_t = min(pre_t, max_taxable_slice)
+        pre_b = curr_basis
+        pre_ltcg = curr_total_ltcg
+        lot_ratio = max(0.0, pre_b / pre_t)
+        b_frac = min(1.0, lot_ratio)
+        g_frac = max(0.0, 1.0 - b_frac)
+        other_p = paid_from_inflow + paid_taxable + paid_roth + paid_trad + paid_ben_extra
+        unp_init = fric.total_bill - (other_p + paid_hsa_med)
+        if unp_init <= 1e-4:
+            return
+        if g_frac <= 1e-9:
+            d_flat = min(cap_t, unp_init)
+            b_flat = min(pre_b, d_flat * lot_ratio)
+            curr_taxable = max(0.0, pre_t - d_flat)
+            curr_basis = 0.0 if curr_taxable <= 1e-9 else max(0.0, pre_b - b_flat)
+            paid_taxable += d_flat
+            return
+        aca_pre = fric.aca_magi
+        med_split = (
+            ((medicaid_thresh_step7 - aca_pre) / g_frac)
+            if (medicaid_thresh_step7 is not None and aca_pre < medicaid_thresh_step7)
+            else None
+        )
+        best_d, best_f, settled = _solve_step7_with_hsa_cap(
+            max_draw=cap_t,
+            other_paid=other_p,
+            medicaid_split_draw=med_split,
+            eval_friction_fn=lambda d_v: _calc_fric(
+                curr_gross_ord,
+                pre_ltcg + (0.0 if d_v * g_frac < 1e-9 else max(0.0, d_v * g_frac)),
+                curr_trad_w,
+            ),
+            iters=12,
+            medicaid_magi_slope=g_frac,
+            f_at_zero=fric,
+        )
+        prior_p = other_p + paid_hsa_med
+        d_eff = best_d if settled else cap_t
+        b_drawn = d_eff * b_frac
+        sec_cg = max(0.0, d_eff - b_drawn)
+        curr_total_ltcg = pre_ltcg + (0.0 if sec_cg < 1e-9 else sec_cg)
+        fric = best_f
+        if settled:
+            tot_over = max(0.0, (prior_p + best_d) - best_f.total_bill)
+            if tot_over <= 0.01:
+                tot_over = 0.0
+            over_tax = min(best_d, tot_over)
+            _refund_step7_overshoot(max(0.0, tot_over - over_tax))
+            curr_taxable = max(0.0, pre_t - best_d) + over_tax
+            curr_basis = (
+                0.0
+                if curr_taxable <= 1e-9
+                else max(0.0, pre_b - min(pre_b, best_d * lot_ratio)) + over_tax
+            )
+            paid_taxable += max(0.0, best_d - over_tax)
+            taxable_overshoot_redeposit += over_tax
         else:
-            aca_magi_pre_7a = fric.aca_magi
-            med_split_7a = (
-                ((medicaid_thresh_step7 - aca_magi_pre_7a) / gain_frac_7a)
-                if (medicaid_thresh_step7 is not None and aca_magi_pre_7a < medicaid_thresh_step7)
-                else None
+            rem_t = max(0.0, pre_t - cap_t)
+            curr_taxable = rem_t
+            curr_basis = 0.0 if rem_t <= 1e-9 else max(0.0, pre_b - min(pre_b, cap_t * lot_ratio))
+            paid_taxable += cap_t
+
+    if preserve_stepup:
+        unpaid_pf = fric.total_bill - (
+            paid_from_inflow + paid_hsa_med + paid_taxable + paid_roth + paid_trad + paid_ben_extra
+        )
+        if unpaid_pf > 1e-4 and curr_taxable > 1e-6:
+            cap7_zero = compute_zero_tax_taxable_harvest_cap(
+                curr_taxable=curr_taxable,
+                curr_basis=curr_basis,
+                base_gross_ord=curr_gross_ord + year_inputs.non_retirement_ordinary_income,
+                taxable_interest=eff_interest,
+                existing_ltcg=curr_total_ltcg + eff_qual_div,
+                ss_income=ss_income,
+                eff_fs=eff_fs,
+                eff_hh_size=eff_hh_size,
+                num_seniors=num_seniors,
+                active_state=active_state_yr,
+                cal_year=year_inputs.year,
+                profile=profile,
+                r_roth=eff_r_roth,
+                base_sched_a=base_sched_a,
             )
-
-            def _eval_7a_friction(d_val: float) -> FrictionState:
-                sec_cg = max(0.0, d_val * gain_frac_7a)
-                if sec_cg < 1e-9:
-                    sec_cg = 0.0
-                return _calc_fric(curr_gross_ord, pre_7a_ltcg + sec_cg, curr_trad_w)
-
-            other_paid_7a = paid_from_inflow + paid_roth + paid_trad
-            best_d, best_fric_7a, settled_7a = _solve_step7_with_hsa_cap(
-                max_draw=pre_7a_taxable,
-                other_paid=other_paid_7a,
-                medicaid_split_draw=med_split_7a,
-                eval_friction_fn=_eval_7a_friction,
-                iters=12,
-                medicaid_magi_slope=gain_frac_7a,
+            if cap7_zero > 1e-6:
+                _settle_taxable_slice_7a(cap7_zero)
+        unpaid_pf = fric.total_bill - (
+            paid_from_inflow + paid_hsa_med + paid_taxable + paid_roth + paid_trad + paid_ben_extra
+        )
+        if unpaid_pf > 1e-4 and curr_roth > 0.0:
+            pf_rem_7 = (
+                curr_roth
+                if (not has_tracked_roth_basis or min_roth_pen_age >= ROTH_PENALTY_FREE_AGE)
+                else min(curr_roth, max(0.0, avail_seasoned_roth_0 - (w_roth + paid_roth)))
             )
-            prior_paid_7a = other_paid_7a + paid_hsa_med
-            basis_drawn_7a = best_d * basis_frac_7a
-            final_sec_ltcg = max(0.0, best_d - basis_drawn_7a)
-            if final_sec_ltcg < 1e-9:
-                final_sec_ltcg = 0.0
-            curr_total_ltcg = pre_7a_ltcg + final_sec_ltcg
-            fric = best_fric_7a
+            if pf_rem_7 > 0.0:
+                d_r7_pf = min(pf_rem_7, unpaid_pf)
+                curr_roth = max(0.0, curr_roth - d_r7_pf)
+                paid_roth += d_r7_pf
+                unpaid_pf -= d_r7_pf
+        if unpaid_pf > 1e-4 and curr_ben_roth > 0.0:
+            d_br7 = draw_beneficiary_extra(ben_records, ACCOUNT_TYPE_ROTH, unpaid_pf)
+            curr_ben_roth = max(0.0, curr_ben_roth - d_br7)
+            paid_ben_extra += d_br7
 
-            if settled_7a:
-                total_overshoot = max(
-                    0.0, (prior_paid_7a + best_d) - best_fric_7a.total_bill
-                )
-                if total_overshoot <= 0.01:
-                    total_overshoot = 0.0
-                overshoot_taxable = min(best_d, total_overshoot)
-                _refund_step7_overshoot(max(0.0, total_overshoot - overshoot_taxable))
-
-                curr_taxable = max(0.0, pre_7a_taxable - best_d) + overshoot_taxable
-                curr_basis = max(0.0, pre_7a_basis - basis_drawn_7a) + overshoot_taxable
-                paid_taxable = max(0.0, best_d - overshoot_taxable)
-                taxable_overshoot_redeposit = overshoot_taxable
-            else:
-                curr_taxable = 0.0
-                curr_basis = 0.0
-                paid_taxable = pre_7a_taxable
+    _settle_taxable_slice_7a(curr_taxable)
 
     # 7b. Settle any newly created friction from remaining inflow / Traditional cash buffers or newly eligible HSA medical
-    unpaid = fric.total_bill - (paid_from_inflow + paid_hsa_med + paid_taxable + paid_roth + paid_trad)
+    unpaid = fric.total_bill - (
+        paid_from_inflow + paid_hsa_med + paid_taxable + paid_roth + paid_trad + paid_ben_extra
+    )
     if unpaid > 1e-4 and curr_hsa > 0.0:
         add_elig_med = max(0.0, (fric.health_cost + rem_med_outflow) - paid_hsa_med)
         if add_elig_med > 0.0:
             draw_7b_hsa = min(curr_hsa, unpaid, add_elig_med)
             curr_hsa = max(0.0, curr_hsa - draw_7b_hsa)
             paid_hsa_med += draw_7b_hsa
-            unpaid = fric.total_bill - (paid_from_inflow + paid_hsa_med + paid_taxable + paid_roth + paid_trad)
+            unpaid = fric.total_bill - (
+                paid_from_inflow + paid_hsa_med + paid_taxable + paid_roth + paid_trad + paid_ben_extra
+            )
     if unpaid > 1e-4 and inflow_cash_buffer > 0.0:
         draw_7b_in = min(inflow_cash_buffer, unpaid)
         paid_from_inflow += draw_7b_in
         inflow_cash_buffer -= draw_7b_in
-        unpaid = fric.total_bill - (paid_from_inflow + paid_hsa_med + paid_taxable + paid_roth + paid_trad)
+        unpaid = fric.total_bill - (
+            paid_from_inflow + paid_hsa_med + paid_taxable + paid_roth + paid_trad + paid_ben_extra
+        )
     if unpaid > 1e-4 and trad_cash_buffer > 0.0:
         draw_7b = min(trad_cash_buffer, unpaid)
         paid_trad += draw_7b
@@ -1284,12 +1293,11 @@ def execute_annual_decumulation_step_once(
                 else None
             )
             best_d_7c, best_f_7c, settled_7c = _solve_step7_with_hsa_cap(
-                max_draw=curr_roth,
-                other_paid=other_paid_7c,
-                medicaid_split_draw=med_split_7c,
+                max_draw=curr_roth, other_paid=other_paid_7c, medicaid_split_draw=med_split_7c,
                 eval_friction_fn=lambda d_val: _calc_fric(
                     curr_gross_ord, curr_total_ltcg, curr_trad_w, roth_draw_v=w_roth + base_roth_7c + d_val
                 ),
+                f_at_zero=fric,
             )
             draw_7c = curr_roth if not settled_7c else best_d_7c
             curr_roth = max(0.0, curr_roth - draw_7c)
@@ -1328,10 +1336,9 @@ def execute_annual_decumulation_step_once(
         )
         other_paid_7c2 = paid_from_inflow + paid_taxable + paid_roth + paid_trad + paid_ben_extra
         best_draw_bt, best_fric_bt, settled_7c2 = _solve_step7_with_hsa_cap(
-            max_draw=max_draw_7c2,
-            other_paid=other_paid_7c2,
-            medicaid_split_draw=med_split_7c2,
+            max_draw=max_draw_7c2, other_paid=other_paid_7c2, medicaid_split_draw=med_split_7c2,
             eval_friction_fn=lambda d_val: _calc_fric(init_gross_ord_7c2 + d_val, curr_total_ltcg, curr_trad_w),
+            f_at_zero=fric,
         )
         prior_paid_7c2 = other_paid_7c2 + paid_hsa_med
         draw_7c2 = max_draw_7c2 if not settled_7c2 else best_draw_bt
@@ -1368,10 +1375,9 @@ def execute_annual_decumulation_step_once(
         )
         other_paid_7d = paid_from_inflow + paid_taxable + paid_roth + paid_trad + paid_ben_extra
         best_draw, best_fric, settled_7d = _solve_step7_with_hsa_cap(
-            max_draw=max_draw,
-            other_paid=other_paid_7d,
-            medicaid_split_draw=med_split_7d,
+            max_draw=max_draw, other_paid=other_paid_7d, medicaid_split_draw=med_split_7d,
             eval_friction_fn=lambda d_val: _calc_fric(init_gross_ord + d_val, curr_total_ltcg, init_trad_w + d_val),
+            f_at_zero=fric,
         )
         prior_paid_7d = other_paid_7d + paid_hsa_med
         if not settled_7d:
@@ -1677,6 +1683,7 @@ def execute_annual_decumulation_step_once(
             0.0 if depleted else (final_8606.next_roth_contrib_basis if final_8606.next_roth_contrib_basis is not None else curr_roth)
         ),
         roth_recapture_penalty=final_8606.recapture_penalty,
+        preserve_taxable_for_stepup=preserve_stepup,
     )
     return next_state, row
 

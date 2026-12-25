@@ -3,7 +3,7 @@
 * **100% Traditional leads for Medicare-age retirees (65+)**: Across couples starting at $75,000 to $300,000/year in age-35 income saving 15%, 100% Traditional beats 100% Roth at age 65. For a couple starting at $150,000/year, Traditional sustains $131,815/year versus $112,015/year for Roth (+$19,799/year, or $593,984 over 30 years).
 * **Career marginal deductions stay far above retirement effective taxes**: That couple starting at $150,000/year deducts 401(k) contributions at 22.0% to 24.0% during working years. In retirement, effective federal taxes drop to 6.6%–8.2% without Social Security (0.0%–12.9% with age-67 Social Security).
 * **Early retirees at age 55 peak with an age-50 hybrid switch**: Switching to Roth at age 50 ($1,042,535 Traditional / $205,775 Roth) sustains $66,620/year across 10 pre-Medicare Affordable Care Act (ACA) years. That beats 100% Traditional ($63,255/year) and 100% Roth ($45,676/year, +45.9%).
-* **Social Security narrows the spread without flipping the winner**: Adding Full Retirement Age (67) Social Security ($64,766 to $78,650/year) fills lower brackets first. Even then, 100% Traditional still sustains +$2,395 to +$9,842/year more spending than pure Roth across all modeled Medicare-age cohorts.
+* **Social Security narrows the spread without flipping the winner**: Adding Full Retirement Age (67) Social Security ($64,766 to $78,650/year) fills lower brackets first. Even then, 100% Traditional still sustains +$2,395 to +$10,254/year more spending than pure Roth across all modeled Medicare-age cohorts.
 
 ## Beyond a Single Year: Competing Forces Across a 60-Year Plan
 
@@ -68,7 +68,7 @@ Both Traditional lines sit cleanly above their matching Roth lines at every star
 
 * **$75,000/year starting income**: Without Social Security, **Traditional — Portfolio Only ($0 SS)** sustains **$66,904/year** versus **$58,709/year** for Roth (+$8,195/year). Adding $64,766/year in age-67 Social Security raises Traditional to **$118,035/year** versus **$115,640/year** for Roth (+$2,395/year).
 * **$150,000/year starting income**: Without Social Security, Traditional sustains **$131,815/year** versus **$112,015/year** for Roth—a **+$19,799/year (+17.7%)** edge, totaling **$593,984** over 30 years. Adding $76,773/year in age-67 Social Security lifts Traditional to **$186,620/year** versus **$179,502/year** for Roth (+$7,118/year).
-* **$300,000/year starting income**: Without Social Security, Traditional sustains **$231,092/year** versus **$207,606/year** for Roth (+$23,486/year). With $78,650/year in age-67 Social Security, Traditional sustains **$286,170/year** versus **$276,328/year** (+$9,842/year).
+* **$300,000/year starting income**: Without Social Security, Traditional sustains **$231,092/year** versus **$207,606/year** for Roth (+$23,486/year). With $78,650/year in age-67 Social Security, Traditional sustains **$286,583/year** versus **$276,328/year** (+$10,254/year).
 
 Claiming Social Security at age 67 fills lower tax brackets first and shrinks the dollar gap between accounts. Even so, deducting contributions at 22%–32%+ career rates still beats pure Roth across every Medicare-age cohort.
 

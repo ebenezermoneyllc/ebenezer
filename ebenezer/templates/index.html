@@ -771,7 +771,7 @@
                       <option value="heirs" selected>After-tax to heirs (default)</option>
                       <option value="roth_bequest">Tax-free Roth bequest</option>
                     </select>
-                    <span class="field-hint" id="prof-optimization-goal-hint">Chooses whether modeled Roth conversions solve for your own gross portfolio cushion, after-tax heir value, or a 100% Roth estate.</span>
+                    <span class="field-hint" id="prof-optimization-goal-hint">Chooses whether modeled Roth conversions solve for your own after-tax spendable cushion, after-tax heir value, or a 100% Roth estate.</span>
                   </div>
                   <div class="form-field">
                     <label for="prof-legacy-tax">Heir tax rate on pre-tax accounts (%)</label>
@@ -790,10 +790,10 @@
                 <div id="optimization-goal-settings-popover" popover="auto" class="eb-popover" aria-label="Tax modeling objective details">
                   <strong>How the Three Tax Modeling Objectives Differ</strong>
                   <p style="margin:0.35rem 0 0;">
-                    <strong>1. Your lifetime portfolio (ignore heir taxes):</strong> Solves for the highest projected <strong>gross portfolio balance at the end of the simulation</strong> (Traditional + Roth + Taxable, plus yearly spending under Flexible Guardrails) with zero heir-tax discount and zero post-death Roth bonus. Models Roth conversions <strong>only when projected future RMD tax, ACA, Medicare IRMAA, and taxable-interest savings exceed the compounded cost of paying conversion tax early</strong>—reflecting a focus on lifetime portfolio balance or charitable bequests.
+                    <strong>1. Your lifetime portfolio (ignore heir taxes):</strong> Solves for projected <strong>Ending Spendable Value (During Your Lifetime)</strong> (<code>Taxable + Cash + Roth + HSA + Beneficiary Roth + (Traditional + Beneficiary Traditional) × (1 − your retirement effective tax rate)</code>, plus yearly spending under Flexible Guardrails), discounting unspent pre-tax balances by your own baseline retirement effective income tax rate with <code>1.0×</code> Roth (no 10-year post-death heir bonus, death basis step-up, or estate tax).
                   </p>
                   <p style="margin:0.35rem 0 0;">
-                    <strong>2. After-tax wealth to heirs (default):</strong> Solves for projected total <strong>after-tax dollars</strong> left to heirs (factoring in your <strong>Heir tax rate</strong> and 10 years of tax-free Roth growth after death). Often models a <strong>mix of pre-tax and Roth</strong>—for example, if heirs face a 12%–24% tax rate, the model converts through lower brackets and stops before paying 32%–37% tax today to save heirs a lower rate later.
+                    <strong>2. After-tax wealth to heirs (default):</strong> Solves for projected total <strong>after-tax dollars</strong> left to heirs across progressive 10-year SECURE 2.0 federal brackets starting at your configured <strong>Heir tax rate</strong>, 10-year tax-free Roth compounding, and IRC §1014 basis step-up preservation on appreciated Taxable accounts. Often models a <strong>mix of pre-tax and Roth</strong>—converting through lower brackets and stopping before paying higher brackets today than heirs would owe later.
                   </p>
                   <p style="margin:0.35rem 0 0;">
                     <strong>3. Tax-free Roth bequest:</strong> Models leaving <strong>zero pre-tax IRA debt</strong> to heirs—simulating pre-tax conversions toward $0 even into tax brackets above your Heir tax rate so heirs inherit 100% tax-free Roth accounts.

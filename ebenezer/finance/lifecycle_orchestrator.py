@@ -22,6 +22,7 @@ from ebenezer.config import (
     DEFAULT_MC_SEED,
     DecumulationKeys,
     OPTIMIZATION_GOAL_HEIRS,
+    OPTIMIZATION_GOAL_SELF,
     RETIREMENT_SPEND_MODE_PLANNED_BUDGET,
 )
 from ebenezer.db.accounts_and_portfolios import list_accounts
@@ -59,6 +60,7 @@ from ebenezer.finance.dp_common import (
     DP_PRECISION_HIGH,
     DP_PRECISION_NOT_APPLICABLE,
     DP_PRECISION_STANDARD,
+    compute_retiree_effective_tax_rate,
     normalize_dp_precision,
     normalize_spending_policy,
     resolve_dp_terminal_valuation,
@@ -1928,6 +1930,8 @@ def _after_tax_terminal_for_rows(
     r_factor: float,
     *,
     is_mfj: bool = False,
+    progressive_heir_tax: bool = True,
+    include_estate_tax: Optional[bool] = None,
 ) -> float:
     if not rows:
         return 0.0
@@ -1940,6 +1944,8 @@ def _after_tax_terminal_for_rows(
             trad_rate,
             r_factor,
             is_mfj=is_mfj,
+            progressive_heir_tax=progressive_heir_tax,
+            include_estate_tax=include_estate_tax,
         )
     )
 
@@ -1976,13 +1982,28 @@ def _select_and_verify_trajectories(
     )
 
     # Evaluate the DP domination guard on the active optimization objective's terminal valuation
-    # `(dp_trad_tax_rate, dp_roth_factor)`, while reporting actual heir terminal wealth at
+    # `(dom_trad_rate, dom_roth_factor)`, while reporting actual heir terminal wealth at
     # `(legacy_tax_rate, roth_heir_factor)`.
+    is_self_goal = ctx.eff_optimization_goal == OPTIMIZATION_GOAL_SELF
+    if is_self_goal:
+        ref_dom_rows = naive_ret_rows if naive_ret_rows else naive_rows
+        _, dom_trad_rate, dom_roth_factor = resolve_dp_terminal_valuation(
+            real_return,
+            ctx.legacy_tax_rate,
+            optimization_goal=ctx.eff_optimization_goal,
+            retiree_eff_tax_rate=compute_retiree_effective_tax_rate(ref_dom_rows),
+        )
+    else:
+        dom_trad_rate, dom_roth_factor = ctx.dp_trad_tax_rate, ctx.dp_roth_factor
     naive_dp_terminal = _after_tax_terminal_for_rows(
-        naive_rows, ctx.dp_trad_tax_rate, ctx.dp_roth_factor, is_mfj=ctx.has_partner
+        naive_rows, dom_trad_rate, dom_roth_factor, is_mfj=ctx.has_partner,
+        progressive_heir_tax=(not is_self_goal),
+        include_estate_tax=(False if is_self_goal else None),
     )
     opt_dp_terminal = _after_tax_terminal_for_rows(
-        opt_rows, ctx.dp_trad_tax_rate, ctx.dp_roth_factor, is_mfj=ctx.has_partner
+        opt_rows, dom_trad_rate, dom_roth_factor, is_mfj=ctx.has_partner,
+        progressive_heir_tax=(not is_self_goal),
+        include_estate_tax=(False if is_self_goal else None),
     )
     use_dynamic_domination = bool(
         norm_spending_policy == DecumulationKeys.SPENDING_POLICY_DYNAMIC
@@ -2570,11 +2591,7 @@ def _assemble_lifecycle_result(
     )
 
     ref_rows = naive_ret_rows if naive_ret_rows else naive_rows
-    total_inc_tax = sum(float(r.fed_tax) + float(r.state_tax) for r in ref_rows)
-    total_magi = sum(float(r.magi) for r in ref_rows)
-    retiree_eff_tax_rate = (
-        min(0.37, max(0.0, total_inc_tax / total_magi)) if total_magi > 1.0 else 0.0
-    )
+    retiree_eff_tax_rate = compute_retiree_effective_tax_rate(ref_rows)
     if opt_rows:
         last_opt_row = opt_rows[-1]
         ret_spend_opt = (
