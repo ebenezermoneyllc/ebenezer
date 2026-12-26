@@ -15,6 +15,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
@@ -79,6 +80,19 @@ FAST_SPINE_CONTRACT_TESTS: Tuple[str, ...] = (
     "tests/test_license_compliance.py",
     "tests/test_standalone_boundary.py",
 )
+
+PATCH_VERSION_CONTRACT_TESTS: Tuple[str, ...] = (
+    "tests/test_module_cohesion_and_dag.py",
+    "tests/test_standalone_boundary.py",
+    "tests/test_license_compliance.py",
+    "tests/test_sample_files.py",
+    "tests/test_cashflow_scope_and_bootstrap_transparency.py",
+    "tests/test_desktop_packaging_and_container_release.py",
+    "tests/test_reports_docs_and_prompts.py",
+    "tests/test_static_demo_build.py",
+)
+
+_STRICT_SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 
 SHARED_UI_SPINE_JS_PATHS: Set[str] = {
     "ebenezer/static/js/eb_core.js",
@@ -568,6 +582,97 @@ def compute_modified_top_level_symbols(
                 closure.add(dependent)
                 q.append(dependent)
     return closure
+
+
+def _extract_literal_dunder_version(
+    tree: ast.Module,
+) -> Optional[Tuple[int, int, int, str]]:
+    matches: List[str] = []
+    for node in tree.body:
+        val_node: Optional[ast.AST] = None
+        if (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+            and node.targets[0].id == "__version__"
+        ):
+            val_node = node.value
+        elif (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == "__version__"
+        ):
+            val_node = node.value
+        else:
+            continue
+        if not (isinstance(val_node, ast.Constant) and type(val_node.value) is str):
+            return None
+        matches.append(val_node.value)
+    if len(matches) != 1:
+        return None
+    raw_ver = matches[0].strip()
+    m = _STRICT_SEMVER_RE.fullmatch(raw_ver)
+    if not m:
+        return None
+    return int(m.group(1)), int(m.group(2)), int(m.group(3)), raw_ver
+
+
+def detect_patch_only_version_bump(
+    repo_root: Path,
+    base_ref: Optional[str] = None,
+    *,
+    mode: str = "git_diff",
+) -> Optional[Tuple[str, str]]:
+    """
+    Returns `(old_version, new_version)` when `ebenezer/__init__.py` differs from
+    `<base_ref or HEAD>:ebenezer/__init__.py` strictly by a `PATCH` SemVer literal
+    (`(old_major, old_minor) == (new_major, new_minor)`) or docstring/comment whitespace,
+    with zero other top-level symbol or import edits. Returns `None` on `MAJOR`/`MINOR`
+    bumps, malformed version literals, non-`__version__` code edits, or clean `--files` runs.
+    """
+    rel_posix = "ebenezer/__init__.py"
+    target_file = repo_root / rel_posix
+    if not target_file.is_file():
+        return None
+    ref = base_ref or "HEAD"
+    proc = subprocess.run(
+        ["git", "-C", str(repo_root), "show", f"{ref}:{rel_posix}"],
+        capture_output=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        return None
+    old_source = proc.stdout.decode("utf-8", errors="replace")
+    new_source = target_file.read_text(encoding="utf-8", errors="replace")
+    if mode == "explicit_files" and old_source == new_source:
+        return None
+    try:
+        old_tree = ast.parse(old_source)
+        new_tree = ast.parse(new_source)
+    except SyntaxError:
+        return None
+
+    old_ext = _extract_top_level_symbol_defs(old_tree)
+    new_ext = _extract_top_level_symbol_defs(new_tree)
+    if old_ext is None or new_ext is None:
+        return None
+    old_defs, _, old_unstructured = old_ext
+    new_defs, _, new_unstructured = new_ext
+    if old_unstructured != new_unstructured:
+        return None
+
+    all_syms = set(old_defs) | set(new_defs)
+    changed = {sym for sym in all_syms if old_defs.get(sym) != new_defs.get(sym)}
+    if not changed.issubset({"__version__"}):
+        return None
+
+    old_sem = _extract_literal_dunder_version(old_tree)
+    new_sem = _extract_literal_dunder_version(new_tree)
+    if old_sem is None or new_sem is None:
+        return None
+    if (old_sem[0], old_sem[1]) != (new_sem[0], new_sem[1]):
+        return None
+    return old_sem[3], new_sem[3]
 
 
 def _resolve_import_from_base(node: ast.ImportFrom, pkg_parts: Sequence[str]) -> str:
@@ -1329,6 +1434,19 @@ def select_affected_tests(
                         allow_e2e=True,
                     )
             continue
+
+        if rel == "ebenezer/__init__.py":
+            patch_bump = detect_patch_only_version_bump(
+                resolved_root,
+                base_ref=base_ref,
+                mode=mode,
+            )
+            if patch_bump is not None:
+                old_v, new_v = patch_bump
+                reason = f"PATCH-only __version__ edit in {rel} ({old_v} -> {new_v})"
+                for contract_test in PATCH_VERSION_CONTRACT_TESTS:
+                    _add_test(contract_test, reason)
+                continue
 
         if rel in SYMBOL_DIFFABLE_SPINE_PATHS:
             changed_symbols = compute_modified_top_level_symbols(

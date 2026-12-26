@@ -158,6 +158,11 @@ def test_terms_and_license_colorado_llc_and_governing_law_parity() -> None:
 
     assert "mid-1990s" in about_md
     assert "https://github.com/ebenezermoneyllc/ebenezer" in about_md
+    assert "2,400+ automated tests" in about_md
+    assert "more lines of test code than application code" in about_md
+    assert "90%+" in about_md and "95%+" in about_md
+    assert "cent-exact split and paired-transfer conservation" in about_md
+    assert "headless Chrome GUI suites" in about_md
 
     disclaimer_md = get_legal_page("disclaimer", legal_dir=DEFAULT_LEGAL_DIR)["body_markdown"]
     assert "trademarks of their respective owners" in disclaimer_md

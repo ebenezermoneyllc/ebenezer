@@ -754,6 +754,7 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     ordered_home_ids = (
         "hero",
         "stats-strip",
+        "app-previews",
         "why-source",
         "dp-spotlight",
         "ai-customization",
@@ -769,6 +770,32 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     assert home_id_positions == sorted(home_id_positions), (
         f"Unexpected section order on home page /: {list(zip(ordered_home_ids, home_id_positions))}"
     )
+    hero_parser = _VisibleTextAndControlExtractor(target_id="hero")
+    hero_parser.feed(home_html)
+    hero_prose = " ".join("".join(hero_parser.target_text_parts).split())
+    assert f"{metrics['test_count']:,} automated tests" in hero_prose
+    assert "more test code than app code" in hero_prose
+    assert f"{VERIFIED_COVERAGE_TIERS['dp_and_tax']} coverage on Roth conversion and tax math" in hero_prose
+    assert "ai coding assistants" not in hero_prose.lower()
+
+    for meta_label, meta_src, expected_snippet in (
+        ("index.html", home_html, "2,400+ automated tests"),
+        ("source-available/index.html", source_avail_html, "2,400+ automated tests"),
+        (
+            "retirement-tax-planner/index.html",
+            retirement_tax_html,
+            f"{VERIFIED_COVERAGE_TIERS['dp_and_tax']} test coverage",
+        ),
+    ):
+        meta_m = re.search(r'<meta\s+name="description"\s+content="(.*?)"', meta_src, re.S)
+        assert meta_m is not None
+        meta_unescaped = html.unescape(meta_m.group(1).strip())
+        assert len(meta_unescaped) <= 158, (
+            f"Expected <= 158 chars in {meta_label} meta description ({len(meta_unescaped)}): {meta_unescaped}"
+        )
+        assert expected_snippet in meta_unescaped, (
+            f"Expected {expected_snippet!r} in {meta_label} meta description: {meta_unescaped}"
+        )
     assert 'id="feedback-poll"' not in home_html
     assert "Share Your Feedback" not in home_html
     assert "50% off early-supporter discount code" not in home_html

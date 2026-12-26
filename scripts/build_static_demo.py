@@ -1420,8 +1420,8 @@ def build_static_demo(
             _write_text_file(resolved_output / "demo" / "index.html", demo_index_html)
 
             home_desc = (
-                "Free, local-first, self-hosted Python & SQLite personal finance, portfolio backtester & "
-                "US retirement tax app. Fair Source FSL-1.1-ALv2, no subscription."
+                "Free, local-first Python & SQLite personal finance, portfolio backtester & "
+                "US retirement tax app — verified by 2,400+ automated tests, no subscription."
             )
             home_json_ld: Dict[str, Any] = {
                 "@context": "https://schema.org",
@@ -1681,8 +1681,8 @@ def build_static_demo(
             _write_text_file(resolved_output / "compare" / "index.html", compare_html)
 
             source_avail_desc = (
-                "Free Fair Source (FSL-1.1-ALv2) Python & SQLite personal finance code on GitHub. "
-                "Customize with Claude Code, Cursor & Codex and upgrade via git pull."
+                "Free Fair Source (FSL-1.1-ALv2) Python & SQLite personal finance code on GitHub, "
+                "backed by 2,400+ automated tests for safe AI or Git customization."
             )
             source_avail_crumbs = [("Home", "/"), ("Source-Available", "/source-available/")]
             source_avail_json_ld: Dict[str, Any] = {
@@ -1723,8 +1723,8 @@ def build_static_demo(
             _write_text_file(resolved_output / "source-available" / "index.html", source_avail_html)
 
             retirement_tax_desc = (
-                "Local US retirement tax & Roth conversion simulator: OBBBA brackets, ACA 400% FPL "
-                "cliffs, 2-year Medicare IRMAA, Bellman DP, RMDs & backtesting."
+                f"Local US retirement tax & Roth conversion simulator ({VERIFIED_COVERAGE_TIERS['dp_and_tax']} test coverage): "
+                "OBBBA brackets, ACA 400% FPL cliffs, Medicare IRMAA, Bellman DP & RMDs."
             )
             retirement_tax_crumbs = [("Home", "/"), ("Retirement Tax & Backtester", "/retirement-tax-planner/")]
             retirement_tax_json_ld: Dict[str, Any] = {

@@ -778,7 +778,7 @@ def build_home_sections_html(
 
     return f"""    <section class="static-doc-card" id="hero">
       <h1>Free, Self-Hosted, Local-First Personal Finance &amp; US Retirement Tax Software</h1>
-      <p>Ebenezer Money Public Beta (v{esc_ver}) combines a local account register, portfolio backtester, and US retirement tax simulator in one offline-capable Python and SQLite app — published free on GitHub under the Fair Source <strong>FSL-1.1-ALv2</strong> license (not a cloud SaaS rental, no subscription). Run it privately on macOS, Windows, Linux, Docker, or Tailscale, inspect every calculation, and extend it by hand or with AI coding assistants.</p>
+      <p>Ebenezer Money Public Beta (v{esc_ver}) combines a local account register, portfolio backtester, and US retirement tax simulator in one offline-capable Python and SQLite app — published free on GitHub under the Fair Source <strong>FSL-1.1-ALv2</strong> license (not a cloud SaaS rental, no subscription). Run it privately on macOS, Windows, Linux, Docker, or Tailscale, backed by <strong>{metrics["test_count"]:,} automated tests</strong> — more test code than app code, with <strong>{cov["dp_and_tax"]}</strong> coverage on Roth conversion and tax math — so you can verify every number and safely customize your own copy.</p>
 {hero_actions_html}
       <div class="static-hero-preview">
         <a class="static-hero-preview-link" href="/demo/#projections">
@@ -792,29 +792,6 @@ def build_home_sections_html(
           </div>
         </a>
       </div>
-    </section>
-
-    <section class="static-hero-secondary-grid" id="app-previews" aria-label="Additional application screenshots">
-      <a class="static-hero-preview-link" href="/demo/#portfolios">
-        <picture>
-          <source srcset="/static/screenshots/portfolios-backtest.webp" type="image/webp">
-          <img src="/static/screenshots/portfolios-backtest.png" alt="Ebenezer Money Portfolios tab comparing historical strategy growth and underwater drawdowns against S&amp;P 500, Classic 60/40, Boglehead 3-Fund, and Permanent Portfolio benchmarks" width="1320" height="715" loading="lazy" decoding="async">
-        </picture>
-        <div class="static-hero-preview-caption">
-          <span><strong>Portfolio Backtester</strong> — Growth &amp; drawdowns vs. benchmarks</span>
-          <span class="static-hero-preview-cta">Explore Portfolios →</span>
-        </div>
-      </a>
-      <a class="static-hero-preview-link" href="/demo/#accounts">
-        <picture>
-          <source srcset="/static/screenshots/accounts-register.webp" type="image/webp">
-          <img src="/static/screenshots/accounts-register.png" alt="Ebenezer Money Accounts and Register tab listing investment, HSA, savings, and checking accounts with big-purchase reserve pacing and reconciliation actions" width="1320" height="715" loading="lazy" decoding="async">
-        </picture>
-        <div class="static-hero-preview-caption">
-          <span><strong>Accounts &amp; Register</strong> — Local ledger, reconciliation &amp; imports</span>
-          <span class="static-hero-preview-cta">Explore Accounts →</span>
-        </div>
-      </a>
     </section>
 
     <section class="static-doc-stats-grid" id="stats-strip" aria-label="Verified codebase metrics">
@@ -838,6 +815,29 @@ def build_home_sections_html(
         <span class="static-doc-stat-label">Cloud Lock-In</span>
         <p class="static-doc-stat-detail">100% local SQLite files, Docker &amp; Tailscale ready, open JSON &amp; CSV exports.</p>
       </article>
+    </section>
+
+    <section class="static-hero-secondary-grid" id="app-previews" aria-label="Additional application screenshots">
+      <a class="static-hero-preview-link" href="/demo/#portfolios">
+        <picture>
+          <source srcset="/static/screenshots/portfolios-backtest.webp" type="image/webp">
+          <img src="/static/screenshots/portfolios-backtest.png" alt="Ebenezer Money Portfolios tab comparing historical strategy growth and underwater drawdowns against S&amp;P 500, Classic 60/40, Boglehead 3-Fund, and Permanent Portfolio benchmarks" width="1320" height="715" loading="lazy" decoding="async">
+        </picture>
+        <div class="static-hero-preview-caption">
+          <span><strong>Portfolio Backtester</strong> — Growth &amp; drawdowns vs. benchmarks</span>
+          <span class="static-hero-preview-cta">Explore Portfolios →</span>
+        </div>
+      </a>
+      <a class="static-hero-preview-link" href="/demo/#accounts">
+        <picture>
+          <source srcset="/static/screenshots/accounts-register.webp" type="image/webp">
+          <img src="/static/screenshots/accounts-register.png" alt="Ebenezer Money Accounts and Register tab listing investment, HSA, savings, and checking accounts with big-purchase reserve pacing and reconciliation actions" width="1320" height="715" loading="lazy" decoding="async">
+        </picture>
+        <div class="static-hero-preview-caption">
+          <span><strong>Accounts &amp; Register</strong> — Local ledger, reconciliation &amp; imports</span>
+          <span class="static-hero-preview-cta">Explore Accounts →</span>
+        </div>
+      </a>
     </section>
 
     <section class="static-doc-card" id="why-source">

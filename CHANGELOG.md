@@ -6,6 +6,14 @@ I record notable user-facing changes for each public Ebenezer Money release in t
 
 ---
 
+## v0.10.8 — Verification-First Static Showcase & About Page Proof
+
+* **Verification-First Homepage Hero, Elevated Proof Cards & SERP Descriptions ([`scripts/static_site_pages.py`](scripts/static_site_pages.py), [`scripts/build_static_demo.py`](scripts/build_static_demo.py))**: Leads the homepage hero overview with the live automated test count and `95%+` Roth conversion and tax engine coverage, elevates the four verified codebase proof cards directly beneath the hero card above secondary screenshots, and highlights `2,400+` automated tests and `95%+` tax test coverage across `/`, `/source-available/`, and `/retirement-tax-planner/` meta descriptions while keeping `<title>` and `<h1>` search clusters unchanged.
+* **Concrete Verification & Testing Standards on About ([`ebenezer/data/legal/about.md`](ebenezer/data/legal/about.md))**: Replaces generic `pytest` copy with explicit verification proof matching [`README.md`](README.md) (`2,400+` automated tests, more lines of test code than application code, `90%+` overall and `95%+` tax/Bellman DP code test coverage, cent-exact split and paired-transfer conservation, IRS and 50-state bracket oracles, fuzz testing, and headless Chrome GUI suites).
+* **`PATCH`-Only Version-Bump Fast Path in Affected-Test Selector ([`scripts/run_affected_tests.py`](scripts/run_affected_tests.py))**: Isolates pure `PATCH` SemVer edits in [`ebenezer/__init__.py`](ebenezer/__init__.py) to SemVer, packaging, sample, static-bundle, and doc-sync contract suites rather than invalidating every [`ebenezer/config.py`](ebenezer/config.py) consumer across local runs and pull-request CI, while preserving full reverse-dependency propagation on `MAJOR`/`MINOR` bumps or non-version edits.
+
+---
+
 ## v0.10.7 — Concise Third-Party Trademark & Non-Affiliation Notice
 
 * **Uniform Third-Party Trademark & Non-Affiliation Notice**: Adds a concise, brand-agnostic third-party trademark and non-affiliation notice across [`ebenezer/data/legal/disclaimer.md`](ebenezer/data/legal/disclaimer.md), [`ebenezer/data/guides/why-spreadsheets-fail-at-roth-conversions/guide.md`](ebenezer/data/guides/why-spreadsheets-fail-at-roth-conversions/guide.md), and `/compare/`.

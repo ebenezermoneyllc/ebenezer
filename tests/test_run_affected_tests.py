@@ -19,9 +19,11 @@ from scripts.run_affected_tests import (
     FAST_GUI_E2E_ORACLE_TEST,
     FAST_SPINE_CONTRACT_TESTS,
     HEAVY_SINGLE_TEST_FILENAMES,
+    PATCH_VERSION_CONTRACT_TESTS,
     build_pytest_command,
     build_reverse_dependency_graph,
     compute_modified_top_level_symbols,
+    detect_patch_only_version_bump,
     extract_ast_imported_modules,
     list_all_repo_tests,
     main,
@@ -1121,3 +1123,47 @@ def test_symbol_level_spine_diffing_config_and_models_in_temp_git_repo(tmp_path:
     sel_unstructured = select_affected_tests(repo)
     assert "tests/test_api_and_snapshot.py" in sel_unstructured.selected_tests
     assert "tests/test_leaf_a.py" in sel_unstructured.selected_tests
+    (repo / "ebenezer" / "config.py").write_text(base_config, encoding="utf-8")
+
+    # 7. PATCH-only `__version__` bump in `ebenezer/__init__.py` isolates to `PATCH_VERSION_CONTRACT_TESTS`
+    #    (skipping unrelated `ebenezer.config` consumers), while MINOR/MAJOR or non-version edits propagate fully.
+    (repo / "ebenezer" / "config.py").write_text(
+        "from ebenezer import __version__\nAPP_VERSION = __version__\n" + base_config,
+        encoding="utf-8",
+    )
+    for patch_contract_rel in PATCH_VERSION_CONTRACT_TESTS:
+        if not (repo / patch_contract_rel).is_file():
+            (repo / patch_contract_rel).write_text("def test_patch_c(): assert True\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True, capture_output=True, env=git_env)
+    subprocess.run(
+        ["git", "commit", "-m", "wire __version__ into config"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        env=git_env,
+    )
+
+    assert detect_patch_only_version_bump(repo, mode="explicit_files") is None
+
+    (repo / "ebenezer" / "__init__.py").write_text('__version__ = "0.10.1"\n', encoding="utf-8")
+    assert detect_patch_only_version_bump(repo) == ("0.10.0", "0.10.1")
+    sel_patch_bump = select_affected_tests(repo)
+    assert set(sel_patch_bump.selected_tests) == set(PATCH_VERSION_CONTRACT_TESTS)
+    assert "tests/test_leaf_a.py" not in sel_patch_bump.selected_tests
+    assert "tests/test_api_and_snapshot.py" not in sel_patch_bump.selected_tests
+
+    # MINOR bump (`0.10.0 -> 0.11.0`) must fall back to full reverse-dependency propagation
+    (repo / "ebenezer" / "__init__.py").write_text('__version__ = "0.11.0"\n', encoding="utf-8")
+    assert detect_patch_only_version_bump(repo) is None
+    sel_minor_bump = select_affected_tests(repo)
+    assert "tests/test_leaf_a.py" in sel_minor_bump.selected_tests
+    assert "tests/test_api_and_snapshot.py" in sel_minor_bump.selected_tests
+
+    # Non-`__version__` symbol addition alongside a PATCH bump must also propagate fully
+    (repo / "ebenezer" / "__init__.py").write_text(
+        '__version__ = "0.10.1"\nEXTRA_FLAG = True\n',
+        encoding="utf-8",
+    )
+    assert detect_patch_only_version_bump(repo) is None
+    sel_extra_sym = select_affected_tests(repo)
+    assert "tests/test_leaf_a.py" in sel_extra_sym.selected_tests
