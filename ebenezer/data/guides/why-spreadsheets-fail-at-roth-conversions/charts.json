@@ -90,7 +90,7 @@
       {
         "type": "scatter",
         "mode": "lines",
-        "name": "Uniform Bracket-Sweep Planner (Gross Estate Goal)",
+        "name": "Single-Bracket Planner (Pre-Tax Balance Goal)",
         "x": [
           60,
           61,
@@ -170,12 +170,12 @@
           "width": 2.4,
           "dash": "dashdot"
         },
-        "hovertemplate": "Age %{x}: $%{y:,.0f} MAGI<extra>Uniform Bracket-Sweep</extra>"
+        "hovertemplate": "Age %{x}: $%{y:,.0f} MAGI<extra>Single-Bracket (10%)</extra>"
       },
       {
         "type": "scatter",
         "mode": "lines",
-        "name": "Greedy 1-Year Spreadsheet (Fill 22% Bracket)",
+        "name": "1-Year-at-a-Time Spreadsheet (Fill 22% Bracket)",
         "x": [
           60,
           61,
@@ -219,13 +219,13 @@
           243600.0,
           243600.0,
           243600.0,
-          243600.0,
-          243600.0,
-          243600.0,
-          243600.0,
-          243600.0,
-          243600.0,
-          136244.62,
+          246900.0,
+          246900.0,
+          246900.0,
+          246900.0,
+          246900.0,
+          246900.0,
+          101899.25,
           7252.35,
           7821.8,
           8377.37,
@@ -255,12 +255,12 @@
           "width": 2.2,
           "dash": "dash"
         },
-        "hovertemplate": "Age %{x}: $%{y:,.0f} MAGI<extra>Greedy 22% Fill</extra>"
+        "hovertemplate": "Age %{x}: $%{y:,.0f} MAGI<extra>1-Year 22% Fill</extra>"
       },
       {
         "type": "scatter",
         "mode": "lines",
-        "name": "Two-Stage Bellman DP Model",
+        "name": "Full-Lifetime Backward Plan",
         "x": [
           60,
           61,
@@ -339,7 +339,7 @@
           "color": "#16a34a",
           "width": 2.8
         },
-        "hovertemplate": "Age %{x}: $%{y:,.0f} MAGI<extra>Bellman DP Model</extra>"
+        "hovertemplate": "Age %{x}: $%{y:,.0f} MAGI<extra>Full-Lifetime Backward</extra>"
       },
       {
         "type": "scatter",
@@ -435,11 +435,9 @@
           61,
           62,
           63,
-          64,
-          65
+          64
         ],
         "y": [
-          86560.0,
           86560.0,
           86560.0,
           86560.0,
@@ -497,7 +495,7 @@
   },
   "cumulative_tax_and_healthcare_outlays": {
     "title": "Cumulative Federal + State Tax and Net Healthcare Outlays (Ages 60\u201395)",
-    "subtitle": "Greedy 22% fills forfeit pre-65 ACA credits; $0 conversions and gross-estate bracket sweeps pay steep age-75+ RMD and IRMAA bills",
+    "subtitle": "1-year-at-a-time 22% fills forfeit pre-65 ACA credits; $0 conversions and pre-tax balance plans pay steep age-75+ RMD and IRMAA bills",
     "data": [
       {
         "type": "scatter",
@@ -581,12 +579,12 @@
           "color": "#5f6368",
           "width": 2.4
         },
-        "hovertemplate": "Age %{x}: $%{y:,.0f} cumulative<extra>Taxable-First</extra>"
+        "hovertemplate": "Age %{x}: $%{y:,.0f} cumulative<extra>Taxable-First ($0 Conv)</extra>"
       },
       {
         "type": "scatter",
         "mode": "lines",
-        "name": "Uniform Bracket-Sweep Planner (Gross Estate Goal)",
+        "name": "Single-Bracket Planner (Pre-Tax Balance Goal)",
         "x": [
           60,
           61,
@@ -666,12 +664,12 @@
           "width": 2.4,
           "dash": "dashdot"
         },
-        "hovertemplate": "Age %{x}: $%{y:,.0f} cumulative<extra>Uniform Bracket-Sweep</extra>"
+        "hovertemplate": "Age %{x}: $%{y:,.0f} cumulative<extra>Single-Bracket (10%)</extra>"
       },
       {
         "type": "scatter",
         "mode": "lines",
-        "name": "Greedy 1-Year Spreadsheet (Fill 22% Bracket)",
+        "name": "1-Year-at-a-Time Spreadsheet (Fill 22% Bracket)",
         "x": [
           60,
           61,
@@ -715,48 +713,48 @@
           213012.17,
           286245.77,
           359479.37,
-          411008.17,
-          462536.97,
-          511372.97,
-          560208.97,
-          609044.97,
-          657880.97,
-          678380.69,
-          685547.09,
-          690416.69,
-          695286.29,
-          700155.89,
-          705025.49,
-          709895.09,
-          714764.69,
-          719634.29,
-          724503.89,
-          729373.49,
-          734243.09,
-          739112.69,
-          743982.29,
-          748851.89,
-          753721.49,
-          758591.09,
-          763460.69,
-          768330.29,
-          773199.89,
-          778069.49,
-          782939.09,
-          787808.69,
-          792678.29
+          411879.37,
+          464279.37,
+          513986.57,
+          563693.77,
+          613400.97,
+          663108.17,
+          678449.42,
+          685615.82,
+          690485.42,
+          695355.02,
+          700224.62,
+          705094.22,
+          709963.82,
+          714833.42,
+          719703.02,
+          724572.62,
+          729442.22,
+          734311.82,
+          739181.42,
+          744051.02,
+          748920.62,
+          753790.22,
+          758659.82,
+          763529.42,
+          768399.02,
+          773268.62,
+          778138.22,
+          783007.82,
+          787877.42,
+          792747.02
         ],
         "line": {
           "color": "#d97706",
           "width": 2.2,
           "dash": "dash"
         },
-        "hovertemplate": "Age %{x}: $%{y:,.0f} cumulative<extra>Greedy 22% Fill</extra>"
+        "hovertemplate": "Age %{x}: $%{y:,.0f} cumulative<extra>1-Year 22% Fill</extra>"
       },
       {
         "type": "scatter",
         "mode": "lines",
-        "name": "Two-Stage Bellman DP Model",
+        "name": "Full-Lifetime Backward Plan",
         "x": [
           60,
           61,
@@ -835,7 +833,7 @@
           "color": "#16a34a",
           "width": 2.8
         },
-        "hovertemplate": "Age %{x}: $%{y:,.0f} cumulative<extra>Bellman DP Model</extra>"
+        "hovertemplate": "Age %{x}: $%{y:,.0f} cumulative<extra>Full-Lifetime Backward</extra>"
       }
     ],
     "layout": {
@@ -966,12 +964,12 @@
           "width": 2.3,
           "dash": "dot"
         },
-        "hovertemplate": "Age %{x}: $%{y:,.0f}<extra>Taxable-First</extra>"
+        "hovertemplate": "Age %{x}: $%{y:,.0f}<extra>Taxable-First ($0 Conv)</extra>"
       },
       {
         "type": "scatter",
         "mode": "lines",
-        "name": "Uniform Bracket-Sweep Planner (Gross Estate Goal)",
+        "name": "Single-Bracket Planner (Pre-Tax Balance Goal)",
         "x": [
           60,
           61,
@@ -1051,12 +1049,12 @@
           "width": 2.4,
           "dash": "dashdot"
         },
-        "hovertemplate": "Age %{x}: $%{y:,.0f}<extra>Uniform Bracket-Sweep</extra>"
+        "hovertemplate": "Age %{x}: $%{y:,.0f}<extra>Single-Bracket (10%)</extra>"
       },
       {
         "type": "scatter",
         "mode": "lines",
-        "name": "Greedy 1-Year Spreadsheet (Fill 22% Bracket)",
+        "name": "1-Year-at-a-Time Spreadsheet (Fill 22% Bracket)",
         "x": [
           60,
           61,
@@ -1100,48 +1098,48 @@
           1608545.59,
           1592810.58,
           1576288.81,
-          1578748.17,
-          1570226.95,
-          1622928.04,
-          1678264.18,
-          1736367.13,
-          1797375.23,
-          1854379.37,
-          1902039.26,
-          1954658.71,
-          2009909.13,
-          2067922.08,
-          2128835.67,
-          2192794.95,
-          2259952.18,
-          2330467.28,
-          2404508.14,
-          2482251.03,
-          2563881.07,
-          2649592.62,
-          2739589.74,
-          2834086.71,
-          2933308.54,
-          3037491.45,
-          3146883.52,
-          3261745.18,
-          3382349.93,
-          3508984.92,
-          3641951.65,
-          3781566.72,
-          3928162.55
+          1578964.82,
+          1570671.09,
+          1623611.04,
+          1679197.98,
+          1737564.28,
+          1798848.88,
+          1853186.16,
+          1900786.38,
+          1953343.19,
+          2008527.84,
+          2066471.72,
+          2127312.79,
+          2191195.92,
+          2258273.21,
+          2328704.36,
+          2402657.06,
+          2480307.41,
+          2561840.27,
+          2647449.77,
+          2737339.75,
+          2831724.22,
+          2930827.93,
+          3034886.81,
+          3144148.64,
+          3258873.56,
+          3379334.73,
+          3505818.96,
+          3638627.39,
+          3778076.25,
+          3924497.55
         ],
         "line": {
           "color": "#d97706",
           "width": 2.2,
           "dash": "dash"
         },
-        "hovertemplate": "Age %{x}: $%{y:,.0f}<extra>Greedy 22% Fill</extra>"
+        "hovertemplate": "Age %{x}: $%{y:,.0f}<extra>1-Year 22% Fill</extra>"
       },
       {
         "type": "scatter",
         "mode": "lines",
-        "name": "Two-Stage Bellman DP Model",
+        "name": "Full-Lifetime Backward Plan",
         "x": [
           60,
           61,
@@ -1220,7 +1218,7 @@
           "color": "#16a34a",
           "width": 2.8
         },
-        "hovertemplate": "Age %{x}: $%{y:,.0f}<extra>Bellman DP Model</extra>"
+        "hovertemplate": "Age %{x}: $%{y:,.0f}<extra>Full-Lifetime Backward</extra>"
       }
     ],
     "layout": {

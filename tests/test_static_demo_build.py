@@ -352,6 +352,16 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     )
     assert "as of december 2026" in compare_html.lower(), "Expected dated comparison framing on /compare/"
     assert "roth conversion explorer" not in compare_html.lower(), "Strip vendor-specific solver critiques on /compare/"
+    assert 'id="diy-spreadsheets-bogleheads-rpm"' in compare_html
+    assert "Bogleheads Retiree Portfolio Model" in compare_html
+    assert f"{metrics['test_lines']:,}" in compare_html
+    assert f"{metrics['app_py_lines']:,}" in compare_html
+    assert 'href="/guides/why-spreadsheets-fail-at-roth-conversions/"' in compare_html
+    assert "Bogleheads Retiree Portfolio Model" in llms_txt
+    assert "+$1,010,903" in home_html and "$109,901" in home_html and "+$798,158" in home_html
+    assert "greedy" not in home_html.lower()
+    assert "greedy" not in compare_html.lower()
+    assert "greedy" not in arch_html.lower()
     assert "closed-loop" in arch_html.lower(), "Keep technical closed-loop detail on /architecture/"
     assert "Bellman" in home_html
     assert "Plotly" in home_html

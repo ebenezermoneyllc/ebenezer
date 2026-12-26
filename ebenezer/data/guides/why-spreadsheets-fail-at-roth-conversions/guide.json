@@ -4,7 +4,7 @@
   "track_id": "taxes_roth_and_healthcare",
   "track_title": "Taxes, Roth Conversions & Early-Retirement Healthcare",
   "order": 3,
-  "summary": "I compare row-by-row spreadsheets and single-bracket sweep planners against working backward from age 95 across pre-65 Affordable Care Act (ACA) cliffs, 2-year Medicare income surcharges, and forced age-75 Required Minimum Distributions (RMDs).",
-  "reading_minutes": 9,
+  "summary": "I examine why row-by-row retirement spreadsheets such as the Bogleheads Retiree Portfolio Model (RPM v26.2) miss coupled multi-year Roth conversion windows across pre-65 Affordable Care Act (ACA) cliffs, 2-year Medicare income surcharges, and age-75 Required Minimum Distributions (RMDs).",
+  "reading_minutes": 7,
   "related_tab": "projections"
 }

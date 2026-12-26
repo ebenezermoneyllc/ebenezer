@@ -277,7 +277,7 @@ GUIDE_SEO_METADATA: Dict[str, Tuple[str, str]] = {
     ),
     "why-spreadsheets-fail-at-roth-conversions": (
         "Why Spreadsheets Fail at Roth Conversions — Ebenezer Money",
-        "Comparing linear retirement spreadsheets against two-stage Bellman dynamic programming across ACA cliffs, 2-year Medicare IRMAA lookbacks, and RMDs.",
+        "Why row-by-row retirement spreadsheets such as Bogleheads Retiree Portfolio Model (RPM) miss coupled ACA, Medicare IRMAA, and RMD conversion windows.",
     ),
     "early-retirement-aca-healthcare-planning": (
         "Early Retirement ACA Healthcare Subsidies — Ebenezer Money",
@@ -894,14 +894,14 @@ def build_home_sections_html(
       <span class="static-doc-case-badge">Core Engine Spotlight · Multi-Year Tax Planning</span>
       <h2>Multi-Year Roth Conversion &amp; Tax Cliff Simulator</h2>
       <p>Row-by-row retirement spreadsheets calculate strictly forward from year 1 to year 36. They cannot see age-75 Required Minimum Distributions coming, trip over circular <code>#REF!</code> loops when Modified Adjusted Gross Income sets pre-65 ACA credits, and cannot search <code>20³⁵</code> path-dependent conversion combinations.</p>
-      <p>Ebenezer Money solves the full lifetime plan backward from age 95 using dynamic programming (Two-Stage Bellman DP), then refines tax-cliff boundaries down to <code>$1,000</code> or <code>$250</code> steps. In a hypothetical benchmark — a married couple retiring at age 60 with <strong>$2.15M</strong> investable assets ($1.8M Traditional IRA + $350K taxable brokerage, $0 Roth), $105K/yr real spending, $72K/yr combined Social Security at age 67, and a constant 5% real return through age 95 — compared against a zero-conversion spreadsheet:</p>
+      <p>Ebenezer Money solves the full lifetime plan backward from age 95 using dynamic programming (Two-Stage Bellman DP), then refines tax-cliff boundaries down to <code>$1,000</code> or <code>$250</code> steps. In a hypothetical Colorado benchmark — a married couple retiring at age 60 with <strong>$2.15M</strong> investable assets ($1.8M Traditional IRA + $350K taxable brokerage at 75% basis, $0 Roth), $105K/yr real spending, $72K/yr combined Social Security at age 67, 4.4% state tax, and a constant 5% real return through age 95 — compared against a zero-conversion spreadsheet:</p>
       <div class="static-doc-spotlight-metrics">
-        <div class="static-doc-metric-pill"><strong>+$977,313</strong><span>Age-95 after-tax estate gain (+26.6%, 24% heir rate)</span></div>
-        <div class="static-doc-metric-pill"><strong>$79,456</strong><span>Pre-65 ACA credits captured</span></div>
+        <div class="static-doc-metric-pill"><strong>+$1,010,903</strong><span>Age-95 after-tax estate gain (+27.2%, 24% heir rate)</span></div>
+        <div class="static-doc-metric-pill"><strong>$109,901</strong><span>Pre-65 ACA credits captured</span></div>
         <div class="static-doc-metric-pill"><strong>$0</strong><span>Lifetime Medicare IRMAA</span></div>
-        <div class="static-doc-metric-pill"><strong>72% lower</strong><span>Peak forced RMDs ($55,305 vs. $199,521)</span></div>
+        <div class="static-doc-metric-pill"><strong>71.2% lower</strong><span>Peak forced RMDs ($61,591 vs. $213,761)</span></div>
       </div>
-      <p class="static-doc-meta"><em>Same $2.15M benchmark against tighter baselines: <strong>+$265,473</strong> (+6.1%) ahead of a greedy 22%-bracket-fill spreadsheet, and <strong>+$268,491</strong> higher own-lifetime gross portfolio when ignoring heir taxes. Educational math illustration only — not tax or financial advice.</em></p>
+      <p class="static-doc-meta"><em>Same $2.15M benchmark against tighter baselines: <strong>+$798,158</strong> (+20.3%) ahead of a 1-year-at-a-time 22%-bracket-fill spreadsheet, <strong>+$100,032</strong> ahead of a 2-phase manual spreadsheet (10% pre-65, IRMAA cap 65+), and <strong>+$320,868</strong> higher own-lifetime spendable value when ignoring heir taxes. Educational math illustration only — not tax or financial advice.</em></p>
       <div class="static-doc-download-actions">
         <a class="btn btn-primary" href="/guides/why-spreadsheets-fail-at-roth-conversions/">Read the Full Bellman DP Guide →</a>
         <a class="btn" href="/retirement-tax-planner/">Retirement Tax &amp; Backtester</a>
@@ -1092,6 +1092,13 @@ def build_compare_sections_html(
               <td data-label="Source Access">Public open-source CLI &amp; Python/Haskell tools</td>
               <td data-label="Primary Architectural Scope">Strict double-entry audit trails in plain-text journals extensible via custom scripts</td>
             </tr>
+            <tr>
+              <th scope="row">Free DIY Retirement Spreadsheets (Bogleheads Retiree Portfolio Model)</th>
+              <td data-label="Data Storage">Local Excel workbook (<code>.xlsm</code> with VBA macros)</td>
+              <td data-label="Pricing &amp; License">Free community download</td>
+              <td data-label="Source Access">Inspectable worksheet formulas &amp; macros; 0 automated unit or GUI tests</td>
+              <td data-label="Primary Architectural Scope">40-year deterministic cash-flow &amp; manual 1-year-at-a-time bracket tables without a transaction register, taxable cost-basis ledger, or backward solver</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -1126,6 +1133,18 @@ def build_compare_sections_html(
       <h2>Actual Budget, Firefly III, Beancount &amp; hledger: Where Each Tool Fits Best</h2>
       <p>Open-source tools deserve direct credit: as of December 2026, if your primary goal is zero-based monthly envelope budgeting, <strong>Actual Budget</strong> is a great fit; if you need multi-currency self-hosted expense tracking, <strong>Firefly III</strong> is mature; if you prefer strict double-entry text journals in Git, <strong>Beancount</strong> and <strong>hledger</strong> excel.</p>
       <p>Ebenezer Money focuses on the intersection those projects leave open: a unified US household cash + investment register (with Average Cost basis, TWR/XIRR, wash-sale cooling-off flags, built-in Capital Gains and tax-prep reports, and Big Purchases sinking funds), historical ETF/bond trend backtesting, and a US federal/state retirement tax simulator in one local Python codebase.</p>
+    </section>
+
+    <section class="static-doc-card" id="diy-spreadsheets-bogleheads-rpm">
+      <h2>Free DIY Retirement Spreadsheets &amp; Bogleheads Retiree Portfolio Model (RPM)</h2>
+      <p>Community-built Excel workbooks such as the <strong>Bogleheads Retiree Portfolio Model (RPM)</strong> deserve real credit for giving DIY index investors a free offline spreadsheet to sketch retirement cash flows. As of December 2026, volunteer spreadsheets and Ebenezer Money take two distinct engineering approaches:</p>
+      <ul>
+        <li><strong>1-Year-at-a-Time Manual Sheets vs. Register-Wired Backward Solver:</strong> Community retirement spreadsheets evaluate one year at a time using manual bracket inputs, without a day-to-day transaction register, a taxable brokerage cost-basis ledger, or pre-65 Affordable Care Act (ACA) subsidy dollar calculations. Ebenezer Money wires your local SQLite cash and brokerage cost-basis register directly into a multi-year backward dynamic-programming solver across federal and 50-state brackets, ACA 400% FPL cliffs, 2-year Medicare IRMAA lookbacks, and age-73/75 Required Minimum Distributions.</li>
+        <li><strong>Automated Software Verification vs. Untested Worksheet Formulas:</strong> A 16-tab, 40-column macro workbook ships with zero automated unit or UI tests, leaving multi-column worksheet formulas exposed whenever annual tax rules change. Ebenezer Money includes <strong>{metrics["test_lines"]:,} lines of automated test code</strong> (exceeding its {metrics["app_py_lines"]:,} lines of Python application code) across <strong>{metrics["test_count"]:,} automated function and headless Chrome GUI tests</strong>, maintaining <strong>{metrics["coverage_tiers"]["dp_and_tax"]}</strong> code test coverage on the tax and dynamic-programming engine.</li>
+      </ul>
+      <div class="static-doc-download-actions">
+        <a class="btn" href="/guides/why-spreadsheets-fail-at-roth-conversions/">Read the Spreadsheet &amp; RPM v26.2 Case Study →</a>
+      </div>
     </section>
 
     <section class="static-doc-card" id="compare-next">
@@ -1289,7 +1308,7 @@ def build_architecture_sections_html(
     <section class="static-doc-card static-doc-spotlight" id="dp-simulator">
       <span class="static-doc-case-badge">Numerical Architecture · Backward Dynamic Programming</span>
       <h2>Two-Stage Bellman DP &amp; Closed-Loop Stochastic Simulator</h2>
-      <p>Multi-decade retirement tax modeling breaks greedy single-year rules and fixed bracket sweeps because current-year Roth conversions shift future Required Minimum Distributions, pre-65 ACA §36B 400% FPL subsidy eligibility, 50-state SALT itemization, and two-year Medicare IRMAA lookbacks simultaneously. Ebenezer Money models this end-to-end across dedicated dynamic programming, tax-location, and stochastic modules (<code>dp_*.py</code>, <code>state_tax_tables.py</code>, <code>asset_location.py</code>, <code>stochastic_tax_engine.py</code>):</p>
+      <p>Multi-decade retirement tax modeling breaks 1-year-at-a-time rules and fixed bracket sweeps because current-year Roth conversions shift future Required Minimum Distributions, pre-65 ACA §36B 400% FPL subsidy eligibility, 50-state SALT itemization, and two-year Medicare IRMAA lookbacks simultaneously. Ebenezer Money models this end-to-end across dedicated dynamic programming, tax-location, and stochastic modules (<code>dp_*.py</code>, <code>state_tax_tables.py</code>, <code>asset_location.py</code>, <code>stochastic_tax_engine.py</code>):</p>
       <ul>
         <li><strong>Stage 1 — Vectorized Backward Induction (<code>dp_stage1_tensor.py</code> &amp; <code>dp_beneficiary_window.py</code>):</strong> Builds tight reachable state envelopes quantized to <code>$250k</code> across <code>3D</code> (Traditional, Roth, Taxable) or <code>4D</code> (+ Beneficiary IRA) balance grids — including pre-60 <code>B_5yr</code> conversion-ladder gates, working-year conversions, 50-state bracket knees, and Constant-Risk Household Tax Location — in vectorized 64-bit NumPy with sticky Stage-1 tensor caching.</li>
         <li><strong>Stage 2 — Forward Cliff Refinement, Form 8606 FIFO &amp; HSA Sub-Ledger:</strong> Re-solves each year along the backward value surface at <code>$1,000</code> (Standard) or <code>$250</code> (High-Precision) conversion steps plus exact federal and state cliff edges (138%/200%/400% FPL, state knees, SALT phaseouts, and IRMAA Tier 1–5), tracking exact 5-year FIFO conversion vintages and medical-first HSA offsets.</li>
@@ -1747,7 +1766,7 @@ def build_static_demo_llms_txt(
             f"- [Home]({origin}/): Product overview, verified metrics, and quick-start GitHub / Docker setup.",
             f"- [Live Interactive Demo]({origin}/demo/): Zero-signup browser demo across 6 Stage 1–5 fictional households.",
             f"- [Self-Hosted Docker & Offline SQLite]({origin}/self-hosted/): Native desktop launcher, Docker Compose, Tailscale VPN, air-gapped offline mode, read-only OFX/CSV/SimpleFIN imports, and open SQLite/CSV/JSON exports.",
-            f"- [Compare Alternatives]({origin}/compare/): Dated high-level architectural comparison and migration notes vs. Quicken Classic/Simplifi, Moneydance, GnuCash, Boldin, ProjectionLab, Actual Budget, Firefly III, Beancount, hledger, Monarch Money, and YNAB.",
+            f"- [Compare Alternatives]({origin}/compare/): Dated high-level architectural comparison and migration notes vs. Quicken Classic/Simplifi, Moneydance, GnuCash, Boldin, ProjectionLab, Actual Budget, Firefly III, Beancount, hledger, Monarch Money, YNAB, and free DIY retirement spreadsheets (Bogleheads Retiree Portfolio Model).",
             f"- [Source-Available Fair Source (FSL-1.1-ALv2)]({origin}/source-available/): Fair Source FSL-1.1-ALv2 terms, `.agents/` domain guides for AI coding assistants, built-in declarative Reports, and `git pull` upgrades.",
             f"- [Retirement Tax & Portfolio Backtester]({origin}/retirement-tax-planner/): {STATUTORY_TAX_MODEL_YEAR} OBBBA brackets, Senior Bonus, ACA 400% FPL cliffs, 2-year Medicare IRMAA, SECURE 2.0 RMDs, Rule 72(t) SEPP, Inherited IRAs, Two-Stage Bellman DP, and TWR/XIRR/MA/SMA/MMA backtesting.",
             f"- [Architecture & Code Test Coverage]({origin}/architecture/): 64-bit Python/NumPy solver design, Two-Stage Bellman DP, {release_metrics['test_count']:,} tests, and GitHub Actions CI.",

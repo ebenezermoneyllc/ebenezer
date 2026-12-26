@@ -223,27 +223,32 @@ def test_shard_4_financial_domination_and_domain_invariants(monkeypatch: pytest.
     ):
         assert trad_v > roth_v
 
-    # Guide 3: Two-Stage Bellman DP strictly dominates all three spreadsheet/bracket-sweep baselines at Age 95
+    # Guide 3: Full-Lifetime Backward Plan strictly dominates all three spreadsheet/single-bracket baselines at Age 95
     g3 = get_guide("why-spreadsheets-fail-at-roth-conversions")
     assert set(g3["charts"].keys()) == {
         "magi_across_aca_irmaa_rmd_cliffs",
         "cumulative_tax_and_healthcare_outlays",
         "after_tax_wealth_trajectories",
     }
+    assert "greedy" not in g3["body_markdown"].lower()
+    assert "greedy" not in g3["summary"].lower()
+    assert "greedy" not in json.dumps(g3["charts"]).lower()
+    assert "bogleheads retiree portfolio model" in g3["body_markdown"].lower()
+    assert "rpm v26.2" in g3["body_markdown"].lower()
     c3_traces = {t["name"]: t["y"] for t in g3["charts"]["after_tax_wealth_trajectories"]["data"]}
     assert set(c3_traces.keys()) == {
         "Taxable-First Spreadsheet ($0 Early Conversions)",
-        "Uniform Bracket-Sweep Planner (Gross Estate Goal)",
-        "Greedy 1-Year Spreadsheet (Fill 22% Bracket)",
-        "Two-Stage Bellman DP Model",
+        "Single-Bracket Planner (Pre-Tax Balance Goal)",
+        "1-Year-at-a-Time Spreadsheet (Fill 22% Bracket)",
+        "Full-Lifetime Backward Plan",
     }
-    dp_end = c3_traces["Two-Stage Bellman DP Model"][-1]
+    dp_end = c3_traces["Full-Lifetime Backward Plan"][-1]
     naive_end = c3_traces["Taxable-First Spreadsheet ($0 Early Conversions)"][-1]
-    sweep_end = c3_traces["Uniform Bracket-Sweep Planner (Gross Estate Goal)"][-1]
-    greedy_end = c3_traces["Greedy 1-Year Spreadsheet (Fill 22% Bracket)"][-1]
+    sweep_end = c3_traces["Single-Bracket Planner (Pre-Tax Balance Goal)"][-1]
+    one_year_22_end = c3_traces["1-Year-at-a-Time Spreadsheet (Fill 22% Bracket)"][-1]
     assert dp_end > naive_end + 500_000.0
     assert dp_end > sweep_end + 500_000.0
-    assert dp_end > greedy_end
+    assert dp_end > one_year_22_end
 
     # Guide 4: Multi-year DP Traditional plan finishes with higher Age-95 wealth than baseline draws
     g4 = get_guide("early-retirement-aca-healthcare-planning")
