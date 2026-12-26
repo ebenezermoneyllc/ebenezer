@@ -6,6 +6,15 @@ I record notable user-facing changes for each public Ebenezer Money release in t
 
 ---
 
+## v0.10.6 — Progressive Heir Tax Modeling, Roth Conversion Guide Audit & CI Gates
+
+* **Progressive 10-Year Heir Tax, IRC §1014 Step-Up Preservation & 3-Mode Terminal Goals (`ebenezer/finance/*`)**: Models 10 equal annual SECURE 2.0 inherited Traditional IRA distributions across progressive federal brackets above the heir's baseline taxable income (with IRC §691(c) federal estate-tax deduction relief), preserves appreciated post-60 Taxable holdings for IRC §1014 death basis step-up under the `"heirs"` objective (harvesting `0%`-bracket LTCG headroom without breaching ACA `400%` FPL or NIIT thresholds), and aligns terminal valuation across `"heirs"`, `"self"` (**Ending Spendable Value (During Your Lifetime)**), and `"roth_bequest"`.
+* **Tax Engine & Golden Scenario Refinements**: Updates retirement tax projection scenarios, golden fixtures, and shared chart formatting helpers following statutory tax-engine refinements.
+* **Restructured Multi-Year Roth Conversion vs. DIY Spreadsheet Guide & `/compare/` Coverage**: Updates [`ebenezer/data/guides/why-spreadsheets-fail-at-roth-conversions/`](ebenezer/data/guides/why-spreadsheets-fail-at-roth-conversions/guide.md) and [`scripts/guides/why-spreadsheets-fail-at-roth-conversions/generate_charts.py`](scripts/guides/why-spreadsheets-fail-at-roth-conversions/generate_charts.py) to apply age-65+ federal standard deduction add-ons on uniform bracket fills, trim the pre-65 ACA `400%` FPL reference line to pre-Medicare ages `60–64`, decompose 5%-compounded lifetime tax and healthcare drag, benchmark a 2-phase manual spreadsheet rule alongside single-ceiling and Bogleheads Retiree Portfolio Model (`RPM v26.2`) workflows, and add a DIY retirement spreadsheet comparison section on `/compare/`.
+* **GitHub Actions PR-Affected & Sharded Release Suites + Publisher Schema**: Adds pull-request affected backend/GUI gates and sharded full-release suites (`.github/workflows/ci.yml`, excluding `@pytest.mark.gui` headless Chrome runs from fast `core-ci`) and includes the public GitHub organization URL in static-site `Organization` JSON-LD `sameAs` metadata.
+
+---
+
 ## v0.10.0 — Initial Public Beta (FSL-1.1-ALv2)
 
 Initial public Fair Source release (`FSL-1.1-ALv2`, converting to Apache 2.0 on the second anniversary of release) modeling U.S. federal and 50-state (+ D.C.) tax schedules in `USD`.

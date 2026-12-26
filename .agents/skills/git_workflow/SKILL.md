@@ -49,6 +49,7 @@ Unless the user explicitly requests a specific execution mode, route tasks acros
 | `git status` / `git diff` / `git log` / `git branch` | **PERMITTED** | Auditing working tree state, diff hunks, and commit history. |
 | `git add` / `git commit` | **PERMITTED** | Creating verified local checkpoints when requested or on worktree branches. |
 | `git checkout -b` / `git merge` / `git cherry-pick` / `git worktree` | **PERMITTED** | Managing local feature branches and isolated workspaces. |
+| `git tag` / `gh release` | **RESTRICTED** | Leave routine per-commit `PATCH` bumps untagged; create annotated `vX.Y.Z` tags and GitHub Releases strictly on `MINOR`/`MAJOR` milestones or explicit user request. |
 | `git push` | **RESTRICTED** | Execute ONLY when explicitly requested by the user. |
 | `git reset --hard` / `git clean -fd` / `git rebase` | **RESTRICTED** | Execute ONLY with explicit user confirmation so uncommitted work is never lost. |
 
@@ -58,13 +59,14 @@ Unless the user explicitly requests a specific execution mode, route tasks acros
 
 ```mermaid
 flowchart TD
-    A["1. Implementation & Contract Doc Sync (if triggered)"] --> B["2. Affected or Parallel Test Suites\n(scripts/run_affected_tests.py / pytest -n cores-2)"]
+    A["1. Implementation, Patch Version Bump (+1) & CHANGELOG.md Sync"] --> B["2. Affected or Parallel Test Suites\n(scripts/run_affected_tests.py / pytest -n cores-2)"]
     B --> C["3. Static Code & Import Audit\n(autoflake --check)"]
     C --> D["4. Working Tree Audit\n(git status -s)"]
     D --> E["5. Recursive Adversarial Diff Audit\n(git diff -> Convergence Ledger)"]
     E --> F["6. Local Commit (if requested/worktree) & Report"]
 ```
 
+0. **Per-Commit `PATCH` Version Bump & `CHANGELOG.md` Sync**: Before completing any tracked repository edit, check `git diff HEAD -- ebenezer/__init__.py`. If `__version__` is unchanged since `HEAD`, bump `PATCH` by `+1` (`0.10.x -> 0.10.(x+1)`) in [`ebenezer/__init__.py`](../../../ebenezer/__init__.py) (updating `README.md` release badges) and prepend a `## v0.10.(x+1)` summary section to [`CHANGELOG.md`](../../../CHANGELOG.md) so `git pull` upgrades trigger `desktop.py`'s background server restart and carry complete notes; if `__version__` is already bumped in the uncommitted working tree across multi-turn edits, update that top `CHANGELOG.md` section rather than bumping twice before a commit (reserve `MINOR` `0.11.0+` bumps strictly for `DB_SCHEMA_MIGRATIONS` or explicit minor releases).
 1. **Test Verification**: Execute `.venv/bin/python scripts/run_affected_tests.py` across all-but-2 CPU cores (`--gui` / `--gui-only` once at UI completion; `--release` before SemVer releases or on request) to 100% pass status.
 2. **Static Quality Check**: Run `.venv/bin/python -m autoflake --check --remove-all-unused-imports --ignore-init-module-imports` on modified Python files.
 3. **Working Tree Inspection**: Run `git status -s` to verify no temporary `.db`, `.db-wal`, `.db-shm`, or scratch files remain untracked in the repository root.

@@ -50,9 +50,8 @@ from ebenezer.main import app
 
 
 def test_version_010_baseline_schema_wal_pragmas_and_migrations_constant(tmp_path: Path) -> None:
-    assert ebenezer.__version__ == "0.10.0"
     assert ebenezer.__version__ == APP_VERSION
-    assert parse_semver(APP_VERSION) == (0, 10, 0)
+    assert parse_semver(APP_VERSION) >= (0, 10, 0)
     assert DB_SCHEMA_MIGRATIONS == ()
 
     db_path = tmp_path / "wal_schema.db"
@@ -233,19 +232,23 @@ def test_post_launch_migration_runner_creates_bak_and_rolls_back_atomically(
         db_path=db_path,
     )
     rev_before = int(get_system_state(db_path=db_path)["state_revision"])
-    assert get_system_state(db_path=db_path)["app_version"] == "0.10.0"
+    start_ver = APP_VERSION
+    major, minor, patch = parse_semver(start_ver)
+    patch_plus_one = f"{major}.{minor}.{patch + 1}"
+    minor_plus_one = f"{major}.{minor + 1}.0"
+    assert get_system_state(db_path=db_path)["app_version"] == start_ver
 
-    def _migrate_to_0_11_0(conn: sqlite3.Connection) -> None:
+    def _migrate_to_next_minor(conn: sqlite3.Connection) -> None:
         conn.execute("CREATE TABLE IF NOT EXISTS post_launch_probe (id INTEGER PRIMARY KEY)")
 
-    monkeypatch.setattr(db_conn, "APP_VERSION", "0.11.0")
-    monkeypatch.setattr(db_conn, "DB_SCHEMA_MIGRATIONS", (("0.11.0", _migrate_to_0_11_0),))
+    monkeypatch.setattr(db_conn, "APP_VERSION", minor_plus_one)
+    monkeypatch.setattr(db_conn, "DB_SCHEMA_MIGRATIONS", ((minor_plus_one, _migrate_to_next_minor),))
     init_database(db_path=db_path)
 
-    bak_path = tmp_path / "post_launch_upgrade.db.bak.0.10.0"
+    bak_path = tmp_path / f"post_launch_upgrade.db.bak.{start_ver}"
     assert bak_path.is_file()
     with closing(sqlite3.connect(str(bak_path))) as bconn:
-        assert bconn.execute("SELECT app_version FROM system_state WHERE id = 1").fetchone()[0] == "0.10.0"
+        assert bconn.execute("SELECT app_version FROM system_state WHERE id = 1").fetchone()[0] == start_ver
         bak_tables = {
             str(r[0])
             for r in bconn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
@@ -253,22 +256,19 @@ def test_post_launch_migration_runner_creates_bak_and_rolls_back_atomically(
         assert "post_launch_probe" not in bak_tables
 
     sys_after = get_system_state(db_path=db_path)
-    assert sys_after["app_version"] == "0.11.0"
+    assert sys_after["app_version"] == minor_plus_one
     assert str(sys_after["migrated_at"]).strip() != ""
     assert int(sys_after["state_revision"]) == rev_before
     bak_path.unlink()
     init_database(db_path=db_path)
     assert not bak_path.exists()
 
-    # Restore running APP_VERSION ("0.10.0") to test patch rollback vs minor downgrade & pre-0.10.0 rejection
-    monkeypatch.setattr(db_conn, "APP_VERSION", APP_VERSION)
+    # Restore running APP_VERSION to test patch rollback vs minor downgrade & pre-0.10.0 rejection
+    monkeypatch.setattr(db_conn, "APP_VERSION", start_ver)
     monkeypatch.setattr(db_conn, "DB_SCHEMA_MIGRATIONS", ())
 
     base_db = tmp_path / "base_010.db"
     init_database(db_path=base_db)
-    major, minor, patch = parse_semver(APP_VERSION)
-    patch_plus_one = f"{major}.{minor}.{patch + 1}"
-    minor_plus_one = f"{major}.{minor + 1}.0"
 
     patch_db = tmp_path / "patch_rollback.db"
     shutil.copy2(base_db, patch_db)
@@ -295,14 +295,14 @@ def test_post_launch_migration_runner_creates_bak_and_rolls_back_atomically(
         conn.execute("CREATE TABLE partial_transient (x INTEGER)")
         raise RuntimeError("Simulated mid-migration crash")
 
-    monkeypatch.setattr(db_conn, "APP_VERSION", "0.11.0")
-    monkeypatch.setattr(db_conn, "DB_SCHEMA_MIGRATIONS", (("0.11.0", _failing_mig),))
+    monkeypatch.setattr(db_conn, "APP_VERSION", minor_plus_one)
+    monkeypatch.setattr(db_conn, "DB_SCHEMA_MIGRATIONS", ((minor_plus_one, _failing_mig),))
     with pytest.raises(RuntimeError, match="Simulated mid-migration crash"):
         init_database(db_path=fail_db)
 
-    assert (tmp_path / "rollback_010.db.bak.0.10.0").is_file()
+    assert (tmp_path / f"rollback_010.db.bak.{start_ver}").is_file()
     with closing(sqlite3.connect(str(fail_db))) as fconn:
-        assert fconn.execute("SELECT app_version FROM system_state WHERE id = 1").fetchone()[0] == "0.10.0"
+        assert fconn.execute("SELECT app_version FROM system_state WHERE id = 1").fetchone()[0] == start_ver
         tbls = {str(r[0]) for r in fconn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()}
         assert "partial_transient" not in tbls
 

@@ -85,6 +85,7 @@
 14. **Non-Blocking Delegation (`Workspace="inherit"`), Disk Check & IDE `Accept`/`Reject` Safety**:
     - **4-Tier Routing** ([git_workflow](file://.agents/skills/git_workflow/SKILL.md)): (1) inline (`≤ 3` files); (2) **1 `self` Builder + 1 read-only `self` Verifier (`Workspace="inherit"`)** for features & Step 2 fixes; (3) **staged `run_workflow` (`type_name="self"`)** for RC audits or **`/teamwork` (`Workspace="inherit"`)** for greenfield builds; (4) **`Workspace="share"`** strictly for `2+` disjoint writers (`0` spine files). Check `git status -s` first.
     - Never auto-commit on `main` (`Workspace="inherit"`) in the same turn as edits unless asked, and never `kill` a `Workspace="share"` subagent right after merge (leave idle at `0` cost so IDE `Accept`/`Reject` paths stay valid).
+    - **Per-Commit `PATCH` Bump & `CHANGELOG.md`**: On tracked repo changes, bump `PATCH` (`+1`) in `ebenezer/__init__.py` (+ `README.md`) and prepend `CHANGELOG.md` once per uncommitted batch (`git diff HEAD -- ebenezer/__init__.py`; reserve `MINOR` for migrations/releases).
 
 ---
 
