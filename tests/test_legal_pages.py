@@ -158,3 +158,7 @@ def test_terms_and_license_colorado_llc_and_governing_law_parity() -> None:
 
     assert "mid-1990s" in about_md
     assert "https://github.com/ebenezermoneyllc/ebenezer" in about_md
+
+    disclaimer_md = get_legal_page("disclaimer", legal_dir=DEFAULT_LEGAL_DIR)["body_markdown"]
+    assert "trademarks of their respective owners" in disclaimer_md
+    assert "not affiliated with or endorsed by them" in disclaimer_md

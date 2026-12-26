@@ -1155,6 +1155,7 @@ def build_compare_sections_html(
         <a class="btn" href="/retirement-tax-planner/">Retirement Tax &amp; Backtester</a>
         <a class="btn" href="/source-available/">Fair Source FSL-1.1-ALv2 Details</a>
       </div>
+      <p class="static-doc-meta"><em>All third-party product, company, and index names are trademarks of their respective owners; Ebenezer Money LLC is independent and not affiliated with or endorsed by them.</em></p>
     </section>"""
 
 

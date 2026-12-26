@@ -4,7 +4,7 @@ I built Ebenezer Money because I got tired of choosing between cloud finance sub
 
 It is a free, local-first personal finance register, portfolio backtester, and U.S. retirement tax simulator written in Python and SQLite. Everything runs privately on hardware you own (`macOS`, `Windows`, `Linux`, Docker, or a home server over Tailscale) under the Fair Source [`FSL-1.1-ALv2`](LICENSE) license (converting each release to Apache 2.0 after two years) with no subscriptions and no cloud accounts.
 
-* **Release status & scope:** Public Beta (`v0.10.6`) · U.S. federal and 50-state (+ D.C.) tax rules in U.S. dollars (`USD`)
+* **Release status & scope:** Public Beta (`v0.10.7`) · U.S. federal and 50-state (+ D.C.) tax rules in U.S. dollars (`USD`)
 * **Live interactive demo (no signup, 6 sample households):** https://ebenezermoney.com/demo/
 * **27 plain-English financial guides:** https://ebenezermoney.com/guides/
 * **Website & architecture notes:** https://ebenezermoney.com/architecture/
@@ -168,7 +168,7 @@ Install development and test tools (`pytest`, `pytest-xdist`, `autoflake`) const
 
 I have been writing software for my own personal investments since the mid-1990s alongside decades in enterprise software engineering and data analytics. I use frontier AI coding tools extensively to accelerate implementation and review across Ebenezer Money's Python, SQLite, and vanilla JavaScript stack, while designing the architecture and domain rules myself and cross-checking core accounting, portfolio math, and the U.S. tax and Bellman dynamic programming Roth conversion solver against IRS publications, independent spreadsheet models, and 2,400+ automated tests (90%+ code test coverage).
 
-Ebenezer Money is in **Public Beta (`v0.10.6`)** — please double-check numbers before acting on them, and if you spot a bank CSV/OFX edge case or a tax rule discrepancy, open a GitHub Issue with a sample or IRS/state citation (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
+Ebenezer Money is in **Public Beta (`v0.10.7`)** — please double-check numbers before acting on them, and if you spot a bank CSV/OFX edge case or a tax rule discrepancy, open a GitHub Issue with a sample or IRS/state citation (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
 
 ---
 

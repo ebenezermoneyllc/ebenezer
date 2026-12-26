@@ -24,6 +24,10 @@ Always conduct your own independent due diligence before making financial or tax
 
 Pre-built educational guides and pre-2000 historical yield benchmarks in Ebenezer Money incorporate public-domain macroeconomic and U.S. Treasury series sourced via FRED® (Federal Reserve Bank of St. Louis), with zero runtime FRED® API requests made by the application. **This product is not endorsed or certified by the Federal Reserve Bank of St. Louis.**
 
+## Third-Party Trademarks & Non-Affiliation
+
+All third-party product, company, and index names mentioned in Ebenezer Money, its documentation, or on `ebenezermoney.com` are trademarks of their respective owners; Ebenezer Money LLC is independent and not affiliated with or endorsed by them.
+
 ## Third-Party Links & Resources
 
 Ebenezer Money and `ebenezermoney.com` may link to external websites, documentation, or public data providers for your convenience. Ebenezer Money LLC has no control over the content, availability, or privacy practices of external sites, and linking to an external resource does not imply endorsement, sponsorship, or affiliation by Ebenezer Money LLC.

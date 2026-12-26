@@ -354,6 +354,8 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     assert "roth conversion explorer" not in compare_html.lower(), "Strip vendor-specific solver critiques on /compare/"
     assert 'id="diy-spreadsheets-bogleheads-rpm"' in compare_html
     assert "Bogleheads Retiree Portfolio Model" in compare_html
+    assert "trademarks of their respective owners" in compare_html
+    assert "not affiliated with or endorsed by them" in compare_html
     assert f"{metrics['test_lines']:,}" in compare_html
     assert f"{metrics['app_py_lines']:,}" in compare_html
     assert 'href="/guides/why-spreadsheets-fail-at-roth-conversions/"' in compare_html

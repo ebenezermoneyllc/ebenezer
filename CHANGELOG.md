@@ -6,6 +6,12 @@ I record notable user-facing changes for each public Ebenezer Money release in t
 
 ---
 
+## v0.10.7 — Concise Third-Party Trademark & Non-Affiliation Notice
+
+* **Uniform Third-Party Trademark & Non-Affiliation Notice**: Adds a concise, brand-agnostic third-party trademark and non-affiliation notice across [`ebenezer/data/legal/disclaimer.md`](ebenezer/data/legal/disclaimer.md), [`ebenezer/data/guides/why-spreadsheets-fail-at-roth-conversions/guide.md`](ebenezer/data/guides/why-spreadsheets-fail-at-roth-conversions/guide.md), and `/compare/`.
+
+---
+
 ## v0.10.6 — Progressive Heir Tax Modeling, Roth Conversion Guide Audit & CI Gates
 
 * **Progressive 10-Year Heir Tax, IRC §1014 Step-Up Preservation & 3-Mode Terminal Goals (`ebenezer/finance/*`)**: Models 10 equal annual SECURE 2.0 inherited Traditional IRA distributions across progressive federal brackets above the heir's baseline taxable income (with IRC §691(c) federal estate-tax deduction relief), preserves appreciated post-60 Taxable holdings for IRC §1014 death basis step-up under the `"heirs"` objective (harvesting `0%`-bracket LTCG headroom without breaching ACA `400%` FPL or NIIT thresholds), and aligns terminal valuation across `"heirs"`, `"self"` (**Ending Spendable Value (During Your Lifetime)**), and `"roth_bequest"`.
