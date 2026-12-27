@@ -1,11 +1,18 @@
 services:
   ebenezer:
-    build: .
+    image: ghcr.io/ebenezermoneyllc/ebenezer:latest
+    # Uncomment `build: .` when building local Python/JS source edits instead of pulling GHCR:
+    # build: .
     container_name: ebenezer
+    # Defaults to 127.0.0.1 (this machine only). On a headless home server, NAS,
+    # Portainer, or Tailscale host, set HOST=0.0.0.0 or HOST=<tailscale-ipv4>.
     ports:
       - "${HOST:-127.0.0.1}:${PORT:-8080}:8080"
     volumes:
-      - ~/.ebenezer:/data
+      - ebenezer_data:/data
     environment:
       - EBENEZER_DATA_DIR=/data
     restart: unless-stopped
+
+volumes:
+  ebenezer_data:

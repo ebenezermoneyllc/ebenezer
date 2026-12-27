@@ -17,6 +17,13 @@ RUN python -m venv /opt/venv \
 
 FROM python:3.12-slim AS runtime
 
+LABEL org.opencontainers.image.title="Ebenezer Money" \
+      org.opencontainers.image.description="Free, self-hosted, local-first personal finance register, portfolio backtester & US retirement tax simulator" \
+      org.opencontainers.image.url="https://ebenezermoney.com/" \
+      org.opencontainers.image.source="https://github.com/ebenezermoneyllc/ebenezer" \
+      org.opencontainers.image.vendor="Ebenezer Money LLC" \
+      org.opencontainers.image.licenses="FSL-1.1-ALv2"
+
 WORKDIR /app
 
 ENV PATH="/opt/venv/bin:$PATH" \

@@ -883,7 +883,7 @@ def build_home_sections_html(
       <p><strong>No Git or GitHub account needed:</strong> Open <a href="{esc_github}" target="_blank" rel="noopener noreferrer">GitHub</a>, click <strong><code>&lt;&gt; Code → Download ZIP</code></strong>, unzip it into a permanent folder (not <code>Downloads</code>), open a terminal there, and run <code>python3 scripts/install_launcher.py --setup</code> (<code>py -3 scripts\\install_launcher.py --setup</code> on Windows). Or clone with Git:</p>
       <pre class="static-doc-code"><code>git clone {esc_github}.git
 cd ebenezer
-python3 scripts/install_launcher.py --setup   # or: docker compose up -d --build</code></pre>
+python3 scripts/install_launcher.py --setup   # or: docker compose up -d</code></pre>
 {hero_actions_html}
       <p class="static-doc-meta"><strong>Educational software only:</strong> Strictly local, read-only personal organization and mathematical simulation software — Ebenezer Money LLC provides zero financial, investment, legal, or tax advice, zero trade execution, and zero funds transfer. Always consult a qualified CPA, tax attorney, or fiduciary advisor before making financial or tax decisions (see <a href="/terms/">Terms &amp; License</a> and <a href="/disclaimer/">Disclaimer</a>).</p>
     </section>"""
@@ -910,7 +910,7 @@ def build_self_hosted_sections_html(
       <ul>
         <li><strong>Native Desktop App Launcher (macOS, Windows, Linux — Python 3.12+):</strong> Open Ebenezer Money day-to-day from a real native app icon (<code>/Applications/Ebenezer Money.app</code> on macOS, Start Menu and optional Desktop shortcut on Windows, or Applications menu on Linux) with optional quiet background start at login, no open terminal window, and zero Gatekeeper or SmartScreen warnings because the launcher is built locally on your computer. It runs directly against your cloned Git folder with one-click <strong>Restart Server</strong> and <strong>Stop Server</strong> right inside Settings.</li>
         <li><strong>Direct Command-Line Launch (Isolated <code>.venv</code>):</strong> Prefer running straight from a terminal? Clone <code>{esc_github}</code>, create an isolated <code>.venv</code> with <code>python3 -m venv .venv</code>, install pinned dependencies from <code>requirements.lock</code>, and run <code>.venv/bin/python -m ebenezer</code>. By default, Ebenezer Money binds strictly to <code>127.0.0.1</code> (loopback) with an OS single-instance lock and automatic free-port fallback.</li>
-        <li><strong>Source-Preserving Docker Compose (Home Server, NAS, Raspberry Pi):</strong> Deploy using the bundled two-stage <code>Dockerfile</code> and <code>docker-compose.yml</code> running as non-root user <code>ebenezer</code> (UID 1000) with <code>0700</code> permissions on <code>/data/files/*.db</code>.</li>
+        <li><strong>Pre-Built Multi-Arch Docker Compose (Home Server, NAS, Portainer, Raspberry Pi):</strong> Pull the pre-built <code>linux/amd64</code> and <code>linux/arm64</code> image (<code>ghcr.io/ebenezermoneyllc/ebenezer:latest</code>) with one <code>docker compose up -d</code> command — no local Git checkout or image build required — running as non-root user <code>ebenezer</code> (UID 1000) with a portable <code>ebenezer_data:/data</code> named volume (<code>0700</code> permissions on <code>/data/files/*.db</code>).</li>
         <li><strong>Private Multi-Device Access Over Tailscale or Home LAN:</strong> Keep one authoritative SQLite database at home and reach the responsive 7-tab browser interface from a phone, tablet, or second laptop over a private <strong>Tailscale</strong> (<code>100.x.y.z</code>) network or home Wi-Fi — protected by an HMAC-SHA256 passcode session cookie, sliding-window brute-force throttling, and strict Content Security Policy with zero open router ports.</li>
       </ul>
       <h4>Download ZIP (No Git or GitHub Account Needed) or Clone &amp; Run Setup</h4>
@@ -924,7 +924,24 @@ python3 scripts/install_launcher.py --setup
 
 # Windows PowerShell (Python 3.12+)
 py -3 scripts\\install_launcher.py --setup</code></pre>
-      <p class="static-doc-meta"><strong>Safe upgrades:</strong> Your SQLite household files live outside the code folder — upgrade anytime via <code>git pull</code> (or a fresh GitHub ZIP) while automatic <code>&lt;datafile&gt;.db.bak.&lt;prior_version&gt;</code> backups protect your data before any schema migration.</p>
+      <h4>Deploy With Docker Compose (Pre-Built Multi-Arch GHCR Image)</h4>
+      <p>Save the <code>compose.yaml</code> below on any Linux, macOS, Windows, NAS, Portainer, or Dockge host (use <code>0.0.0.0:8080:8080</code> or your Tailscale IPv4 address on a headless home server), start the container, and print your initial access passcode:</p>
+      <pre class="static-doc-code"><code>services:
+  ebenezer:
+    image: ghcr.io/ebenezermoneyllc/ebenezer:latest
+    container_name: ebenezer
+    ports:
+      - "127.0.0.1:8080:8080"   # headless NAS / Tailscale: "0.0.0.0:8080:8080"
+    volumes:
+      - ebenezer_data:/data
+    environment:
+      - EBENEZER_DATA_DIR=/data
+    restart: unless-stopped
+volumes:
+  ebenezer_data:</code></pre>
+      <pre class="static-doc-code"><code>docker compose up -d
+docker exec ebenezer python -m ebenezer --print-passcode</code></pre>
+      <p class="static-doc-meta"><strong>Safe upgrades &amp; local edits:</strong> Upgrade pre-built containers via <code>docker compose pull &amp;&amp; docker compose up -d</code> (or uncomment <code>build: .</code> and run <code>docker compose up -d --build</code> when compiling local Python/JS edits from a cloned repo). Your SQLite household files live outside the code folder — upgrade desktop installs anytime via <code>git pull</code> (or a fresh GitHub ZIP) while automatic <code>&lt;datafile&gt;.db.bak.&lt;prior_version&gt;</code> backups protect your data before any schema migration.</p>
     </section>
 
     <section class="static-doc-card" id="offline-and-imports">

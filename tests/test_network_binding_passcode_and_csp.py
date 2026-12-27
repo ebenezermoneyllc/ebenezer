@@ -1133,6 +1133,7 @@ def test_docker_first_run_unlock_initializes_secrets_and_logs_readiness(
                 pass
         assert any(
             "http://127.0.0.1:8080" in rec.message
+            and "--print-passcode" in rec.message
             and "~/.ebenezer/secrets.json" in rec.message
             and "docker compose down" in rec.message
             for rec in caplog.records
@@ -1146,6 +1147,7 @@ def test_docker_first_run_unlock_initializes_secrets_and_logs_readiness(
             if sys.platform != "win32":
                 assert (secrets_path.lstat().st_mode & 0o777) == 0o600
             persisted_passcode, _, _ = secrets_store.get_network_access_credentials_record(data_dir=data_dir)
+            assert "--print-passcode" in r_prompt.text
             assert "~/.ebenezer/secrets.json" in r_prompt.text
             assert "Network Access &amp; Passcode" in r_prompt.text
             assert persisted_passcode not in r_prompt.text

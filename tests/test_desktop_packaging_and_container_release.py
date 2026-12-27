@@ -13,6 +13,7 @@ from __future__ import annotations
 import ast
 import http.server
 import json
+import os
 from pathlib import Path
 import re
 import shlex
@@ -26,11 +27,13 @@ import pytest
 
 from scripts.run_affected_tests import select_affected_tests
 from ebenezer import __version__ as APP_VERSION
+from ebenezer import desktop
 from ebenezer.datafile_manager import (
     create_datafile,
     resolve_active_db_path,
     switch_datafile,
 )
+from ebenezer.secrets_store import get_network_access_credentials_record
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -78,7 +81,7 @@ def _parse_simple_yaml(text: str) -> Dict[str, Any]:
                     break
                 rest = cur_s[2:].strip()
                 pos += 1
-                if ":" in rest and not rest.startswith(('"', "'")):
+                if not rest.startswith(('"', "'")) and (": " in rest or rest.endswith(":")):
                     k_raw, _, v_raw = rest.partition(":")
                     entry: Dict[str, Any] = {}
                     k = k_raw.strip()
@@ -236,6 +239,10 @@ def test_docker_compose_loopback_default_and_multi_datafile_runtime(
     assert compose_path.is_file()
     parsed = _parse_simple_yaml(compose_path.read_text(encoding="utf-8"))
     svc = parsed["services"]["ebenezer"]
+    assert svc["image"] == "ghcr.io/ebenezermoneyllc/ebenezer:latest"
+    assert "build" not in svc
+    assert isinstance(svc["volumes"], list) and "ebenezer_data:/data" in svc["volumes"]
+    assert isinstance(parsed.get("volumes"), dict) and "ebenezer_data" in parsed["volumes"]
 
     ports = svc["ports"]
     assert isinstance(ports, list) and len(ports) == 1
@@ -291,6 +298,19 @@ def test_dockerfile_non_root_runtime_and_live_healthcheck_execution() -> None:
     assert runtime_stage["alias"] == "runtime"
 
     instrs = runtime_stage["instructions"]
+    label_map: Dict[str, str] = {}
+    for op, arg in instrs:
+        if op == "LABEL":
+            for tok in shlex.split(arg):
+                if "=" in tok:
+                    k, v = tok.split("=", 1)
+                    label_map[k] = v
+    assert label_map.get("org.opencontainers.image.title") == "Ebenezer Money"
+    assert label_map.get("org.opencontainers.image.url") == "https://ebenezermoney.com/"
+    assert label_map.get("org.opencontainers.image.source") == "https://github.com/ebenezermoneyllc/ebenezer"
+    assert label_map.get("org.opencontainers.image.vendor") == "Ebenezer Money LLC"
+    assert label_map.get("org.opencontainers.image.licenses") == "FSL-1.1-ALv2"
+
     user_vals = [arg for op, arg in instrs if op == "USER"]
     assert len(user_vals) == 1
     user_spec = user_vals[0].strip()
@@ -424,8 +444,116 @@ def test_container_files_route_to_packaging_suite() -> None:
     for container_trigger in (
         "Dockerfile",
         "docker-compose.yml",
+        ".github/workflows/docker-publish.yml",
     ):
         sel = select_affected_tests(REPO_ROOT, files=[container_trigger], gui=False)
         assert "tests/test_desktop_packaging_and_container_release.py" in sel.selected_tests, (
             f"Expected run_affected_tests.py to route {container_trigger} -> tests/test_desktop_packaging_and_container_release.py"
         )
+
+
+def test_cli_print_passcode_initializes_secrets_without_acquiring_lock(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    data_dir = tmp_path / "print_passcode_data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("EBENEZER_DATA_DIR", str(data_dir))
+    monkeypatch.delenv("EBENEZER_DB_PATH", raising=False)
+
+    secrets_path = data_dir / "secrets.json"
+    runtime_meta_path = data_dir / desktop.RUNTIME_INSTANCE_FILENAME
+    assert not secrets_path.exists()
+    assert not runtime_meta_path.exists()
+
+    active_lock = desktop.SingleInstanceLock(data_dir)
+    assert active_lock.try_acquire() is True
+    try:
+        rc = desktop.main(["--print-passcode"])
+        assert rc == 0
+        captured = capsys.readouterr()
+        printed_passcode = captured.out.rstrip("\r\n")
+        assert captured.out == f"{printed_passcode}\n"
+        assert captured.err == ""
+        assert secrets_path.is_file()
+        if sys.platform != "win32":
+            assert (secrets_path.lstat().st_mode & 0o777) == 0o600
+        assert not runtime_meta_path.exists()
+
+        expected_passcode, _, _ = get_network_access_credentials_record(data_dir=data_dir)
+        assert printed_passcode == expected_passcode
+
+        sub_env = {
+            **os.environ,
+            "EBENEZER_DATA_DIR": str(data_dir),
+            "EBENEZER_OFFLINE_MARKET_DATA": "1",
+        }
+        sub_env.pop("EBENEZER_DB_PATH", None)
+        proc = subprocess.run(
+            [sys.executable, "-m", "ebenezer", "--print-passcode"],
+            env=sub_env,
+            capture_output=True,
+            text=True,
+            timeout=15.0,
+            check=False,
+        )
+        assert proc.returncode == 0, f"--print-passcode failed while lock held: {proc.stderr}"
+        assert proc.stdout == f"{expected_passcode}\n"
+        assert proc.stderr == ""
+        assert not runtime_meta_path.exists()
+    finally:
+        active_lock.release()
+
+
+def test_ghcr_docker_publish_workflow_multi_arch_contract() -> None:
+    wf_path = REPO_ROOT / ".github" / "workflows" / "docker-publish.yml"
+    assert wf_path.is_file()
+    parsed = _parse_simple_yaml(wf_path.read_text(encoding="utf-8"))
+
+    assert parsed["env"]["REGISTRY_IMAGE"] == "ghcr.io/ebenezermoneyllc/ebenezer"
+    triggers = parsed["on"]
+    assert "workflow_dispatch" in triggers
+    push_cfg = triggers["push"]
+    assert push_cfg["branches"] == ["main"]
+    assert push_cfg["tags"] == ["v[0-9]+.[0-9]+.[0-9]+"]
+    assert {
+        "ebenezer/**",
+        "Dockerfile",
+        ".dockerignore",
+        "docker-compose.yml",
+        "pyproject.toml",
+        "requirements.lock",
+        "LICENSE",
+        ".github/workflows/docker-publish.yml",
+    }.issubset(set(push_cfg["paths"]))
+
+    jobs = parsed["jobs"]
+    verify_job = jobs["verify"]
+    assert verify_job["runs-on"] == "ubuntu-latest"
+    assert verify_job["permissions"] == {"contents": "read"}
+    verify_runs = "\n".join(str(step.get("run") or "") for step in verify_job["steps"])
+    assert "--print-passcode" in verify_runs
+    assert "/api/auth/unlock" in verify_runs
+    assert "/api/dashboard" in verify_runs
+
+    build_job = jobs["build-native"]
+    assert build_job["needs"] == "verify"
+    assert build_job["permissions"] == {"contents": "read", "packages": "write"}
+    matrix_items = build_job["strategy"]["matrix"]["include"]
+    assert isinstance(matrix_items, list) and len(matrix_items) == 2
+    by_platform = {item["platform"]: item for item in matrix_items}
+    assert set(by_platform.keys()) == {"linux/amd64", "linux/arm64"}
+    assert by_platform["linux/amd64"]["runner"] == "ubuntu-latest"
+    assert by_platform["linux/arm64"]["runner"] == "ubuntu-24.04-arm"
+    build_steps_by_uses = {str(step.get("uses") or ""): step for step in build_job["steps"]}
+    bp_step = build_steps_by_uses["docker/build-push-action@v6"]
+    assert "push-by-digest=true" in str(bp_step["with"]["outputs"])
+
+    merge_job = jobs["merge-manifest"]
+    assert merge_job["needs"] == "build-native"
+    assert merge_job["permissions"] == {"contents": "read", "packages": "write"}
+    merge_runs = "\n".join(str(step.get("run") or "") for step in merge_job["steps"])
+    assert "docker buildx imagetools create" in merge_runs
+    assert "docker buildx imagetools inspect" in merge_runs
+    assert "linux/amd64" in merge_runs and "linux/arm64" in merge_runs

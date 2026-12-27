@@ -380,7 +380,7 @@ async def lifespan(app: FastAPI):
     if get_active_listener_binding()[0] is None:
         logging.getLogger("uvicorn.error").info(
             "%s v%s ready. Open http://127.0.0.1:8080 in your browser "
-            "(under Docker, read your passcode from ~/.ebenezer/secrets.json; stop with `docker compose down`).",
+            "(under Docker, run `docker exec ebenezer python -m ebenezer --print-passcode` or read ~/.ebenezer/secrets.json; stop with `docker compose down`).",
             APP_NAME,
             APP_VERSION,
         )

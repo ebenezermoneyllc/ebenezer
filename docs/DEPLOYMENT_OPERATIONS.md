@@ -63,33 +63,50 @@ python3 -m venv .venv
 
 ---
 
-## 2. Source-Preserving Docker Compose Operation (Home Server / NAS)
+## 2. Pre-Built Multi-Arch GHCR & Source-Preserving Docker Compose Operation (Home Server / NAS)
 
-[`Dockerfile`](../Dockerfile) and [`docker-compose.yml`](../docker-compose.yml) build a two-stage `python:3.12-slim` container that installs pinned dependencies from [`requirements.lock`](../requirements.lock) (`--no-deps`), preserves `ebenezer/**/*.py` source files intact under `/app/ebenezer`, runs as non-root `ebenezer` (`UID 1000`) with `0700` `/data` permissions, and binds `127.0.0.1:8080` on the host by default:
+[`.github/workflows/docker-publish.yml`](../.github/workflows/docker-publish.yml) publishes pre-built `linux/amd64` and native `linux/arm64` images to `ghcr.io/ebenezermoneyllc/ebenezer:latest` (plus `:<X.Y.Z>` and `:<X.Y>` on tagged releases) from [`Dockerfile`](../Dockerfile), installing pinned dependencies from [`requirements.lock`](../requirements.lock) (`--no-deps`), preserving `ebenezer/**/*.py` source files intact under `/app/ebenezer`, and running as non-root `ebenezer` (`UID 1000`) with `0700` `/data` permissions.
+
+[`docker-compose.yml`](../docker-compose.yml) works either inside a Git checkout or as a standalone copy-paste `compose.yaml` in Portainer, Dockge, Unraid, Synology, or any empty folder without `git clone`:
+
+```yaml
+services:
+  ebenezer:
+    image: ghcr.io/ebenezermoneyllc/ebenezer:latest
+    container_name: ebenezer
+    ports:
+      - "${HOST:-127.0.0.1}:${PORT:-8080}:8080"
+    volumes:
+      - ebenezer_data:/data
+    environment:
+      - EBENEZER_DATA_DIR=/data
+    restart: unless-stopped
+
+volumes:
+  ebenezer_data:
+```
 
 ```bash
-# Create the host data directory first (avoids root-owned bind mount on Linux)
-mkdir -p ~/.ebenezer
+# Pull the pre-built multi-arch GHCR image and start in the background
+docker compose up -d
 
-# Build and start in the background (persists SQLite datafiles in ~/.ebenezer/files/*.db)
-docker compose up -d --build
+# Headless home server, NAS, Portainer, or Tailscale host (or if port 8080 is busy):
+# HOST=0.0.0.0 PORT=8080 docker compose up -d
+# HOST=100.64.0.12 PORT=8080 docker compose up -d
 
-# If port 8080 is already busy on the host:
-# PORT=8081 docker compose up -d --build
+# Print the initial browser access passcode
+docker exec ebenezer python -m ebenezer --print-passcode
 
-# Inspect container health & logs, or stop cleanly
+# Inspect container health & logs, upgrade, or stop cleanly
 docker compose ps
 docker compose logs -f
+docker compose pull && docker compose up -d
 docker compose down
 ```
 
-If Docker fails pulling `python:3.12-slim` with `401 Unauthorized` (common with stale Docker Hub credentials in macOS Keychain / Colima), run `docker logout` and retry.
-
-* **First-Run Docker Passcode**: Because Docker bridge traffic arrives inside the container from a non-loopback virtual IP (`172.x` / `192.168.x`), opening `http://127.0.0.1:8080` displays the local passcode prompt and initializes `~/.ebenezer/secrets.json` (`0600`). Read `network_auth.passcode` from `~/.ebenezer/secrets.json`, or run:
-  ```bash
-  docker compose exec ebenezer python -c "from ebenezer.secrets_store import get_network_access_credentials_record; print(get_network_access_credentials_record()[0])"
-  ```
-* **Multi-Datafile Isolation**: `docker-compose.yml` mounts `~/.ebenezer:/data` on every OS (separate from macOS's `~/Library/Application Support/Ebenezer Money/` and Windows' `%LOCALAPPDATA%\Ebenezer Money\`) and sets `EBENEZER_DATA_DIR=/data` without pinning `EBENEZER_DB_PATH`, enabling full multi-datafile switching (`/data/files/<slug>.db`) and isolated **`Demo: …`** scenarios inside the container.
+* **First-Run Docker Passcode (`--print-passcode`)**: Because Docker bridge traffic arrives inside the container from a non-loopback virtual IP (`172.x` / `192.168.x`), opening `http://127.0.0.1:8080` displays the local passcode prompt. Run `docker exec ebenezer python -m ebenezer --print-passcode` to print the passcode from `/data/secrets.json` (`0600`) without acquiring `ebenezer.lock` or writing secrets to container logs (if you use a host bind mount such as `~/.ebenezer:/data`, you can also read `network_auth.passcode` directly from `~/.ebenezer/secrets.json`).
+* **Named Volume (`ebenezer_data:/data`) & Existing `~/.ebenezer:/data` Bind Mounts**: `docker-compose.yml` defaults to a named Docker volume (`ebenezer_data:/data`) so non-root `UID 1000` (`ebenezer:ebenezer`) owns `/data` automatically across Linux, NAS appliances, macOS, and Windows without `PermissionError` on root-created host directories, while omitting `EBENEZER_DB_PATH` so multi-datafile switching (`/data/files/<slug>.db`) and isolated **`Demo: …`** scenarios work inside the container. Existing `0.10.x` Docker setups with data in `~/.ebenezer` can either keep `volumes: - ~/.ebenezer:/data` in their local compose file or export an `ebenezer_backup_v1` JSON archive and import it into `ebenezer_data`.
+* **Building Local Python/JS Edits From Source**: When testing local repository changes inside Docker instead of pulling GHCR, uncomment `build: .` in `docker-compose.yml` and run `docker compose up -d --build` (or run `docker build -t ebenezer:local .`). If Docker fails pulling `python:3.12-slim` during a local build with `401 Unauthorized` from stale Docker Hub credentials, run `docker logout` and retry.
 
 ---
 
@@ -102,7 +119,7 @@ To open Ebenezer Money from a phone, tablet, or secondary laptop over **Tailscal
 1. **Desktop Launch (`python -m ebenezer` or Local App Icon)**:
    - Open **Settings → External Data Sources & Update Schedule → Network Access & Passcode**, set **Local Access Passcode**, choose your **Tailscale** (`100.x.y.z`) or **Home LAN** bind mode, and click **Restart Server** right in Settings (from `127.0.0.1`). Non-loopback requests require an HMAC-SHA256 passcode session cookie with sliding-window brute-force throttling and strict Content-Security-Policy (`script-src 'self'`, `connect-src 'self'`).
 2. **Docker Compose Launch (`HOST` Override)**:
-   - Configure a **Local Access Passcode** in **Settings** first, then bind Docker Compose exclusively to your machine's Tailscale IPv4 address:
+   - Print your initial passcode via `docker exec ebenezer python -m ebenezer --print-passcode` (and optionally set a custom **Local Access Passcode** in **Settings**), then bind Docker Compose to your machine's Tailscale IPv4 address (or `HOST=0.0.0.0` on a private home LAN / Portainer host):
 
 ```bash
 HOST=100.64.0.12 PORT=8080 docker compose up -d
@@ -121,12 +138,16 @@ HOST=100.64.0.12 PORT=8080 docker compose up -d
 
 1. **Routine Household Backups**:
    - Export lossless [`ebenezer_backup_v1`](BACKUP_JSON_SPEC.md) `.json` archives (`GET /api/backup/export`) and itemized `.csv` spreadsheets (`transactions.csv`, `positions.csv`, `projections-schedule.csv`) anytime from **Settings**, or back up `<data_dir>/files/*.db` directly after stopping the server (or via **Export Backup** while running live under SQLite WAL).
-2. **Upgrading From GitHub (`git pull`)**:
-   - Pull new commits or release tags directly inside your cloned `ebenezer` directory and refresh pinned packages if `requirements.lock` changed (any post-launch SQLite schema migration automatically writes `<datafile>.db.bak.<prior_version>` before running):
+2. **Upgrading From GHCR or GitHub (`docker compose pull` / `git pull`)**:
+   - For pre-built GHCR containers, pull the latest multi-arch image and recreate the container; for Git checkouts, pull new commits or release tags inside your `ebenezer` directory and refresh pinned packages if `requirements.lock` changed (any post-launch SQLite schema migration automatically writes `<datafile>.db.bak.<prior_version>` before running):
 
 ```bash
+# Pre-built GHCR Docker image:
+docker compose pull && docker compose up -d
+
+# Local Python .venv checkout (or `docker compose up -d --build` when building local edits):
 git pull
-.venv/bin/pip install --no-deps -r requirements.lock   # or: docker compose up -d --build
+.venv/bin/pip install --no-deps -r requirements.lock
 ```
 
 3. **Verifying Local Edits & Upgrades**:

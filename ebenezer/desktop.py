@@ -33,7 +33,7 @@ from ebenezer.server_control import (
 )
 from ebenezer.secrets_store import (
     atomic_write_private_text, ensure_private_directory,
-    harden_private_file_permissions, scrub_url_credentials,
+    get_network_access_credentials_record, harden_private_file_permissions, scrub_url_credentials,
 )
 
 logger = logging.getLogger("ebenezer")
@@ -767,6 +767,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-browser", action="store_true", help="Skip automatic system web browser launch.")
     parser.add_argument("--log-level", type=lambda s: str(s).strip().lower(), choices=VALID_LOG_LEVELS, default=default_level, help="Diagnostic and Uvicorn log verbosity (default: 'info').")
     parser.add_argument("--log-path", action="store_true", help="Print the local diagnostic log file path (ebenezer.log) and exit.")
+    parser.add_argument("--print-passcode", action="store_true", help="Print the local/Docker network access passcode from secrets.json (initializing if absent) and exit.")
     return parser
 
 
@@ -780,6 +781,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         log_file = resolve_diagnostic_log_path()
         if stream_is_writable(sys.stdout):
             sys.stdout.write(f"{log_file}\n")
+            sys.stdout.flush()
+        return 0
+    if bool(getattr(args, "print_passcode", False)):
+        passcode, _, _ = get_network_access_credentials_record()
+        if stream_is_writable(sys.stdout):
+            sys.stdout.write(f"{passcode}\n")
             sys.stdout.flush()
         return 0
     return run_with_windowless_error_capture(

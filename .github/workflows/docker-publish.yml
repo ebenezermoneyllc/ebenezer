@@ -1,0 +1,321 @@
+name: Publish Multi-Arch GHCR Container Image
+
+on:
+  push:
+    branches:
+      - "main"
+    paths:
+      - "ebenezer/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "docker-compose.yml"
+      - "pyproject.toml"
+      - "requirements.lock"
+      - "LICENSE"
+      - ".github/workflows/docker-publish.yml"
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
+
+concurrency:
+  group: docker-publish-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  REGISTRY_IMAGE: ghcr.io/ebenezermoneyllc/ebenezer
+
+jobs:
+  verify:
+    name: Verify Lint, Packaging/Auth Gates & Live Container Unlock
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      EBENEZER_OFFLINE_MARKET_DATA: "1"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      NUMEXPR_NUM_THREADS: "1"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: |
+            requirements.lock
+            pyproject.toml
+
+      - name: Install locked runtime and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --no-deps -r requirements.lock
+          python -m pip install -c requirements.lock -e ".[dev]"
+
+      - name: Verify zero unused Python imports
+        run: |
+          python -m autoflake --check --recursive --remove-all-unused-imports --ignore-init-module-imports ebenezer scripts tests
+
+      - name: Run container packaging, passcode auth, license & standalone boundary tests
+        run: |
+          python -m pytest -n auto --dist worksteal -m "not gui" \
+            tests/test_desktop_packaging_and_container_release.py \
+            tests/test_network_binding_passcode_and_csp.py \
+            tests/test_license_compliance.py \
+            tests/test_standalone_boundary.py
+
+      - name: Build container image and verify HEALTHCHECK, --print-passcode & HTTP unlock
+        run: |
+          set -euo pipefail
+          cleanup() {
+            docker rm -f ebenezer_ci_smoke >/dev/null 2>&1 || true
+            docker volume rm -f ebenezer_ci_smoke_data >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          cleanup
+
+          docker build -t ebenezer:ci-smoke .
+          docker volume create ebenezer_ci_smoke_data >/dev/null
+          docker run -d \
+            --name ebenezer_ci_smoke \
+            -p 127.0.0.1:18080:8080 \
+            -v ebenezer_ci_smoke_data:/data \
+            -e EBENEZER_DATA_DIR=/data \
+            -e EBENEZER_OFFLINE_MARKET_DATA=1 \
+            ebenezer:ci-smoke
+
+          status=""
+          for _ in $(seq 1 45); do
+            status="$(docker inspect --format='{{.State.Health.Status}}' ebenezer_ci_smoke 2>/dev/null || true)"
+            if [ "${status}" = "healthy" ]; then
+              break
+            fi
+            sleep 1
+          done
+          if [ "${status}" != "healthy" ]; then
+            echo "Container failed to reach healthy status within 45s (last=${status}):" >&2
+            docker logs ebenezer_ci_smoke >&2 || true
+            exit 1
+          fi
+
+          PASSCODE="$(docker exec ebenezer_ci_smoke python -m ebenezer --print-passcode)"
+          if [ -z "${PASSCODE}" ]; then
+            echo "Expected non-empty passcode from --print-passcode" >&2
+            exit 1
+          fi
+          if docker logs ebenezer_ci_smoke 2>&1 | grep -Fq "${PASSCODE}"; then
+            echo "Passcode leaked into container stdout/stderr logs" >&2
+            exit 1
+          fi
+
+          PASSCODE="${PASSCODE}" python - <<'PY'
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+          from ebenezer import __version__ as APP_VERSION
+
+          base_url = "http://127.0.0.1:18080"
+          passcode = os.environ["PASSCODE"].strip()
+          assert passcode, "Empty PASSCODE"
+
+          opener = urllib.request.build_opener(
+              urllib.request.ProxyHandler({}),
+              urllib.request.HTTPCookieProcessor(),
+          )
+
+          try:
+              opener.open(f"{base_url}/api/dashboard", timeout=10.0)
+              raise AssertionError("Expected HTTP 401 before /api/auth/unlock")
+          except urllib.error.HTTPError as exc:
+              assert exc.code == 401, f"Expected 401 before unlock, got {exc.code}"
+              exc.close()
+
+          unlock_req = urllib.request.Request(
+              f"{base_url}/api/auth/unlock",
+              data=json.dumps({"passcode": passcode}).encode("utf-8"),
+              headers={
+                  "Origin": base_url,
+                  "Content-Type": "application/json",
+                  "Accept": "application/json",
+              },
+              method="POST",
+          )
+          with opener.open(unlock_req, timeout=10.0) as resp:
+              assert resp.status == 200, f"Expected 200 from /api/auth/unlock, got {resp.status}"
+              unlock_payload = json.loads(resp.read().decode("utf-8"))
+              assert unlock_payload == {"authenticated": True}, f"Unexpected unlock payload: {unlock_payload}"
+
+          rev_req = urllib.request.Request(
+              f"{base_url}/api/state/revision",
+              headers={"Accept": "application/json"},
+              method="GET",
+          )
+          with opener.open(rev_req, timeout=10.0) as resp:
+              assert resp.status == 200, f"Expected 200 from /api/state/revision, got {resp.status}"
+              rev_payload = json.loads(resp.read().decode("utf-8"))
+              assert rev_payload.get("app_version") == APP_VERSION, f"Unexpected revision payload: {rev_payload}"
+
+          dash_req = urllib.request.Request(
+              f"{base_url}/api/dashboard",
+              headers={"Accept": "application/json"},
+              method="GET",
+          )
+          with opener.open(dash_req, timeout=30.0) as resp:
+              assert resp.status == 200, f"Expected 200 from authenticated /api/dashboard, got {resp.status}"
+              dash_payload = json.loads(resp.read().decode("utf-8"))
+              assert dash_payload.get("app", {}).get("version") == APP_VERSION
+              assert dash_payload.get("system_state", {}).get("app_version") == APP_VERSION
+          PY
+
+  build-native:
+    name: Build Native Digest (${{ matrix.platform }})
+    needs: verify
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+            platform_slug: linux-amd64
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            platform_slug: linux-arm64
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract OCI metadata for image labels
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY_IMAGE }}
+
+      - name: Build and push native platform image by digest
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=${{ env.REGISTRY_IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.platform_slug }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.platform_slug }}
+
+      - name: Export platform digest
+        env:
+          BUILD_DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/digests
+          test -n "${BUILD_DIGEST}"
+          touch "/tmp/digests/${BUILD_DIGEST#sha256:}"
+
+      - name: Upload digest artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.platform_slug }}
+          path: /tmp/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  merge-manifest:
+    name: Merge & Verify Multi-Arch GHCR Manifest
+    needs: build-native
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Download platform digests
+        uses: actions/download-artifact@v4
+        with:
+          path: /tmp/digests
+          pattern: digests-*
+          merge-multiple: true
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Generate GHCR tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY_IMAGE }}
+          flavor: latest=false
+          tags: |
+            type=raw,value=latest
+            type=sha,format=short
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+
+      - name: Create and push multi-arch manifest list
+        env:
+          META_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          digest_files=(/tmp/digests/*)
+          if [ "${#digest_files[@]}" -ne 2 ]; then
+            echo "Expected 2 platform digests in /tmp/digests, found ${#digest_files[@]}" >&2
+            exit 1
+          fi
+          tag_args=()
+          while IFS= read -r tag; do
+            if [ -n "${tag}" ]; then
+              tag_args+=(-t "${tag}")
+            fi
+          done <<< "${META_TAGS}"
+          if [ "${#tag_args[@]}" -eq 0 ]; then
+            echo "No image tags produced by metadata-action" >&2
+            exit 1
+          fi
+          digest_refs=()
+          for df in "${digest_files[@]}"; do
+            digest_refs+=("${REGISTRY_IMAGE}@sha256:$(basename "${df}")")
+          done
+          docker buildx imagetools create \
+            "${tag_args[@]}" \
+            --annotation "index:org.opencontainers.image.title=Ebenezer Money" \
+            --annotation "index:org.opencontainers.image.description=Free, self-hosted, local-first personal finance register, portfolio backtester & US retirement tax simulator" \
+            --annotation "index:org.opencontainers.image.url=https://ebenezermoney.com/" \
+            --annotation "index:org.opencontainers.image.source=https://github.com/ebenezermoneyllc/ebenezer" \
+            --annotation "index:org.opencontainers.image.vendor=Ebenezer Money LLC" \
+            --annotation "index:org.opencontainers.image.licenses=FSL-1.1-ALv2" \
+            "${digest_refs[@]}"
+
+      - name: Inspect merged manifest for linux/amd64 and linux/arm64
+        run: |
+          set -euo pipefail
+          manifest_out="$(docker buildx imagetools inspect "${REGISTRY_IMAGE}:latest")"
+          echo "${manifest_out}"
+          echo "${manifest_out}" | grep -Fq "linux/amd64"
+          echo "${manifest_out}" | grep -Fq "linux/arm64"

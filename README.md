@@ -4,7 +4,7 @@ I built Ebenezer Money because I got tired of choosing between cloud finance sub
 
 It is a free, local-first personal finance register, portfolio backtester, and U.S. retirement tax simulator written in Python and SQLite. Everything runs privately on hardware you own (`macOS`, `Windows`, `Linux`, or Docker — with optional remote access over Tailscale or home Wi-Fi) under the Fair Source [`FSL-1.1-ALv2`](LICENSE) license (converting each release to Apache 2.0 after two years) with no subscriptions and no cloud accounts.
 
-* **Release status & scope:** Public Beta (`v0.10.11`) · U.S. federal and 50-state (+ D.C.) tax rules in U.S. dollars (`USD`)
+* **Release status & scope:** Public Beta (`v0.11.0`) · U.S. federal and 50-state (+ D.C.) tax rules in U.S. dollars (`USD`)
 * **Verification:** `2,400+` automated tests — more lines of test code than app code, `90%+` overall and `95%+` tax & Bellman DP code test coverage
 * **Website & live interactive demo (no signup, 6 sample households):** https://ebenezermoney.com/ · https://ebenezermoney.com/demo/
 * **27 plain-English financial guides & architecture notes:** https://ebenezermoney.com/guides/ · https://ebenezermoney.com/architecture/
@@ -100,24 +100,23 @@ py -3 -m venv .venv
 
 `python -m ebenezer` binds strictly to `127.0.0.1:8080` by default (automatically picking a free local port if `8080` is busy) and opens your browser. Pass `--no-browser` for headless launches or `--port <port>` to choose a port. Your SQLite datafiles live in your OS application-data folder (`~/Library/Application Support/Ebenezer Money/files/*.db` on macOS, `%LOCALAPPDATA%\Ebenezer Money\files\*.db` on Windows, or `~/.ebenezer/files/*.db` on Linux) and are never stored inside the code folder.
 
-### Option C: Docker Compose (Home Server, NAS, Linux, macOS, Windows)
+### Option C: Docker Compose (Home Server, NAS, Portainer, Linux, macOS, Windows)
+
+Pre-built multi-architecture (`linux/amd64` and `linux/arm64`) images publish to `ghcr.io/ebenezermoneyllc/ebenezer:latest` (plus `:0.11.0` and `:0.11`), so you can start from a cloned repository or paste [`docker-compose.yml`](docker-compose.yml) straight into Portainer, Dockge, Unraid, Synology, or any empty folder (`compose.yaml`) without running `git clone`:
 
 ```bash
-mkdir -p ~/.ebenezer
-docker compose up -d --build
+# Start from a cloned repo (or save docker-compose.yml as compose.yaml in any folder)
+docker compose up -d
+
+# Print the initial browser access passcode (stored at 0600 inside ebenezer_data:/data/secrets.json)
+docker exec ebenezer python -m ebenezer --print-passcode
 
 # Inspect container logs or stop cleanly
 docker compose logs -f
 docker compose down
 ```
 
-If port `8080` is already busy on the host, run `PORT=8081 docker compose up -d --build`. If Docker fails pulling `python:3.12-slim` with `401 Unauthorized` from stale Docker Hub credentials, run `docker logout` and retry.
-
-`docker-compose.yml` mounts `~/.ebenezer:/data` on every OS as non-root user `ebenezer` (`UID 1000`). Because Docker bridge traffic arrives from a virtual IP, opening `http://127.0.0.1:8080` prompts for your local access passcode stored in `~/.ebenezer/secrets.json` (`0600`), which you can print with:
-
-```bash
-docker compose exec ebenezer python -c "from ebenezer.secrets_store import get_network_access_credentials_record; print(get_network_access_credentials_record()[0])"
-```
+`docker-compose.yml` binds `127.0.0.1:8080` on the host by default and persists `/data` in a portable named volume (`ebenezer_data:/data`) owned by non-root user `ebenezer` (`UID 1000`, `0700` permissions). On a headless home server, NAS, or Tailscale node, expose the port on your network or Tailscale IPv4 (`HOST=0.0.0.0 docker compose up -d` or `HOST=100.64.0.12 docker compose up -d`, or edit `ports:` in Portainer/Dockge); if port `8080` is busy, pass `PORT=8081 docker compose up -d`. Because Docker bridge traffic arrives from a virtual IP, opening `http://127.0.0.1:8080` prompts for the passcode printed by `--print-passcode` above. To compile local Python or JavaScript edits instead of pulling GHCR, uncomment `build: .` in `docker-compose.yml` and run `docker compose up -d --build` (or `docker build -t ebenezer:local .`).
 
 ---
 
@@ -130,11 +129,17 @@ Your SQLite household files (`files/*.db`) live in your OS application-data fold
 1. Download the latest ZIP from GitHub (`<> Code → Download ZIP` or **Releases**) and unzip it to replace your existing `ebenezer` folder (or into a new permanent folder).
 2. Open Terminal / PowerShell in that folder and re-run `python3 scripts/install_launcher.py --setup` (`py -3 scripts\install_launcher.py --setup` on Windows) to refresh `.venv` and update the desktop app icon.
 
+**If you run the pre-built GHCR Docker image:**
+
+```bash
+docker compose pull && docker compose up -d
+```
+
 **If you cloned with Git:**
 
 ```bash
 git pull
-.venv/bin/pip install --no-deps -r requirements.lock   # or: docker compose up -d --build
+.venv/bin/pip install --no-deps -r requirements.lock   # or, for local Docker builds: docker compose up -d --build
 ```
 
 Whenever a future release updates the SQLite schema, `init_database()` automatically creates an atomic `<datafile>.db.bak.<prior_version>` backup in your data folder before applying migrations. Click **Watch → Custom → Releases** on GitHub if you want notifications when new releases land.
@@ -166,7 +171,7 @@ If you clone or fork the repository to customize reports, bank CSV profiles, or 
 .venv/bin/python scripts/run_affected_tests.py --release
 ```
 
-Ebenezer Money is in **Public Beta (`v0.10.11`)** — please double-check numbers before acting on them, and if you spot a bank CSV/OFX edge case or a tax rule discrepancy, open a GitHub Issue with a sample or IRS/state citation (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
+Ebenezer Money is in **Public Beta (`v0.11.0`)** — please double-check numbers before acting on them, and if you spot a bank CSV/OFX edge case or a tax rule discrepancy, open a GitHub Issue with a sample or IRS/state citation (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
 
 ---
 

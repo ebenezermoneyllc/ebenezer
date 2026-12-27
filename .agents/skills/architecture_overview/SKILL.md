@@ -83,7 +83,7 @@ Ebenezer Money/
 ├── DESIGN.md                       # Architecture & product design specification (Decisions 1–16)
 ├── README.md / CHANGELOG.md / LICENSE / TRADEMARKS.md / SECURITY.md / CONTRIBUTING.md
 ├── pyproject.toml / requirements.lock / Dockerfile / .dockerignore / docker-compose.yml
-├── .github/                        # GitHub Actions CI (workflows/ci.yml) + ISSUE_TEMPLATE/* & pull_request_template.md
+├── .github/                        # GitHub Actions CI & GHCR multi-arch publish (workflows/ci.yml, docker-publish.yml) + templates
 ├── .agents/
 │   ├── AGENTS.md                   # Universal repository rules (< 15 KB) & RAAP exit invariant
 │   └── skills/*/SKILL.md           # Domain skills: architecture_overview, coding_standards, git_workflow,

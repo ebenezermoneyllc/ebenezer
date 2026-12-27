@@ -1381,6 +1381,11 @@ def select_affected_tests(
             continue
 
         if rel.startswith(".github/"):
+            if rel == ".github/workflows/docker-publish.yml":
+                _add_test(
+                    "tests/test_desktop_packaging_and_container_release.py",
+                    f"GHCR container workflow check: {rel}",
+                )
             _add_test("tests/test_license_compliance.py", f"GitHub governance/CI workflow check: {rel}")
             _add_test("tests/test_standalone_boundary.py", f"GitHub config boundary check: {rel}")
             continue

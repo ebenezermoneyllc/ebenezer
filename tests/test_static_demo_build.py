@@ -405,7 +405,10 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
         assert forbidden_decimal_cov not in home_html
         assert forbidden_decimal_cov not in arch_html
     assert "python3 -m venv .venv" in self_hosted_html
-    assert "docker compose up -d --build" in home_html
+    assert "docker compose up -d" in home_html
+    assert "docker compose up -d --build" not in home_html
+    assert "ghcr.io/ebenezermoneyllc/ebenezer:latest" in self_hosted_html
+    assert "--print-passcode" in self_hosted_html
     assert "/changelog/" not in home_html
     legacy_commercial_re = re.compile(r"\b(?:partnerships?|white-label|acquisition)\b", re.IGNORECASE)
     for page_name, page_src in (

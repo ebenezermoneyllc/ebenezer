@@ -6,6 +6,15 @@ I record notable user-facing changes for each public Ebenezer Money release in t
 
 ---
 
+## v0.11.0 — Multi-Arch GHCR Container Image, Named Volume Compose & CLI Passcode Helper
+
+* **Multi-Architecture GHCR Container Publishing & OCI Image Metadata ([`.github/workflows/docker-publish.yml`](.github/workflows/docker-publish.yml), [`Dockerfile`](Dockerfile))**: Publishes pre-built `linux/amd64` and native `linux/arm64` images to `ghcr.io/ebenezermoneyllc/ebenezer` (`:latest` and `:sha-<7char>` on runtime `main` pushes, plus `:0.11.0` and `:0.11` on SemVer release tags) gated by a live container `HEALTHCHECK`, `--print-passcode`, and `POST /api/auth/unlock` smoke test, and adds standard OpenContainers (`org.opencontainers.image.*`) labels to Stage 2 of [`Dockerfile`](Dockerfile).
+* **Standalone Copy-Paste `docker-compose.yml` & Portable Named Volume ([`docker-compose.yml`](docker-compose.yml), [`README.md`](README.md), [`docs/DEPLOYMENT_OPERATIONS.md`](docs/DEPLOYMENT_OPERATIONS.md), [`scripts/static_site_pages.py`](scripts/static_site_pages.py))**: Switches [`docker-compose.yml`](docker-compose.yml) to pull `ghcr.io/ebenezermoneyllc/ebenezer:latest` with a named `ebenezer_data:/data` volume (preventing non-root `UID 1000` host bind-mount permission errors on Linux, Portainer, Dockge, and NAS hosts) and documents `HOST=0.0.0.0` / `HOST=<tailscale-ipv4>` bindings alongside commented `build: .` instructions for local source builds.
+* **`python -m ebenezer --print-passcode` CLI Helper & Unlock Guidance ([`ebenezer/desktop.py`](ebenezer/desktop.py), [`ebenezer/network_access.py`](ebenezer/network_access.py), [`ebenezer/main.py`](ebenezer/main.py))**: Adds `--print-passcode` to print (and initialize if absent) the local/Docker network access passcode from `<data_dir>/secrets.json` without acquiring `ebenezer.lock` or writing secrets to logs, updating startup and browser unlock guidance to `docker exec ebenezer python -m ebenezer --print-passcode`.
+* **Upgrading Existing `0.10.x` Docker Bind-Mount Setups (`~/.ebenezer:/data`)**: Existing `0.10.x` Docker users whose SQLite datafiles live in a `~/.ebenezer:/data` host bind mount can either keep `volumes: - ~/.ebenezer:/data` in their local compose file or export an `ebenezer_backup_v1` JSON backup before switching to the `ebenezer_data` named volume and import it via **Settings → Data Files, Backups & Program Migration**.
+
+---
+
 ## v0.10.11 — Verification-First GitHub README & Unified Screenshot Showcase
 
 * **GitHub `README.md` Verification Proof & Unified 3-Screenshot Showcase ([`README.md`](README.md))**: Surfaces the `2,400+` automated test suite and `95%+` tax/Bellman DP coverage in the top repository summary, reunites all three clickable product screenshots (`Projections`, `Portfolio Backtester`, `Accounts & Register`) above `What It Covers`, clarifies optional Tailscale/home Wi-Fi remote access, and aligns the verification and `.agents/` customization section with `/about/`.

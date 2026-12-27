@@ -815,7 +815,7 @@ def render_passcode_unlock_html() -> str:
                     </div>
                 </div>
                 <p id="eb-unlock-help" class="eb-unlock-help">
-                    On the host computer running Ebenezer Money, open <strong>Settings → External Data Sources &amp; Update Schedule → Network Access &amp; Passcode</strong> to reveal or copy the passcode. Under Docker, read <code>network_auth.passcode</code> from <code>~/.ebenezer/secrets.json</code> (or run <code>docker compose exec ebenezer python -c "from ebenezer.secrets_store import get_network_access_credentials_record; print(get_network_access_credentials_record()[0])"</code>).
+                    On the host computer running Ebenezer Money, open <strong>Settings → External Data Sources &amp; Update Schedule → Network Access &amp; Passcode</strong> to reveal or copy the passcode. Under Docker, run <code>docker exec ebenezer python -m ebenezer --print-passcode</code> (or read <code>network_auth.passcode</code> from <code>~/.ebenezer/secrets.json</code> if using a host bind mount).
                 </p>
                 <div id="eb-unlock-error" class="eb-unlock-error" role="alert" aria-live="assertive" hidden></div>
                 <div class="eb-unlock-actions">
