@@ -374,6 +374,11 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     assert "Plotly" in home_html
     assert "Tailscale" in home_html
     assert "Tailscale" in self_hosted_html
+    assert "Docker, or Tailscale" not in home_html, "Tailscale is private remote access, not a runtime host"
+    assert "Tailscale Wi-Fi" not in home_html
+    assert "Docker, Tailscale)" not in compare_html
+    assert 'class="static-hero-preview"' not in home_html, "Keep #hero text/CTA-only with all 3 screenshots in #app-previews"
+    assert home_html.count('class="static-hero-preview-link') == 3
     assert "Time to Financial Independence" in home_html
     assert "Market &amp; Holdings Today" in home_html
     # Verify footer order: links -> educational disclosure -> copyright notice

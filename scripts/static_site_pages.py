@@ -728,23 +728,21 @@ def build_home_sections_html(
 
     return f"""    <section class="static-doc-card static-hero-card" id="hero">
       <h1>Free, Self-Hosted, Local-First Personal Finance &amp; US Retirement Tax Software</h1>
-      <p class="static-hero-lead">Ebenezer Money Public Beta (v{esc_ver}) combines a local account register, portfolio backtester, and US retirement tax simulator in one offline-capable Python and SQLite app — published free on GitHub under the Fair Source <strong>FSL-1.1-ALv2</strong> license (not a cloud SaaS rental, no subscription). Run it privately on macOS, Windows, Linux, Docker, or Tailscale, backed by <strong>{metrics["test_count"]:,} automated tests</strong> — more test code than app code, with <strong>{cov["dp_and_tax"]}</strong> coverage on Roth conversion and tax math — so you can verify every number and safely customize your own copy.</p>
+      <p class="static-hero-lead">Ebenezer Money Public Beta (v{esc_ver}) combines a local account register, portfolio backtester, and US retirement tax simulator in one offline-capable Python and SQLite app — published free on GitHub under the Fair Source <strong>FSL-1.1-ALv2</strong> license (not a cloud SaaS rental, no subscription). Run it privately on macOS, Windows, Linux, or Docker (with optional remote access over Tailscale or home Wi-Fi), backed by <strong>{metrics["test_count"]:,} automated tests</strong> — more test code than app code, with <strong>{cov["dp_and_tax"]}</strong> coverage on Roth conversion and tax math — so you can verify every number and safely customize your own copy.</p>
 {hero_actions_html}
-      <div class="static-hero-preview">
-        <a class="static-hero-preview-link" href="/demo/#projections">
-          <picture>
-            <source srcset="/static/screenshots/projections-cone.webp" type="image/webp">
-            <img src="/static/screenshots/projections-cone.png" alt="Ebenezer Money Projections tab showing a Time to Financial Independence accumulation projection cone crossing the Target FI threshold alongside a Monte Carlo years-to-FI distribution histogram" width="1320" height="710" fetchpriority="high" decoding="async">
-          </picture>
-          <div class="static-hero-preview-caption">
-            <span><strong>Time to Financial Independence &amp; Tax Projections</strong> — Accumulation cone, years-to-FI distribution, plus retirement Roth, ACA &amp; IRMAA modeling</span>
-            <span class="static-hero-preview-cta">Open Interactive Demo →</span>
-          </div>
-        </a>
-      </div>
     </section>
 
-    <section class="static-hero-secondary-grid" id="app-previews" aria-label="Additional application screenshots">
+    <section class="static-hero-secondary-grid" id="app-previews" aria-label="Application screenshots">
+      <a class="static-hero-preview-link static-hero-preview-primary" href="/demo/#projections">
+        <picture>
+          <source srcset="/static/screenshots/projections-cone.webp" type="image/webp">
+          <img src="/static/screenshots/projections-cone.png" alt="Ebenezer Money Projections tab showing a Time to Financial Independence accumulation projection cone crossing the Target FI threshold alongside a Monte Carlo years-to-FI distribution histogram" width="1320" height="710" fetchpriority="high" decoding="async">
+        </picture>
+        <div class="static-hero-preview-caption">
+          <span><strong>Time to Financial Independence &amp; Tax Projections</strong> — Accumulation cone, years-to-FI distribution, plus retirement Roth, ACA &amp; IRMAA modeling</span>
+          <span class="static-hero-preview-cta">Open Interactive Demo →</span>
+        </div>
+      </a>
       <a class="static-hero-preview-link" href="/demo/#portfolios">
         <picture>
           <source srcset="/static/screenshots/portfolios-backtest.webp" type="image/webp">
@@ -786,7 +784,7 @@ def build_home_sections_html(
       <article class="static-doc-stat-card">
         <span class="static-doc-stat-value">0</span>
         <span class="static-doc-stat-label">Cloud Lock-In</span>
-        <p class="static-doc-stat-detail">100% local SQLite files, Docker &amp; Tailscale ready, open JSON &amp; CSV exports.</p>
+        <p class="static-doc-stat-detail">100% local SQLite, Docker &amp; optional Tailscale access, open JSON &amp; CSV exports.</p>
       </article>
     </section>
 
@@ -872,7 +870,7 @@ def build_home_sections_html(
       <h3>Is Ebenezer Money free with no subscription or paid tiers?</h3>
       <p>Yes. Every release ships free on <a href="{esc_github}" target="_blank" rel="noopener noreferrer">GitHub</a> under the Fair Source <strong>FSL-1.1-ALv2</strong> license, converting automatically to <strong>Apache 2.0</strong> two years after release (while the {metrics["guide_count"]} written guides use <code>CC BY-NC-ND 4.0</code>; see <a href="/terms/">Terms &amp; License</a>).</p>
       <h3>Can I run it day-to-day without Git or an open terminal window?</h3>
-      <p>Yes. Download the ZIP or clone once, run the one-time setup command to add a native macOS, Windows, or Linux app icon, and click it anytime to open the 7-tab <strong>Plotly</strong> browser interface locally or over private <strong>Tailscale</strong> Wi-Fi (<a href="/self-hosted/">Self-Hosted Setup</a>).</p>
+      <p>Yes. Download the ZIP or clone once, run the one-time setup command to add a native macOS, Windows, or Linux app icon, and click it anytime to open the 7-tab <strong>Plotly</strong> browser interface locally, over home Wi-Fi, or remotely over <strong>Tailscale</strong> (<a href="/self-hosted/">Self-Hosted Setup</a>).</p>
       <h3>Which countries, currencies, and bank imports are supported?</h3>
       <p>Tax schedules model <strong>U.S. federal and 50-state (plus D.C.) rules in USD</strong>, fed by 6 strictly read-only importers — <code>CSV</code>/<code>TSV</code>, <code>OFX</code>/<code>QFX</code>, Quicken, Moneydance, and optional SimpleFIN Bridge — with zero cloud bank passwords stored (<a href="/retirement-tax-planner/">Retirement Tax Planner</a>).</p>
       <h3>What happens when future IRS tax brackets change or new releases ship?</h3>
@@ -908,7 +906,7 @@ def build_self_hosted_sections_html(
     </section>
 
     <section class="static-doc-card" id="deployment-modes">
-      <h2>Deployment Options: Native Desktop, Docker Compose &amp; Tailscale Private VPN</h2>
+      <h2>Deployment &amp; Remote Access: Native Desktop, Docker Compose &amp; Tailscale Private VPN</h2>
       <ul>
         <li><strong>Native Desktop App Launcher (macOS, Windows, Linux — Python 3.12+):</strong> Open Ebenezer Money day-to-day from a real native app icon (<code>/Applications/Ebenezer Money.app</code> on macOS, Start Menu and optional Desktop shortcut on Windows, or Applications menu on Linux) with optional quiet background start at login, no open terminal window, and zero Gatekeeper or SmartScreen warnings because the launcher is built locally on your computer. It runs directly against your cloned Git folder with one-click <strong>Restart Server</strong> and <strong>Stop Server</strong> right inside Settings.</li>
         <li><strong>Direct Command-Line Launch (Isolated <code>.venv</code>):</strong> Prefer running straight from a terminal? Clone <code>{esc_github}</code>, create an isolated <code>.venv</code> with <code>python3 -m venv .venv</code>, install pinned dependencies from <code>requirements.lock</code>, and run <code>.venv/bin/python -m ebenezer</code>. By default, Ebenezer Money binds strictly to <code>127.0.0.1</code> (loopback) with an OS single-instance lock and automatic free-port fallback.</li>
@@ -991,7 +989,7 @@ def build_compare_sections_html(
           <tbody>
             <tr>
               <th scope="row"><strong>Ebenezer Money (Public Beta)</strong></th>
-              <td data-label="Data Storage">Local SQLite (macOS, Windows, Linux, Docker, Tailscale)</td>
+              <td data-label="Data Storage">Local SQLite on macOS, Windows, Linux, or Docker (optional Tailscale/LAN remote access)</td>
               <td data-label="Pricing &amp; License">Free Fair Source (<code>FSL-1.1-ALv2</code> → Apache 2.0 after 2 yrs), no subscription</td>
               <td data-label="Source Access">Public GitHub Python &amp; JS repo + {metrics["test_count"]:,} automated tests</td>
               <td data-label="Primary Architectural Scope">Unified register (Quicken, Moneydance, OFX, CSV, SimpleFIN) + portfolio backtester + US tax &amp; Bellman DP simulator</td>
@@ -1181,7 +1179,7 @@ def build_architecture_sections_html(
 
     return f"""    <section class="static-doc-card" id="overview">
       <h1>Ebenezer Money Public Beta (v{esc_ver}) — Self-Hosted Architecture, Bellman DP &amp; Extensible Test Suite</h1>
-      <p>Ebenezer Money is a 100% self-contained, offline-capable, self-hosted and local-first Python and SQLite personal finance codebase published free on GitHub under <strong>FSL-1.1-ALv2</strong> (no subscription). Designed to be read, audited, tested, and extended across macOS, Windows, Linux, Docker, or a home server over Tailscale, it pairs a single-worker FastAPI + SQLite WAL household register with a decoupled, stateless 64-bit Python and NumPy simulation library (<code>ebenezer/finance/*</code>) and a zero-build vanilla JavaScript frontend.</p>
+      <p>Ebenezer Money is a 100% self-contained, offline-capable, self-hosted and local-first Python and SQLite personal finance codebase published free on GitHub under <strong>FSL-1.1-ALv2</strong> (no subscription). Designed to be read, audited, tested, and extended across macOS, Windows, Linux, Docker, or a home server accessed over Tailscale, it pairs a single-worker FastAPI + SQLite WAL household register with a decoupled, stateless 64-bit Python and NumPy simulation library (<code>ebenezer/finance/*</code>) and a zero-build vanilla JavaScript frontend.</p>
       <ul>
         <li><strong>Python Backend:</strong> {metrics["app_py_files"]} modules totaling {metrics["app_py_lines"]:,} lines (including {metrics["finance_py_files"]} modules / {metrics["finance_py_lines"]:,} lines in <code>ebenezer/finance/</code> and {metrics["db_py_files"]} modules / {metrics["db_py_lines"]:,} lines in <code>ebenezer/db/</code>).</li>
         <li><strong>Browser UI:</strong> {metrics["js_files"]} zero-build JavaScript modules ({metrics["js_lines"]:,} lines) plus a single token-driven stylesheet and vendored Plotly charts — zero Node build chain or npm bundler required.</li>
@@ -1547,7 +1545,7 @@ def build_static_demo_llms_txt(
                 f"> Free, self-hosted, local-first, offline-capable personal finance register, portfolio backtester, "
                 f"and US retirement tax scenario simulator (Public Beta v{APP_VERSION}) written "
                 f"in 64-bit Python and SQLite. Published on GitHub ({GITHUB_REPO_URL}) under the Fair Source FSL-1.1-ALv2 "
-                f"license (no subscription, converting each release to Apache 2.0 after 2 years) with Docker, Tailscale, "
+                f"license (no subscription, converting each release to Apache 2.0 after 2 years) with Docker, optional Tailscale remote access, "
                 f"and {release_metrics['test_count']:,} automated tests."
             ),
             "",

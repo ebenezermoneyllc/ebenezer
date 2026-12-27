@@ -6,6 +6,13 @@ I record notable user-facing changes for each public Ebenezer Money release in t
 
 ---
 
+## v0.10.10 — Unified Front-Door Screenshot Gallery & Tailscale Remote-Access Copy
+
+* **Unified 3-Screenshot Homepage Gallery ([`scripts/static_site_pages.py`](scripts/static_site_pages.py), [`ebenezer/static/css/styles.css`](ebenezer/static/css/styles.css))**: Moves the primary `Projections` screenshot out of the `#hero` text card into `#app-previews` above the 2-column `Portfolios` and `Accounts` previews so `#hero` stays a compact text-and-CTA front door and all three screenshots align to the full column width directly above `#stats-strip` without double borders.
+* **Accurate Tailscale Remote-Access Phrasing ([`scripts/static_site_pages.py`](scripts/static_site_pages.py))**: Clarifies across `/`, `/compare/`, `/self-hosted/`, `/architecture/`, and `llms.txt` that Ebenezer Money runs locally on `macOS`, `Windows`, `Linux`, or `Docker` with optional remote access over Tailscale or home Wi-Fi.
+
+---
+
 ## v0.10.9 — Static Site Consolidation, Edge Redirects & Front-Door Hierarchy
 
 * **Static Site Consolidation & Cloudflare Pages `301` Redirects ([`scripts/static_site_pages.py`](scripts/static_site_pages.py), [`scripts/build_static_demo.py`](scripts/build_static_demo.py))**: Folds Fair Source `FSL-1.1-ALv2` and AI customization details from `/source-available/` into `/architecture/`, folds concise dealbreaker Q&As from `/faq/` into `/` (`Quick Answers`), emits Cloudflare Pages `301` `_redirects` rules for retired `/source-available/` and `/faq/` URLs, and slims sticky navigation to 7 single-row primary links across static pages and `/demo/`.

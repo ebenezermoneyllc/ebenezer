@@ -1119,10 +1119,23 @@ def test_e2e_static_demo_zero_backend_all_tabs_viewports_and_readonly_guards(
                                 }
                                 return rows.length;
                             };
+                            const previewCards = previews
+                                ? Array.from(previews.querySelectorAll("a.static-hero-preview-link"))
+                                : [];
+                            const previewRects = previewCards.map((el) => el.getBoundingClientRect());
+                            const heroRect = hero ? hero.getBoundingClientRect() : null;
                             return {
-                                heroBottom: hero ? hero.getBoundingClientRect().bottom : -1,
+                                heroBottom: heroRect ? heroRect.bottom : -1,
+                                heroWidth: heroRect ? heroRect.width : -1,
+                                heroImgCount: hero ? hero.querySelectorAll("img").length : -1,
                                 previewsTop: previews ? previews.getBoundingClientRect().top : -1,
                                 previewsBottom: previews ? previews.getBoundingClientRect().bottom : -1,
+                                previewCount: previewCards.length,
+                                primaryWidth: previewRects[0] ? previewRects[0].width : -1,
+                                primaryBottom: previewRects[0] ? previewRects[0].bottom : -1,
+                                secondTop: previewRects[1] ? previewRects[1].top : -1,
+                                thirdTop: previewRects[2] ? previewRects[2].top : -1,
+                                previewRowCount: uniqueRows(previewRects.map((r) => Math.round(r.top))),
                                 statsTop: stats ? stats.getBoundingClientRect().top : -1,
                                 navLinkCount: navLinks.length,
                                 navRowCount: uniqueRows(navCenters),
@@ -1131,16 +1144,27 @@ def test_e2e_static_demo_zero_backend_all_tabs_viewports_and_readonly_guards(
                         })()"""
                     )
                     assert home_layout["navLinkCount"] == 7
+                    assert home_layout["heroImgCount"] == 0
+                    assert home_layout["previewCount"] == 3
+                    assert abs(home_layout["primaryWidth"] - home_layout["heroWidth"]) <= 1
                     assert home_layout["heroBottom"] <= home_layout["previewsTop"] + 1
                     assert home_layout["previewsBottom"] <= home_layout["statsTop"] + 1
                     if vp == DESKTOP_VIEWPORT:
                         assert home_layout["navRowCount"] == 1, (
                             f"Expected single-row desktop nav on /, got {home_layout}"
                         )
+                        assert home_layout["previewRowCount"] == 2, (
+                            f"Expected 1 full-width + 2 side-by-side desktop screenshots on /, got {home_layout}"
+                        )
+                        assert home_layout["primaryBottom"] <= home_layout["secondTop"] + 1
+                        assert abs(home_layout["secondTop"] - home_layout["thirdTop"]) <= 2
                         assert home_layout["statRowCount"] == 1, (
                             f"Expected 4x1 desktop #stats-strip on /, got {home_layout}"
                         )
                     else:
+                        assert home_layout["previewRowCount"] == 3, (
+                            f"Expected 3 stacked mobile screenshots on /, got {home_layout}"
+                        )
                         assert home_layout["statRowCount"] == 2, (
                             f"Expected compact 2x2 mobile #stats-strip on /, got {home_layout}"
                         )
