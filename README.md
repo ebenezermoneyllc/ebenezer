@@ -2,16 +2,20 @@
 
 I built Ebenezer Money because I got tired of choosing between cloud finance subscriptions that store my records on someone else's server and retirement spreadsheets that break once you add real tax cliffs.
 
-It is a free, local-first personal finance register, portfolio backtester, and U.S. retirement tax simulator written in Python and SQLite. Everything runs privately on hardware you own (`macOS`, `Windows`, `Linux`, Docker, or a home server over Tailscale) under the Fair Source [`FSL-1.1-ALv2`](LICENSE) license (converting each release to Apache 2.0 after two years) with no subscriptions and no cloud accounts.
+It is a free, local-first personal finance register, portfolio backtester, and U.S. retirement tax simulator written in Python and SQLite. Everything runs privately on hardware you own (`macOS`, `Windows`, `Linux`, or Docker — with optional remote access over Tailscale or home Wi-Fi) under the Fair Source [`FSL-1.1-ALv2`](LICENSE) license (converting each release to Apache 2.0 after two years) with no subscriptions and no cloud accounts.
 
-* **Release status & scope:** Public Beta (`v0.10.10`) · U.S. federal and 50-state (+ D.C.) tax rules in U.S. dollars (`USD`)
-* **Live interactive demo (no signup, 6 sample households):** https://ebenezermoney.com/demo/
-* **27 plain-English financial guides:** https://ebenezermoney.com/guides/
-* **Website & architecture notes:** https://ebenezermoney.com/architecture/
+* **Release status & scope:** Public Beta (`v0.10.11`) · U.S. federal and 50-state (+ D.C.) tax rules in U.S. dollars (`USD`)
+* **Verification:** `2,400+` automated tests — more lines of test code than app code, `90%+` overall and `95%+` tax & Bellman DP code test coverage
+* **Website & live interactive demo (no signup, 6 sample households):** https://ebenezermoney.com/ · https://ebenezermoney.com/demo/
+* **27 plain-English financial guides & architecture notes:** https://ebenezermoney.com/guides/ · https://ebenezermoney.com/architecture/
 
 > **Educational Software Only:** Ebenezer Money is strictly local, read-only software for personal household organization and mathematical scenario simulation. Neither Ebenezer Money LLC nor this software provides financial, investment, legal, or tax advice, trade execution, or funds transfer. Always consult a qualified CPA, tax attorney, or fiduciary advisor before executing investment trades, Roth conversions, Rule 72(t) elections, Social Security claims, or tax filings.
 
-![Ebenezer Money Time-to-FI & Projections tab](scripts/static_assets/screenshots/projections-cone.png)
+[![Ebenezer Money Time-to-FI & Projections tab](scripts/static_assets/screenshots/projections-cone.png)](https://ebenezermoney.com/demo/#projections)
+
+| [Portfolio Backtester](https://ebenezermoney.com/demo/#portfolios) | [Accounts & Register](https://ebenezermoney.com/demo/#accounts) |
+| :--- | :--- |
+| [![Portfolio Backtester](scripts/static_assets/screenshots/portfolios-backtest.png)](https://ebenezermoney.com/demo/#portfolios) | [![Accounts & Register](scripts/static_assets/screenshots/accounts-register.png)](https://ebenezermoney.com/demo/#accounts) |
 
 ---
 
@@ -22,10 +26,6 @@ Your checking, savings, credit card, loan, HSA, taxable brokerage, Traditional I
 From that same register, the app tracks actual investment returns (`TWR` and `XIRR`) across deposits and withdrawals, backtests Buy & Hold sleeves against Next-Day Open (`t + 1`) `MA` (50/200-Day Moving Average), `SMA` (Single Moving Average), and `MMA` (Multi-Moving Average) trend rules, and serves five built-in accounting and Capital Gains reports (`FIFO`, Specific-ID `LIFO` simulation, and `Average Cost`).
 
 Because the retirement planner reads straight from your register, you never re-type account totals into a browser form. It runs Time-to-FI Monte Carlo projection cones, Safe Withdrawal Rate tables, and a Two-Stage Bellman dynamic programming Roth conversion solver covering OBBBA federal and 50-state brackets, the $6,000 Senior Bonus, Schedule A SALT caps, pre-65 ACA healthcare cliffs, two-year Medicare IRMAA lookbacks, SECURE 2.0 RMDs, Rule 72(t) SEPP schedules, and 10-year Inherited IRAs.
-
-| Portfolio Backtester | Accounts & Register |
-| :--- | :--- |
-| ![Portfolio Backtester](scripts/static_assets/screenshots/portfolios-backtest.png) | ![Accounts & Register](scripts/static_assets/screenshots/accounts-register.png) |
 
 ---
 
@@ -149,9 +149,11 @@ Ebenezer Money writes rotating (`2 MiB × 3`), owner-only (`0600`) diagnostic lo
 
 ---
 
-## Testing & How It Is Built & Verified
+## Verification, Testing & Customizing Your Copy
 
-Install development and test tools (`pytest`, `pytest-xdist`, `autoflake`) constrained to `requirements.lock` and run the parallel multi-core test selector:
+I have been writing software for my own personal investments since the mid-1990s alongside decades in enterprise software engineering and data analytics. I design the architecture and domain rules directly — using frontier AI coding tools to accelerate implementation and review — and govern the Python, SQLite, and vanilla JavaScript stack with **2,400+ automated tests** (more lines of test code than application code, **90%+** overall code test coverage, and **95%+** coverage on the U.S. tax and Bellman dynamic programming Roth conversion engine), enforcing cent-exact split and paired-transfer conservation, IRS and 50-state bracket oracles, fuzz testing, and headless Chrome GUI suites.
+
+If you clone or fork the repository to customize reports, bank CSV profiles, or household tax scenarios (including with Claude Code, Cursor, Codex, or Antigravity), [`.agents/AGENTS.md`](.agents/AGENTS.md) and the domain guides under `.agents/skills/*/SKILL.md` document the project's SQLite concurrency, accounting precision, tax rules, and UI tokens. Install development tools constrained to `requirements.lock` and run the parallel multi-core test selector after any edit:
 
 ```bash
 # macOS / Linux (on Windows PowerShell, use .venv\Scripts\pip and .venv\Scripts\python)
@@ -164,11 +166,7 @@ Install development and test tools (`pytest`, `pytest-xdist`, `autoflake`) const
 .venv/bin/python scripts/run_affected_tests.py --release
 ```
 
-### How It Is Built & Verified
-
-I have been writing software for my own personal investments since the mid-1990s alongside decades in enterprise software engineering and data analytics. I use frontier AI coding tools extensively to accelerate implementation and review across Ebenezer Money's Python, SQLite, and vanilla JavaScript stack, while designing the architecture and domain rules myself and cross-checking core accounting, portfolio math, and the U.S. tax and Bellman dynamic programming Roth conversion solver against IRS publications, independent spreadsheet models, and 2,400+ automated tests (90%+ code test coverage).
-
-Ebenezer Money is in **Public Beta (`v0.10.10`)** — please double-check numbers before acting on them, and if you spot a bank CSV/OFX edge case or a tax rule discrepancy, open a GitHub Issue with a sample or IRS/state citation (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
+Ebenezer Money is in **Public Beta (`v0.10.11`)** — please double-check numbers before acting on them, and if you spot a bank CSV/OFX edge case or a tax rule discrepancy, open a GitHub Issue with a sample or IRS/state citation (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
 
 ---
 

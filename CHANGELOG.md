@@ -6,6 +6,12 @@ I record notable user-facing changes for each public Ebenezer Money release in t
 
 ---
 
+## v0.10.11 — Verification-First GitHub README & Unified Screenshot Showcase
+
+* **GitHub `README.md` Verification Proof & Unified 3-Screenshot Showcase ([`README.md`](README.md))**: Surfaces the `2,400+` automated test suite and `95%+` tax/Bellman DP coverage in the top repository summary, reunites all three clickable product screenshots (`Projections`, `Portfolio Backtester`, `Accounts & Register`) above `What It Covers`, clarifies optional Tailscale/home Wi-Fi remote access, and aligns the verification and `.agents/` customization section with `/about/`.
+
+---
+
 ## v0.10.10 — Unified Front-Door Screenshot Gallery & Tailscale Remote-Access Copy
 
 * **Unified 3-Screenshot Homepage Gallery ([`scripts/static_site_pages.py`](scripts/static_site_pages.py), [`ebenezer/static/css/styles.css`](ebenezer/static/css/styles.css))**: Moves the primary `Projections` screenshot out of the `#hero` text card into `#app-previews` above the 2-column `Portfolios` and `Accounts` previews so `#hero` stays a compact text-and-CTA front door and all three screenshots align to the full column width directly above `#stats-strip` without double borders.
