@@ -36,13 +36,12 @@ I follow this checklist whenever building, refactoring, or auditing `ebenezermon
    - In programmatic fallback trimmers, never split sentences on abbreviations (`U.S.`, `vs.`), never end on dangling stopwords (`of`, `to`, `for`, `and`, `the`), and strip any unclosed opening parenthesis (`(`). Always inspect every emitted title and description after changes.
 2. **Zero Title Keyword Cannibalization & Long-Tail Ownership**:
    - Assign **each core page one non-overlapping primary search cluster** in `<title>` and `<h1>` so sibling pages never compete for the same opening phrase:
-     * `/` — Local-first, self-hosted personal finance (brand + primary category)
-     * `/self-hosted/` — Self-hosted Docker, Tailscale, offline SQLite, SimpleFIN & OFX/QFX
-     * `/compare/` — Dated (`As of <Month Year>`) high-level architectural comparisons & migrations (Quicken, Moneydance, GnuCash, Boldin, ProjectionLab, Actual Budget, Firefly III, Beancount, hledger, Monarch, YNAB), keeping algorithmic contrasts vendor-neutral
-     * `/source-available/` — Free Fair Source (`FSL-1.1-ALv2` -> Apache 2.0 after 2 years) Python codebase on GitHub, AI coding guides (`.agents/AGENTS.md` for Claude Code, Cursor, Codex), declarative built-in reports, and `git pull` upgrades
+     * `/` — Local-first, self-hosted personal finance (brand + primary category, unified 3-screenshot showcase, proof strip, quick answers, and download)
+     * `/self-hosted/` — Self-hosted native desktop launcher, Docker, Tailscale, `git pull` upgrades, offline SQLite, SimpleFIN & OFX/QFX, and open exports
+     * `/compare/` — Dated (`As of <Month Year>`) high-level architectural comparisons & migrations (Quicken, Moneydance, GnuCash, Boldin, ProjectionLab, Actual Budget, Firefly III, Beancount, hledger, Monarch, YNAB, Bogleheads RPM), keeping algorithmic contrasts vendor-neutral
      * `/retirement-tax-planner/` — 2026 OBBBA retirement tax, Roth conversions, ACA 400% FPL cliff, 2-year Medicare IRMAA, Bellman DP, SECURE 2.0 RMDs, Rule 72(t) SEPP, 10-year Inherited IRAs, and local portfolio backtesting
-     * `/architecture/` — Python & SQLite architecture, 64-bit NumPy solver internals, GitHub Actions CI, and code test coverage matrix
-     * `/faq/` — Free Fair Source license, U.S. tax/USD scope, native desktop launcher, Docker, and `git pull` setup FAQ
+     * `/architecture/` — Python & SQLite architecture, 64-bit NumPy solver internals, GitHub Actions CI, code test coverage matrix, Fair Source (`FSL-1.1-ALv2` -> Apache 2.0 after 2 years) overview, `.agents/AGENTS.md` AI coding guides, and declarative built-in reports
+     * `/guides/` (+ 27 guides) — 4-track catalog and plain-English quantitative financial guides
      * `/demo/` — Zero-signup 6-household live interactive demo
    - Audit keyword presence across `<title>`, `<h1>`, and body copy quantitatively whenever adding or restructuring pages.
 
@@ -56,6 +55,8 @@ I follow this checklist whenever building, refactoring, or auditing `ebenezermon
    - Emit domain-scoped `X-Robots-Tag: noindex, nofollow` rules in `_headers` for `https://ebenezermoney.pages.dev/*` and `https://*.ebenezermoney.pages.dev/*`.
 3. **Keep Hydration Subresources Crawlable While Preventing Indexation**:
    - Never `Disallow: /api/` or `/scenarios/` in `robots.txt` while `/demo/` fetches them client-side; suppress JSON/ZIP artifacts from search results using `X-Robots-Tag: noindex` in `_headers` instead.
+4. **301 Edge Redirects for Consolidated Routes (`_redirects`)**:
+   - Whenever retiring or consolidating a previously published public route (such as `/source-available/` -> `/architecture/#ai-and-upgrades` and `/faq/` -> `/#quick-answers`), emit `301` rules in `dist/static_demo/_redirects` and remove the retired URLs from `sitemap.xml`, `llms.txt`, and internal `<a href>` links.
 
 ---
 
@@ -68,7 +69,7 @@ I follow this checklist whenever building, refactoring, or auditing `ebenezermon
    - Extract `FAQPage` JSON-LD strictly from genuine `<h3>` questions ending in `?`; mark instructional subheadings (such as OS install command blocks) as `<h4>` so non-questions never leak into `FAQPage` schema.
    - Point `Organization.logo` to the square `512×512` `icon-512.png` `ImageObject` (with `width` and `height`), not the `1200×630` social banner.
    - Populate `Article` / `TechArticle` JSON-LD with `wordCount`, `keywords` (from `guide.json`), `isAccessibleForFree`, `inLanguage`, `datePublished`, `dateModified`, `ImageObject` (`1200×630`), and `about` (`/#software`).
-   - Populate `SoftwareApplication` JSON-LD with `license` (`/terms/`), `codeRepository` (`https://github.com/ebenezermoneyllc/ebenezer`), `downloadUrl`, `softwareHelp` (`/faq/`), `isAccessibleForFree: True`, `inLanguage`, `featureList`, `keywords`, and `$0` `offers`.
+   - Populate `SoftwareApplication` JSON-LD with `license` (`/terms/`), `codeRepository` (`https://github.com/ebenezermoneyllc/ebenezer`), `downloadUrl`, `softwareHelp` (`/self-hosted/`), `isAccessibleForFree: True`, `inLanguage`, `featureList`, `keywords`, and `$0` `offers`.
 2. **Complete Open Graph, Twitter & Brand Share Cards**:
    - Emit `og:locale`, `og:image:width`, `og:image:height`, `og:image:alt`, `twitter:card`, `twitter:title`, `twitter:description`, `twitter:image`, and `<link rel="manifest">` across all static pages including `/demo/`.
    - Keep `og-image.png` (generated via `scripts/brand/layout.py` and `scripts/build_brand_assets.py`) communicating the concrete positioning hook (`Self-Hosted, Local-First Personal Finance` / `Free Fair Source Python & SQLite · No Subscription`).
@@ -94,8 +95,8 @@ I follow this checklist whenever building, refactoring, or auditing `ebenezermon
 
 ## 6. Public Marketing Copy, Audience Calibration & Footer Order
 
-1. **Audience-Calibrated Copy (`/` vs. `/architecture/` & `/source-available/`)**:
-   - Keep the homepage (`/`) clear and approachable for non-engineer households: emphasize outcomes and plain-English capabilities (`Python & SQLite`, `automated tests`, `built-in upgrader`) while keeping low-level engineering jargon (`64-bit Python`, `64-bit NumPy`, `SQLite WAL`, `FastAPI single-worker`, `AST selector`, raw Git branch names or config filenames) on `/architecture/` and `/source-available/`. Guard the boundary with automated assertions in `tests/test_static_demo_build.py`.
+1. **Audience-Calibrated Copy (`/` & `/retirement-tax-planner/` vs. `/architecture/`)**:
+   - Keep the homepage (`/`) and `/retirement-tax-planner/` clear and approachable for non-engineer households: emphasize outcomes and plain-English capabilities (`Python & SQLite`, `automated tests`) while keeping low-level engineering jargon (`64-bit Python`, `64-bit NumPy`, `SQLite WAL`, `FastAPI single-worker`, `AST selector`, raw Git branch names or config filenames) on `/architecture/`. Guard the boundary with automated assertions in `tests/test_static_demo_build.py`.
 2. **Unambiguous Public Metric Card Labels**:
    - Never use domain-colliding engineering labels on public stat cards (write **`Code Test Coverage`**, not `"Statement Coverage"` which reads like bank statements on a personal finance site).
 3. **Standard Footer Reading Order**:

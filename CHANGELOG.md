@@ -6,6 +6,13 @@ I record notable user-facing changes for each public Ebenezer Money release in t
 
 ---
 
+## v0.10.9 — Static Site Consolidation, Edge Redirects & Front-Door Hierarchy
+
+* **Static Site Consolidation & Cloudflare Pages `301` Redirects ([`scripts/static_site_pages.py`](scripts/static_site_pages.py), [`scripts/build_static_demo.py`](scripts/build_static_demo.py))**: Folds Fair Source `FSL-1.1-ALv2` and AI customization details from `/source-available/` into `/architecture/`, folds concise dealbreaker Q&As from `/faq/` into `/` (`Quick Answers`), emits Cloudflare Pages `301` `_redirects` rules for retired `/source-available/` and `/faq/` URLs, and slims sticky navigation to 7 single-row primary links across static pages and `/demo/`.
+* **Reunited 3-Screenshot Homepage Showcase & Typographic Hierarchy ([`ebenezer/static/css/styles.css`](ebenezer/static/css/styles.css), [`ebenezer/templates/index.html`](ebenezer/templates/index.html))**: Reunites the three homepage product screenshots directly above the four verified codebase proof cards, removes duplicate homepage overview cards, widens the sticky header container for single-row desktop navigation, scales front-door hero typography with `text-wrap: balance`, and formats mobile proof cards as a compact `2×2` grid.
+
+---
+
 ## v0.10.8 — Verification-First Static Showcase & About Page Proof
 
 * **Verification-First Homepage Hero, Elevated Proof Cards & SERP Descriptions ([`scripts/static_site_pages.py`](scripts/static_site_pages.py), [`scripts/build_static_demo.py`](scripts/build_static_demo.py))**: Leads the homepage hero overview with the live automated test count and `95%+` Roth conversion and tax engine coverage, elevates the four verified codebase proof cards directly beneath the hero card above secondary screenshots, and highlights `2,400+` automated tests and `95%+` tax test coverage across `/`, `/source-available/`, and `/retirement-tax-planner/` meta descriptions while keeping `<title>` and `<h1>` search clusters unchanged.

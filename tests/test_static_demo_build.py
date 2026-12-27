@@ -9,8 +9,8 @@ Verifies:
   3. Zero inline executable `<script>` blocks, W3C-valid `<meta http-equiv="Content-Security-Policy">`,
      `_headers` `STRICT_CONTENT_SECURITY_POLICY`, `runtime_config.mode == "static_demo"`, embedded
      `legal_pages`, exact banner copy, links to `/` and `mailto:support@ebenezermoney.com`, and zero
-     banned terms/jargon/LaTeX/upstream branding across `index.html`, `/faq/index.html`, and
-     `/changelog/index.html`.
+     banned terms/jargon/LaTeX/upstream branding across `index.html`, `/self-hosted/index.html`, and
+     `/architecture/index.html`.
   4. Complete pre-rendered static JSON & CSV fixture tree and `$0.01`-exact independent register
      cash-balance parity against `api/backup/export.json`.
 """
@@ -51,9 +51,9 @@ from scripts.static_site_pages import (
     GITHUB_DISCUSSIONS_URL,
     GITHUB_REPO_URL,
     build_architecture_sections_html,
-    build_faq_sections_html,
     build_guides_rss_xml,
     build_home_sections_html,
+    build_static_demo_redirects_txt,
     render_static_doc_page_html,
 )
 from ebenezer.db.backup_validators import parse_strict_json_str
@@ -268,16 +268,22 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     disclaimer_html = (bundle_dir / "disclaimer" / "index.html").read_text(encoding="utf-8")
     self_hosted_html = (bundle_dir / "self-hosted" / "index.html").read_text(encoding="utf-8")
     compare_html = (bundle_dir / "compare" / "index.html").read_text(encoding="utf-8")
-    source_avail_html = (bundle_dir / "source-available" / "index.html").read_text(encoding="utf-8")
     retirement_tax_html = (bundle_dir / "retirement-tax-planner" / "index.html").read_text(encoding="utf-8")
     demo_html = (bundle_dir / "demo" / "index.html").read_text(encoding="utf-8")
     guides_index_html = (bundle_dir / "guides" / "index.html").read_text(encoding="utf-8")
     arch_html = (bundle_dir / "architecture" / "index.html").read_text(encoding="utf-8")
-    faq_html = (bundle_dir / "faq" / "index.html").read_text(encoding="utf-8")
     not_found_html = (bundle_dir / "404.html").read_text(encoding="utf-8")
+    redirects_txt = (bundle_dir / "_redirects").read_text(encoding="utf-8")
     llms_txt = (bundle_dir / "llms.txt").read_text(encoding="utf-8")
     rss_xml = (bundle_dir / "guides" / "feed.xml").read_text(encoding="utf-8")
     assert not (bundle_dir / "changelog").exists(), "Redundant /changelog/ page should not be emitted"
+    assert not (bundle_dir / "source-available").exists(), "Retired /source-available/ page should redirect via _redirects"
+    assert not (bundle_dir / "faq").exists(), "Retired /faq/ page should redirect via _redirects"
+    assert redirects_txt == build_static_demo_redirects_txt()
+    assert "/source-available /architecture/#ai-and-upgrades 301" in redirects_txt
+    assert "/source-available/ /architecture/#ai-and-upgrades 301" in redirects_txt
+    assert "/faq /#quick-answers 301" in redirects_txt
+    assert "/faq/ /#quick-answers 301" in redirects_txt
     assert len(demo_html.encode("utf-8")) < 512_000, (
         f"/demo/index.html must stay well under Googlebot's 2 MB HTML cutoff, got {len(demo_html.encode('utf-8')):,} bytes"
     )
@@ -289,7 +295,6 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     for core_llms_url in (
         "https://ebenezermoney.com/self-hosted/",
         "https://ebenezermoney.com/compare/",
-        "https://ebenezermoney.com/source-available/",
         "https://ebenezermoney.com/retirement-tax-planner/",
         "https://ebenezermoney.com/architecture/",
         "https://ebenezermoney.com/guides/feed.xml",
@@ -297,6 +302,8 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
         "https://ebenezermoney.com/privacy/",
     ):
         assert core_llms_url in llms_txt
+    assert "https://ebenezermoney.com/source-available/" not in llms_txt
+    assert "https://ebenezermoney.com/faq/" not in llms_txt
     for g_meta in list_guides():
         assert f"https://ebenezermoney.com/guides/{g_meta['slug']}/" in llms_txt, (
             f"Missing guide {g_meta['slug']} in llms.txt"
@@ -329,17 +336,15 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     assert 'href="/demo/"' in home_html
     assert 'href="/guides/"' in home_html
     assert f'href="{GITHUB_REPO_URL}"' in home_html
-    assert f'href="{GITHUB_REPO_URL}"' in faq_html
     assert "ebenezer-preflight.zip" not in home_html
-    assert "ebenezer-preflight.zip" not in faq_html
     assert 'href="/guides/why-spreadsheets-fail-at-roth-conversions/"' in home_html
     assert 'href="/guides/why-spreadsheets-fail-at-roth-conversions/"' in arch_html
-    assert 'href="/guides/why-spreadsheets-fail-at-roth-conversions/"' in faq_html
     assert "/demo/#guides/why-spreadsheets-fail-at-roth-conversions" not in home_html
     assert "not a cloud SaaS" in home_html
     assert "Public Beta" in home_html
     assert "Python" in home_html
     assert "64-bit Python" not in home_html, "Reserve 64-bit Python detail for /architecture/"
+    assert "64-bit Python" not in retirement_tax_html, "Reserve 64-bit Python detail for /architecture/"
     assert "64-bit Python" in arch_html, "Keep 64-bit Python detail on /architecture/"
     assert "NumPy" in arch_html
     assert "SQLite" in home_html
@@ -368,7 +373,7 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     assert "Bellman" in home_html
     assert "Plotly" in home_html
     assert "Tailscale" in home_html
-    assert "Tailscale" in faq_html
+    assert "Tailscale" in self_hosted_html
     assert "Time to Financial Independence" in home_html
     assert "Market &amp; Holdings Today" in home_html
     # Verify footer order: links -> educational disclosure -> copyright notice
@@ -379,15 +384,13 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     ), "Footer order must be links -> disclosure -> copyright"
     assert '<a class="brand-block brand-home-link" href="/">' in home_html
     assert '<a class="brand-block brand-home-link" href="/">' in arch_html
-    assert '<a class="brand-block brand-home-link" href="/">' in faq_html
     assert '<a class="brand-block brand-home-link" href="/">' in guides_index_html
     assert '<a class="brand-block brand-home-link" href="/">' in demo_html
     assert "ebenezer/custom" not in home_html
     assert "FSL-1.1-ALv2" in home_html and "Apache 2.0" in home_html
-    assert "FSL-1.1-ALv2" in faq_html and "Apache License, Version 2.0" in faq_html
+    assert "FSL-1.1-ALv2" in arch_html and "Apache License, Version 2.0" in arch_html
     assert f"{metrics['test_count']:,}" in home_html
     assert f"{metrics['test_count']:,}" in arch_html
-    assert f"{metrics['test_count']:,}" in faq_html
     assert VERIFIED_COVERAGE_TIERS["overall"] in home_html
     assert VERIFIED_COVERAGE_TIERS["finance"] in home_html
     assert VERIFIED_COVERAGE_TIERS["dp_and_tax"] in home_html
@@ -396,9 +399,8 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     for forbidden_decimal_cov in ("90.4%", "93.5%", "96.6%", "95.6%", "90.1%", "89.7%", "87.3%"):
         assert forbidden_decimal_cov not in home_html
         assert forbidden_decimal_cov not in arch_html
-        assert forbidden_decimal_cov not in faq_html
-    assert "python3 -m venv .venv" in faq_html
-    assert "docker compose up -d --build" in faq_html
+    assert "python3 -m venv .venv" in self_hosted_html
+    assert "docker compose up -d --build" in home_html
     assert "/changelog/" not in home_html
     legacy_commercial_re = re.compile(r"\b(?:partnerships?|white-label|acquisition)\b", re.IGNORECASE)
     for page_name, page_src in (
@@ -409,10 +411,8 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
         ("disclaimer/index.html", disclaimer_html),
         ("self-hosted/index.html", self_hosted_html),
         ("compare/index.html", compare_html),
-        ("source-available/index.html", source_avail_html),
         ("retirement-tax-planner/index.html", retirement_tax_html),
         ("architecture/index.html", arch_html),
-        ("faq/index.html", faq_html),
         ("guides/index.html", guides_index_html),
         ("404.html", not_found_html),
     ):
@@ -449,12 +449,10 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
         ("disclaimer/index.html", disclaimer_html, False),
         ("self-hosted/index.html", self_hosted_html, False),
         ("compare/index.html", compare_html, False),
-        ("source-available/index.html", source_avail_html, False),
         ("retirement-tax-planner/index.html", retirement_tax_html, False),
         ("demo/index.html", demo_html, True),
         ("guides/index.html", guides_index_html, False),
         ("architecture/index.html", arch_html, False),
-        ("faq/index.html", faq_html, False),
     ):
         csp_parser = _VisibleTextAndControlExtractor()
         csp_parser.feed(html_doc)
@@ -522,7 +520,7 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
             assert sw_node["offers"]["url"] == GITHUB_REPO_URL
             assert sw_node["offers"]["availability"] == "https://schema.org/InStock"
             assert sw_node["license"] == "https://ebenezermoney.com/terms/"
-            assert sw_node["softwareHelp"] == "https://ebenezermoney.com/faq/"
+            assert sw_node["softwareHelp"] == "https://ebenezermoney.com/self-hosted/"
             assert isinstance(sw_node.get("featureList"), list) and len(sw_node["featureList"]) >= 5
             assert "self-hosted" in str(sw_node.get("keywords") or "").lower()
             assert '<h1 class="brand-title">' not in html_doc
@@ -551,13 +549,6 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
             assert len(re.findall(r"<h1\b", html_doc)) == 1
             for kw in ("quicken", "moneydance", "gnucash", "boldin", "projectionlab", "actual budget", "firefly iii", "beancount"):
                 assert kw in html_doc.lower(), f"Missing competitor comparison term {kw!r} on /compare/"
-        elif label == "source-available/index.html":
-            assert "WebPage" in ld_types and "BreadcrumbList" in ld_types
-            assert "source-available" in unescaped_title.lower()
-            assert '<h1 class="brand-title">' not in html_doc
-            assert len(re.findall(r"<h1\b", html_doc)) == 1
-            for kw in ("fsl-1.1-alv2", "apache", "claude code", "cursor", ".agents/agents.md", "git pull"):
-                assert kw in html_doc.lower(), f"Missing long-tail term {kw!r} on /source-available/"
         elif label == "retirement-tax-planner/index.html":
             assert "WebPage" in ld_types and "BreadcrumbList" in ld_types
             assert "roth conversion" in unescaped_title.lower()
@@ -565,18 +556,6 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
             assert len(re.findall(r"<h1\b", html_doc)) == 1
             for kw in ("obbba", "senior bonus", "aca", "irmaa", "bellman", "72(t)", "inherited ira", "wash-sale", "sankey"):
                 assert kw in html_doc.lower(), f"Missing tax/backtester term {kw!r} on /retirement-tax-planner/"
-        elif label == "faq/index.html":
-            assert "FAQPage" in ld_types and "BreadcrumbList" in ld_types
-            faq_node = next(node for node in ld_graph if isinstance(node, dict) and node.get("@type") == "FAQPage")
-            faq_entities = faq_node.get("mainEntity") or []
-            assert len(faq_entities) >= 14
-            for q_obj in faq_entities:
-                q_name = str(q_obj.get("name") or "")
-                assert q_name.endswith("?"), f"Non-question leaked into FAQPage JSON-LD: {q_name!r}"
-            assert '<h1 class="brand-title">' not in html_doc
-            assert len(re.findall(r"<h1\b", html_doc)) == 1
-            for kw in ("self-hosted", "no subscription", "offline", "extensible", "boldin", "projectionlab"):
-                assert kw in html_doc.lower(), f"Missing long-tail term {kw!r} on /faq/"
         elif label == "architecture/index.html":
             assert "TechArticle" in ld_types and "BreadcrumbList" in ld_types
             tech_node = next(node for node in ld_graph if isinstance(node, dict) and node.get("@type") == "TechArticle")
@@ -584,7 +563,19 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
             assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", str(tech_node.get("dateModified") or ""))
             assert '<h1 class="brand-title">' not in html_doc
             assert len(re.findall(r"<h1\b", html_doc)) == 1
-            for kw in ("self-hosted", "no subscription", "offline", "extensible"):
+            for kw in (
+                "self-hosted",
+                "no subscription",
+                "offline",
+                "extensible",
+                "fsl-1.1-alv2",
+                "apache",
+                "cc by-nc-nd 4.0",
+                "claude code",
+                "cursor",
+                ".agents/agents.md",
+                "git pull",
+            ):
                 assert kw in html_doc.lower(), f"Missing long-tail term {kw!r} on /architecture/"
         elif label == "guides/index.html":
             assert "CollectionPage" in ld_types and "BreadcrumbList" in ld_types
@@ -618,7 +609,8 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     assert 'id="static-demo-banner"' in demo_html
     assert demo_html.index('id="static-demo-banner"') < demo_html.index('<header class="app-bar">')
     assert "/architecture/" in idx_parser.hrefs
-    assert "/faq/" in idx_parser.hrefs
+    assert "/faq/" not in idx_parser.hrefs
+    assert "/source-available/" not in idx_parser.hrefs
     assert "docs.google.com/forms" not in demo_html
     assert "/changelog/" not in idx_parser.hrefs
     assert f"mailto:{SUPPORT_EMAIL}" not in idx_parser.hrefs
@@ -634,11 +626,9 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
         ("disclaimer/index.html", disclaimer_html),
         ("self-hosted/index.html", self_hosted_html),
         ("compare/index.html", compare_html),
-        ("source-available/index.html", source_avail_html),
         ("retirement-tax-planner/index.html", retirement_tax_html),
         ("guides/index.html", guides_index_html),
         ("architecture/index.html", arch_html),
-        ("faq/index.html", faq_html),
     ):
         assert doc_html.index('id="static-demo-banner"') < doc_html.index('<header class="static-doc-header">'), (
             f"#static-demo-banner must render above <header class='static-doc-header'> in {doc_label}"
@@ -672,29 +662,24 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     home_nav_match = expected_site_nav_re.search(home_html)
     assert home_nav_match is not None, "Missing static-doc-nav on index.html"
     canonical_nav_norm = re.sub(r'\s+aria-current="page"', "", home_nav_match.group(1)).strip()
-    assert canonical_nav_norm.count("<a ") == 10
+    assert canonical_nav_norm.count("<a ") == 7
     for expected_href in (
-        'href="/"',
         'href="/demo/"',
         'href="/self-hosted/"',
-        'href="/compare/"',
-        'href="/source-available/"',
         'href="/retirement-tax-planner/"',
-        'href="/architecture/"',
+        'href="/compare/"',
         'href="/guides/"',
-        'href="/faq/"',
+        'href="/architecture/"',
         f'href="{GITHUB_REPO_URL}"',
     ):
         assert expected_href in canonical_nav_norm, f"Missing {expected_href} in canonical site nav"
     for demo_expected_href in (
         "/",
         "/self-hosted/",
-        "/compare/",
-        "/source-available/",
         "/retirement-tax-planner/",
-        "/architecture/",
+        "/compare/",
         "/guides/",
-        "/faq/",
+        "/architecture/",
         GITHUB_REPO_URL,
     ):
         assert demo_expected_href in idx_parser.target_hrefs, (
@@ -710,11 +695,9 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
         ("disclaimer/index.html", disclaimer_html),
         ("self-hosted/index.html", self_hosted_html),
         ("compare/index.html", compare_html),
-        ("source-available/index.html", source_avail_html),
         ("retirement-tax-planner/index.html", retirement_tax_html),
         ("guides/index.html", guides_index_html),
         ("architecture/index.html", arch_html),
-        ("faq/index.html", faq_html),
         ("404.html", not_found_html),
     ):
         if page_label != "static-demo-banner":
@@ -753,13 +736,12 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
 
     ordered_home_ids = (
         "hero",
-        "stats-strip",
         "app-previews",
+        "stats-strip",
         "why-source",
         "dp-spotlight",
-        "ai-customization",
         "case-studies",
-        "whats-included",
+        "quick-answers",
         "get-started",
     )
     home_id_positions = []
@@ -770,6 +752,8 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     assert home_id_positions == sorted(home_id_positions), (
         f"Unexpected section order on home page /: {list(zip(ordered_home_ids, home_id_positions))}"
     )
+    assert 'id="ai-customization"' not in home_html
+    assert 'id="whats-included"' not in home_html
     hero_parser = _VisibleTextAndControlExtractor(target_id="hero")
     hero_parser.feed(home_html)
     hero_prose = " ".join("".join(hero_parser.target_text_parts).split())
@@ -780,7 +764,7 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
 
     for meta_label, meta_src, expected_snippet in (
         ("index.html", home_html, "2,400+ automated tests"),
-        ("source-available/index.html", source_avail_html, "2,400+ automated tests"),
+        ("architecture/index.html", arch_html, f"{metrics['test_count']:,} automated tests"),
         (
             "retirement-tax-planner/index.html",
             retirement_tax_html,
@@ -799,13 +783,11 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     assert 'id="feedback-poll"' not in home_html
     assert "Share Your Feedback" not in home_html
     assert "50% off early-supporter discount code" not in home_html
-    assert "50% off early-supporter discount code" not in faq_html
-    for faq_id in ("pricing-and-license", "preflight", "ai-and-upgrades", "privacy-and-methodology"):
-        assert f'id="{faq_id}"' in faq_html, f"Missing #{faq_id} on /faq/"
-    for arch_id in ("overview", "dp-simulator", "verification", "ai-and-upgrades", "core-subsystems"):
+    for arch_id in ("overview", "dp-simulator", "verification", "ai-and-upgrades"):
         assert f'id="{arch_id}"' in arch_html, f"Missing #{arch_id} on /architecture/"
+    assert 'id="core-subsystems"' not in arch_html, "Redundant #core-subsystems re-list should be omitted from /architecture/"
     assert 'id="case-studies"' not in arch_html, "Duplicate #case-studies section should be omitted from /architecture/"
-    assert ".dmg" not in home_html and ".dmg" not in faq_html and ".dmg" not in arch_html
+    assert ".dmg" not in home_html and ".dmg" not in arch_html
     assert not re.search(r"ebenezer\s+llc|ebenezer\.com|support@ebenezer\.com", demo_html, re.IGNORECASE), (
         "Unregistered LLC/domain/email leaked into demo/index.html"
     )
@@ -851,9 +833,9 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     assert "ebenezer_backup_v1" in exit_prompt
     assert "Account_Type" in exit_prompt and "Transfer_Account" in exit_prompt
 
-    assert "files/*.db" in faq_html
-    assert "transactions.csv" in faq_html and "positions.csv" in faq_html
-    assert "ebenezer_backup_v1" in faq_html and "zero-data" in faq_html
+    assert "files/*.db" in self_hosted_html
+    assert "transactions.csv" in self_hosted_html and "positions.csv" in self_hosted_html
+    assert "ebenezer_backup_v1" in self_hosted_html and "zero-data" in self_hosted_html
 
     viz_cfg = parse_strict_json_str((bundle_dir / "api" / "viz-config.json").read_text(encoding="utf-8"))
     assert "semantic" in viz_cfg and "wealth_cone" in viz_cfg and "charts" in viz_cfg
@@ -1078,7 +1060,7 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
 
     # Bundle-wide zero-leak & GitHub-routing gate across ALL rendered HTML pages and text assets.
     html_pages = sorted(bundle_dir.rglob("*.html"))
-    assert len(html_pages) >= 40
+    assert len(html_pages) == 12 + len(expected_guides)
     for html_path in html_pages:
         rel_html = html_path.relative_to(bundle_dir).as_posix()
         html_src = html_path.read_text(encoding="utf-8")
@@ -1091,6 +1073,8 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
         assert "ebenezer/custom" not in html_src, f"Removed custom folder leaked into {rel_html}"
         assert "upgrade_from_zip" not in html_src, f"Removed zip upgrader leaked into {rel_html}"
         assert GITHUB_REPO_URL in html_src, f"Missing GitHub repository link in {rel_html}"
+        assert 'href="/source-available/' not in html_src, f"Retired /source-available/ link found in {rel_html}"
+        assert 'href="/faq/' not in html_src, f"Retired /faq/ link found in {rel_html}"
         if rel_html != "demo/index.html":
             assert GITHUB_DISCUSSIONS_URL in html_src, f"Missing GitHub Discussions link in {rel_html}"
 
@@ -1190,8 +1174,7 @@ def test_github_cta_rendering_and_local_vs_demo_template_parity(
     ]
     home_sections = build_home_sections_html(sample_meta, release_metrics=release_metrics)
     arch_sections = build_architecture_sections_html(sample_meta, release_metrics=release_metrics)
-    faq_sections = build_faq_sections_html(release_metrics=release_metrics)
-    for sec_html in (home_sections, arch_sections, faq_sections):
+    for sec_html in (home_sections, arch_sections):
         assert f'href="{GITHUB_REPO_URL}"' in sec_html
         assert "downloads.ebenezermoney.com" not in sec_html
         assert "eb-checkout-paused-dialog" not in sec_html

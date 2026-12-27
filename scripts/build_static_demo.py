@@ -20,7 +20,7 @@ Local Build, Static Preview & Test Commands:
        .venv/bin/python scripts/build_static_demo.py --preset-mode minimal --output-dir /tmp/wc_demo --no-clean
 
 3. Serve `dist/static_demo/` locally with zero backend via Python's stdlib static HTTP
-   server and browse `/`, `/demo/`, `/guides/`, `/architecture/`, `/faq/`, and `/demo/#about`:
+   server and browse `/`, `/demo/`, `/self-hosted/`, `/guides/`, `/architecture/`, and `/demo/#about`:
        .venv/bin/python -m http.server 8090 --bind 127.0.0.1 --directory dist/static_demo
    Then open http://127.0.0.1:8090/ in your browser.
 
@@ -67,7 +67,6 @@ from scripts.static_site_pages import (
     build_compare_sections_html,
     build_concise_meta_description,
     build_concise_seo_title,
-    build_faq_sections_html,
     build_guide_article_sections_html,
     build_guides_index_sections_html,
     build_guides_rss_xml,
@@ -76,10 +75,9 @@ from scripts.static_site_pages import (
     build_org_and_author_nodes,
     build_retirement_tax_sections_html,
     build_self_hosted_sections_html,
-    build_source_available_sections_html,
     build_static_demo_llms_txt,
+    build_static_demo_redirects_txt,
     build_static_demo_robots_txt,
-    extract_faq_qa_pairs,
     render_static_doc_page_html,
     sanitize_static_showcase_legal_doc,
     serialize_json_ld,
@@ -1310,6 +1308,7 @@ def build_static_demo(
                 "  X-Robots-Tag: noindex\n"
             )
             _write_text_file(resolved_output / "_headers", headers_content)
+            _write_text_file(resolved_output / "_redirects", build_static_demo_redirects_txt())
 
             release_metrics = collect_release_metrics(repo_root=REPO_ROOT)
 
@@ -1357,11 +1356,9 @@ def build_static_demo(
             for _m_route in (
                 "/self-hosted/",
                 "/compare/",
-                "/source-available/",
                 "/retirement-tax-planner/",
                 "/guides/",
                 "/architecture/",
-                "/faq/",
             ):
                 route_lastmod_iso[_m_route] = route_lastmod_iso["/"]
 
@@ -1450,7 +1447,7 @@ def build_static_demo(
                         "license": f"{effective_origin}/terms/",
                         "codeRepository": GITHUB_REPO_URL,
                         "downloadUrl": GITHUB_REPO_URL,
-                        "softwareHelp": f"{effective_origin}/faq/",
+                        "softwareHelp": f"{effective_origin}/self-hosted/",
                         "url": f"{effective_origin}/",
                         "image": og_image_object,
                         "description": home_desc,
@@ -1680,48 +1677,6 @@ def build_static_demo(
             )
             _write_text_file(resolved_output / "compare" / "index.html", compare_html)
 
-            source_avail_desc = (
-                "Free Fair Source (FSL-1.1-ALv2) Python & SQLite personal finance code on GitHub, "
-                "backed by 2,400+ automated tests for safe AI or Git customization."
-            )
-            source_avail_crumbs = [("Home", "/"), ("Source-Available", "/source-available/")]
-            source_avail_json_ld: Dict[str, Any] = {
-                "@context": "https://schema.org",
-                "@graph": [
-                    *org_author_nodes,
-                    {
-                        "@type": "WebPage",
-                        "@id": f"{effective_origin}/source-available/#webpage",
-                        "name": f"Source-Available Fair Source Python Code — {APP_NAME}",
-                        "url": f"{effective_origin}/source-available/",
-                        "description": source_avail_desc,
-                        "inLanguage": "en-US",
-                        "datePublished": marketing_pub_dt_iso,
-                        "dateModified": marketing_mod_dt_iso,
-                        "about": {"@id": f"{effective_origin}/#software"},
-                        "author": {"@id": f"{effective_origin}/#author"},
-                        "publisher": {"@id": f"{effective_origin}/#organization"},
-                    },
-                    build_breadcrumb_node(effective_origin, source_avail_crumbs),
-                ],
-            }
-            source_avail_html = render_static_doc_page_html(
-                page_title="Source-Available Fair Source Python Code",
-                page_description=source_avail_desc,
-                current_page="source_available",
-                body_sections_html=build_source_available_sections_html(
-                    release_metrics=release_metrics,
-                ),
-                viz_css_vars=viz_css,
-                theme_color=theme_color,
-                csp_meta=csp_meta,
-                site_url=clean_site_url,
-                canonical_path="/source-available/",
-                json_ld_payload=source_avail_json_ld,
-                breadcrumbs=source_avail_crumbs,
-            )
-            _write_text_file(resolved_output / "source-available" / "index.html", source_avail_html)
-
             retirement_tax_desc = (
                 f"Local US retirement tax & Roth conversion simulator ({VERIFIED_COVERAGE_TIERS['dp_and_tax']} test coverage): "
                 "OBBBA brackets, ACA 400% FPL cliffs, Medicare IRMAA, Bellman DP & RMDs."
@@ -1939,8 +1894,8 @@ def build_static_demo(
                 _write_text_file(resolved_output / "guides" / g_slug / "index.html", guide_page_html)
 
             arch_desc = (
-                "Inspect Ebenezer Money's local-first Python & SQLite architecture, Two-Stage Bellman DP "
-                f"tax solver, GitHub Actions CI & {release_metrics['test_count']:,} automated tests."
+                "Local-first Python & SQLite architecture, Fair Source FSL-1.1-ALv2 code, Two-Stage "
+                f"Bellman DP tax solver & {release_metrics['test_count']:,} automated tests."
             )
             arch_crumbs = [("Home", "/"), ("Architecture", "/architecture/")]
             arch_json_ld: Dict[str, Any] = {
@@ -1983,56 +1938,6 @@ def build_static_demo(
             )
             _write_text_file(resolved_output / "architecture" / "index.html", arch_html)
 
-            faq_desc = (
-                "Answers on free Fair Source FSL-1.1-ALv2 licensing, US tax & USD scope, native desktop "
-                "launcher, Docker & Tailscale setup, git pull upgrades & open exports."
-            )
-            faq_sections_html = build_faq_sections_html(
-                release_metrics=release_metrics,
-            )
-            faq_qa_pairs = extract_faq_qa_pairs(faq_sections_html)
-            faq_crumbs = [("Home", "/"), ("FAQ", "/faq/")]
-            faq_json_ld: Dict[str, Any] = {
-                "@context": "https://schema.org",
-                "@graph": [
-                    *org_author_nodes,
-                    {
-                        "@type": "FAQPage",
-                        "@id": f"{effective_origin}/faq/#faq",
-                        "name": f"{APP_NAME} — Frequently Asked Questions",
-                        "url": f"{effective_origin}/faq/",
-                        "description": faq_desc,
-                        "inLanguage": "en-US",
-                        "mainEntity": [
-                            {
-                                "@type": "Question",
-                                "name": q_text,
-                                "acceptedAnswer": {
-                                    "@type": "Answer",
-                                    "text": a_text,
-                                },
-                            }
-                            for q_text, a_text in faq_qa_pairs
-                        ],
-                    },
-                    build_breadcrumb_node(effective_origin, faq_crumbs),
-                ],
-            }
-            faq_html = render_static_doc_page_html(
-                page_title="FAQ: Free License, Docker & Local Setup",
-                page_description=faq_desc,
-                current_page="faq",
-                body_sections_html=faq_sections_html,
-                viz_css_vars=viz_css,
-                theme_color=theme_color,
-                csp_meta=csp_meta,
-                site_url=clean_site_url,
-                canonical_path="/faq/",
-                json_ld_payload=faq_json_ld,
-                breadcrumbs=faq_crumbs,
-            )
-            _write_text_file(resolved_output / "faq" / "index.html", faq_html)
-
             # Emit real 404.html so Cloudflare Pages returns HTTP 404 (not SPA-fallback Soft 404 HTTP 200).
             not_found_html = render_static_doc_page_html(
                 page_title="Page Not Found",
@@ -2061,10 +1966,8 @@ def build_static_demo(
                     "/demo/",
                     "/self-hosted/",
                     "/compare/",
-                    "/source-available/",
                     "/retirement-tax-planner/",
                     "/architecture/",
-                    "/faq/",
                     "/about/",
                     "/guides/",
                     *[f"/guides/{str(g.get('slug') or '')}/" for g in ordered_guides if g.get("slug")],

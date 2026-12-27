@@ -15,7 +15,6 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from email.utils import format_datetime
 import html
-from html.parser import HTMLParser
 import json
 import re
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
@@ -397,68 +396,24 @@ def build_concise_meta_description(
     return f"{trimmed}…"
 
 
-class _FaqQaExtractor(HTMLParser):
+def build_static_demo_redirects_txt() -> str:
     """
-    Extracts visible `<h3>` FAQ questions (ending in `?`) and sibling `<p>` answer paragraphs for
-    `FAQPage` JSON-LD, skipping instructional non-question headings (such as OS install snippets).
+    Builds Cloudflare Pages `_redirects` rules providing zero-Worker `301` permanent edge
+    redirects for retired `/source-available/` and `/faq/` routes consolidated into
+    `/architecture/#ai-and-upgrades` and `/#quick-answers`.
     """
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self._in_h3 = False
-        self._in_p = False
-        self._h3_parts: List[str] = []
-        self._p_parts: List[str] = []
-        self._current_question: Optional[str] = None
-        self._current_answers: List[str] = []
-        self.pairs: List[Tuple[str, str]] = []
-
-    def _flush(self) -> None:
-        if self._current_question and self._current_answers:
-            self.pairs.append((self._current_question, " ".join(self._current_answers)))
-        self._current_question = None
-        self._current_answers = []
-
-    def handle_starttag(self, tag: str, attrs: List[Tuple[str, Optional[str]]]) -> None:
-        del attrs
-        t = tag.lower()
-        if t == "h3":
-            self._flush()
-            self._in_h3 = True
-            self._h3_parts = []
-        elif t in ("h2", "h4"):
-            self._flush()
-        elif t == "p" and self._current_question is not None:
-            self._in_p = True
-            self._p_parts = []
-
-    def handle_endtag(self, tag: str) -> None:
-        t = tag.lower()
-        if t == "h3" and self._in_h3:
-            self._in_h3 = False
-            q = " ".join("".join(self._h3_parts).split())
-            self._current_question = q if q.endswith("?") else None
-            self._current_answers = []
-        elif t == "p" and self._in_p:
-            self._in_p = False
-            ans = " ".join("".join(self._p_parts).split())
-            if ans:
-                self._current_answers.append(ans)
-        elif t == "section":
-            self._flush()
-
-    def handle_data(self, data: str) -> None:
-        if self._in_h3:
-            self._h3_parts.append(data)
-        elif self._in_p:
-            self._p_parts.append(data)
-
-
-def extract_faq_qa_pairs(faq_sections_html: str) -> List[Tuple[str, str]]:
-    parser = _FaqQaExtractor()
-    parser.feed(faq_sections_html)
-    parser._flush()
-    return parser.pairs
+    return "\n".join(
+        [
+            "# Retired standalone pages consolidated into /architecture/ and /",
+            "/source-available /architecture/#ai-and-upgrades 301",
+            "/source-available/ /architecture/#ai-and-upgrades 301",
+            "/source-available/index.html /architecture/#ai-and-upgrades 301",
+            "/faq /#quick-answers 301",
+            "/faq/ /#quick-answers 301",
+            "/faq/index.html /#quick-answers 301",
+            "",
+        ]
+    )
 
 
 def serialize_json_ld(payload: Dict[str, Any]) -> str:
@@ -686,15 +641,12 @@ def render_static_doc_page_html(
         </div>
       </a>
       <nav class="static-doc-nav" aria-label="Site navigation">
-        <a href="/"{_cur("home")}>Home</a>
         <a href="/demo/">Demo</a>
         <a href="/self-hosted/"{_cur("self_hosted")}>Self-Hosted</a>
-        <a href="/compare/"{_cur("compare")}>Compare</a>
-        <a href="/source-available/"{_cur("source_available")}>Source</a>
         <a href="/retirement-tax-planner/"{_cur("retirement_tax")}>Tax Planner</a>
-        <a href="/architecture/"{_cur("architecture")}>Architecture</a>
+        <a href="/compare/"{_cur("compare")}>Compare</a>
         <a href="/guides/"{_cur("guides")}>Guides</a>
-        <a href="/faq/"{_cur("faq")}>FAQ</a>
+        <a href="/architecture/"{_cur("architecture")}>Architecture</a>
         <a href="{esc_github}" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
     </div>
@@ -707,13 +659,11 @@ def render_static_doc_page_html(
         <a href="/">Home</a>
         <a href="/demo/">Live Demo</a>
         <a href="/self-hosted/">Self-Hosted</a>
-        <a href="/compare/">Compare</a>
-        <a href="/source-available/">Source-Available</a>
         <a href="/retirement-tax-planner/">Retirement Tax</a>
+        <a href="/compare/">Compare</a>
         <a href="/architecture/">Architecture</a>
         <a href="/guides/">Financial Guides</a>
         <a href="/guides/feed.xml">RSS Feed</a>
-        <a href="/faq/">FAQ</a>
         <a href="{esc_github}" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="{esc_discussions}" target="_blank" rel="noopener noreferrer">Discussions</a>
         <a href="/about/">About</a>
@@ -776,22 +726,45 @@ def build_home_sections_html(
     scenario_links_html = _build_compact_scenario_links_html(scenarios_meta)
     hero_actions_html = _render_standard_cta_html()
 
-    return f"""    <section class="static-doc-card" id="hero">
+    return f"""    <section class="static-doc-card static-hero-card" id="hero">
       <h1>Free, Self-Hosted, Local-First Personal Finance &amp; US Retirement Tax Software</h1>
-      <p>Ebenezer Money Public Beta (v{esc_ver}) combines a local account register, portfolio backtester, and US retirement tax simulator in one offline-capable Python and SQLite app — published free on GitHub under the Fair Source <strong>FSL-1.1-ALv2</strong> license (not a cloud SaaS rental, no subscription). Run it privately on macOS, Windows, Linux, Docker, or Tailscale, backed by <strong>{metrics["test_count"]:,} automated tests</strong> — more test code than app code, with <strong>{cov["dp_and_tax"]}</strong> coverage on Roth conversion and tax math — so you can verify every number and safely customize your own copy.</p>
+      <p class="static-hero-lead">Ebenezer Money Public Beta (v{esc_ver}) combines a local account register, portfolio backtester, and US retirement tax simulator in one offline-capable Python and SQLite app — published free on GitHub under the Fair Source <strong>FSL-1.1-ALv2</strong> license (not a cloud SaaS rental, no subscription). Run it privately on macOS, Windows, Linux, Docker, or Tailscale, backed by <strong>{metrics["test_count"]:,} automated tests</strong> — more test code than app code, with <strong>{cov["dp_and_tax"]}</strong> coverage on Roth conversion and tax math — so you can verify every number and safely customize your own copy.</p>
 {hero_actions_html}
       <div class="static-hero-preview">
         <a class="static-hero-preview-link" href="/demo/#projections">
           <picture>
             <source srcset="/static/screenshots/projections-cone.webp" type="image/webp">
-            <img src="/static/screenshots/projections-cone.png" alt="Ebenezer Money Projections tab showing a Time-to-FI accumulation projection cone crossing the Target FI threshold alongside a Monte Carlo years-to-FI distribution histogram" width="1320" height="710" fetchpriority="high" decoding="async">
+            <img src="/static/screenshots/projections-cone.png" alt="Ebenezer Money Projections tab showing a Time to Financial Independence accumulation projection cone crossing the Target FI threshold alongside a Monte Carlo years-to-FI distribution histogram" width="1320" height="710" fetchpriority="high" decoding="async">
           </picture>
           <div class="static-hero-preview-caption">
-            <span><strong>Time-to-FI &amp; Tax Projections</strong> — Accumulation cone, years-to-FI distribution, plus retirement Roth, ACA &amp; IRMAA modeling</span>
+            <span><strong>Time to Financial Independence &amp; Tax Projections</strong> — Accumulation cone, years-to-FI distribution, plus retirement Roth, ACA &amp; IRMAA modeling</span>
             <span class="static-hero-preview-cta">Open Interactive Demo →</span>
           </div>
         </a>
       </div>
+    </section>
+
+    <section class="static-hero-secondary-grid" id="app-previews" aria-label="Additional application screenshots">
+      <a class="static-hero-preview-link" href="/demo/#portfolios">
+        <picture>
+          <source srcset="/static/screenshots/portfolios-backtest.webp" type="image/webp">
+          <img src="/static/screenshots/portfolios-backtest.png" alt="Ebenezer Money Portfolios tab comparing historical strategy growth and underwater drawdowns against S&amp;P 500, Classic 60/40, Boglehead 3-Fund, and Permanent Portfolio benchmarks" width="1320" height="715" loading="lazy" decoding="async">
+        </picture>
+        <div class="static-hero-preview-caption">
+          <span><strong>Portfolio Backtester</strong> — Growth, drawdowns &amp; Market &amp; Holdings Today</span>
+          <span class="static-hero-preview-cta">Explore Portfolios →</span>
+        </div>
+      </a>
+      <a class="static-hero-preview-link" href="/demo/#accounts">
+        <picture>
+          <source srcset="/static/screenshots/accounts-register.webp" type="image/webp">
+          <img src="/static/screenshots/accounts-register.png" alt="Ebenezer Money Accounts and Register tab listing investment, HSA, savings, and checking accounts with big-purchase reserve pacing and reconciliation actions" width="1320" height="715" loading="lazy" decoding="async">
+        </picture>
+        <div class="static-hero-preview-caption">
+          <span><strong>Accounts, Register &amp; 5 Reports</strong> — Local ledger, reconciliation &amp; read-only imports</span>
+          <span class="static-hero-preview-cta">Explore Accounts →</span>
+        </div>
+      </a>
     </section>
 
     <section class="static-doc-stats-grid" id="stats-strip" aria-label="Verified codebase metrics">
@@ -815,29 +788,6 @@ def build_home_sections_html(
         <span class="static-doc-stat-label">Cloud Lock-In</span>
         <p class="static-doc-stat-detail">100% local SQLite files, Docker &amp; Tailscale ready, open JSON &amp; CSV exports.</p>
       </article>
-    </section>
-
-    <section class="static-hero-secondary-grid" id="app-previews" aria-label="Additional application screenshots">
-      <a class="static-hero-preview-link" href="/demo/#portfolios">
-        <picture>
-          <source srcset="/static/screenshots/portfolios-backtest.webp" type="image/webp">
-          <img src="/static/screenshots/portfolios-backtest.png" alt="Ebenezer Money Portfolios tab comparing historical strategy growth and underwater drawdowns against S&amp;P 500, Classic 60/40, Boglehead 3-Fund, and Permanent Portfolio benchmarks" width="1320" height="715" loading="lazy" decoding="async">
-        </picture>
-        <div class="static-hero-preview-caption">
-          <span><strong>Portfolio Backtester</strong> — Growth &amp; drawdowns vs. benchmarks</span>
-          <span class="static-hero-preview-cta">Explore Portfolios →</span>
-        </div>
-      </a>
-      <a class="static-hero-preview-link" href="/demo/#accounts">
-        <picture>
-          <source srcset="/static/screenshots/accounts-register.webp" type="image/webp">
-          <img src="/static/screenshots/accounts-register.png" alt="Ebenezer Money Accounts and Register tab listing investment, HSA, savings, and checking accounts with big-purchase reserve pacing and reconciliation actions" width="1320" height="715" loading="lazy" decoding="async">
-        </picture>
-        <div class="static-hero-preview-caption">
-          <span><strong>Accounts &amp; Register</strong> — Local ledger, reconciliation &amp; imports</span>
-          <span class="static-hero-preview-cta">Explore Accounts →</span>
-        </div>
-      </a>
     </section>
 
     <section class="static-doc-card" id="why-source">
@@ -874,7 +824,7 @@ def build_home_sections_html(
             </tr>
             <tr>
               <th scope="row">Extensibility &amp; Inspection</th>
-              <td data-label="Ebenezer Money (GitHub)">Readable Python + {metrics["skill_count"]} AI domain guides</td>
+              <td data-label="Ebenezer Money (GitHub)">Extensible Python + {metrics["skill_count"]} AI domain guides</td>
               <td data-label="Cloud SaaS ($150–$300/yr)">Zero code access; wait on vendor roadmap</td>
               <td data-label="DIY Spreadsheet / Script">Fragile formulas with no test suite</td>
             </tr>
@@ -887,7 +837,7 @@ def build_home_sections_html(
           </tbody>
         </table>
       </div>
-      <p class="static-doc-meta">Explore how it runs and compares: <a href="/self-hosted/">Self-Hosted Docker &amp; Offline SQLite</a> · <a href="/compare/">Compare vs. Quicken, Moneydance, Boldin, ProjectionLab &amp; Actual Budget</a> · <a href="/source-available/">Source-Available Fair Source Details</a>.</p>
+      <p class="static-doc-meta">Explore how it runs and compares: <a href="/self-hosted/">Self-Hosted Docker &amp; Offline SQLite</a> · <a href="/compare/">Compare vs. Quicken, Moneydance, Boldin, ProjectionLab &amp; Actual Budget</a> · <a href="/architecture/">Architecture, Coverage &amp; Fair Source Details</a>.</p>
     </section>
 
     <section class="static-doc-card static-doc-spotlight" id="dp-spotlight">
@@ -909,17 +859,6 @@ def build_home_sections_html(
       </div>
     </section>
 
-    <section class="static-doc-card" id="ai-customization">
-      <h2>Extensible Python Codebase Ready for Git &amp; AI Coding Tools</h2>
-      <p>Clone the public repository and inspect or adapt your personal build with Claude Code, Cursor, Codex, Antigravity, or a local LLM without guessing hidden rules:</p>
-      <ol>
-        <li><strong>Built-In Domain Guides:</strong> Project rules and {metrics["skill_count"]} focused engineering guides document the app's SQLite safety, accounting precision, and US tax rules for human and AI contributors alike.</li>
-        <li><strong>Fast Multi-Core Verification:</strong> Run the included affected-test runner after any edit to check accounting, tax, and browser tests automatically across your CPU cores.</li>
-        <li><strong>Clean Git Upgrades:</strong> Pull new releases straight from GitHub while automatic pre-migration database backups protect your local SQLite household files.</li>
-      </ol>
-      <p class="static-doc-meta">See <a href="/source-available/">Source-Available Fair Source Details</a> or <a href="/architecture/">Architecture</a>.</p>
-    </section>
-
     <section class="static-doc-card" id="case-studies">
       <h2>Try the Live Demo Across All Five Life Stages</h2>
       <p>Jump straight into any pre-rendered household below to see dashboards adapt from early saving through RMDs and Inherited IRAs, or switch between all six anytime from the top-bar dropdown inside the <a href="/demo/">Live Demo</a>:</p>
@@ -928,22 +867,21 @@ def build_home_sections_html(
       </div>
     </section>
 
-    <section class="static-doc-card" id="whats-included">
-      <h2>Everything Inside the Public GitHub Repository</h2>
-      <ul>
-        <li><strong>Complete Local Household App (Python &amp; SQLite):</strong> Unified multi-account register, Big Purchases sinking funds, 6 read-only statement importers (CSV/TSV, OFX/QFX, Quicken, Moneydance, SimpleFIN Bridge), empirical portfolio backtester, and {STATUTORY_TAX_MODEL_YEAR} US federal &amp; 50-state tax calculators (USD).</li>
-        <li><strong>One-Time Setup, Click-to-Open Desktop Icon:</strong> Run a single setup command once to create a native macOS Applications icon, Windows Start Menu/Desktop shortcut, or Linux app launcher — with optional background start at login, zero OS security warnings, no terminal window needed day-to-day, and one-click Restart/Stop controls inside Settings.</li>
-        <li><strong>Responsive 7-Tab Browser Interface:</strong> Interactive Plotly charts, customizable <strong>Market &amp; Holdings Today</strong> watchlist, <strong>Time to Financial Independence</strong> projection cones, Cash-Flow Sankey, 5 built-in accounting and tax <strong>Reports</strong> (including Capital Gains), and mobile/tablet access over Tailscale or home Wi-Fi.</li>
-        <li><strong>Full Automated Verification Suite ({metrics["test_count"]:,} Tests):</strong> Comprehensive accounting, tax, and browser test suites ({cov["overall"]} code test coverage) running on every pull request via GitHub Actions CI.</li>
-        <li><strong>Docker, Documentation &amp; {metrics["guide_count"]} Plain-English Guides:</strong> Ready-to-run Docker Compose setup, {metrics["docs_count"]} reference specs, {metrics["scenario_count"]} Stage 1–5 sample households, and all {metrics["guide_count"]} interactive guides offline (<a href="/guides/">read all {metrics["guide_count"]} free online</a>).</li>
-      </ul>
-      <p class="static-doc-meta">Looking for module counts, solver internals, and the subsystem test coverage matrix? <a href="/architecture/">Inspect the Architecture page</a>.</p>
+    <section class="static-doc-card" id="quick-answers">
+      <h2>Quick Answers Before You Download</h2>
+      <h3>Is Ebenezer Money free with no subscription or paid tiers?</h3>
+      <p>Yes. Every release ships free on <a href="{esc_github}" target="_blank" rel="noopener noreferrer">GitHub</a> under the Fair Source <strong>FSL-1.1-ALv2</strong> license, converting automatically to <strong>Apache 2.0</strong> two years after release (while the {metrics["guide_count"]} written guides use <code>CC BY-NC-ND 4.0</code>; see <a href="/terms/">Terms &amp; License</a>).</p>
+      <h3>Can I run it day-to-day without Git or an open terminal window?</h3>
+      <p>Yes. Download the ZIP or clone once, run the one-time setup command to add a native macOS, Windows, or Linux app icon, and click it anytime to open the 7-tab <strong>Plotly</strong> browser interface locally or over private <strong>Tailscale</strong> Wi-Fi (<a href="/self-hosted/">Self-Hosted Setup</a>).</p>
+      <h3>Which countries, currencies, and bank imports are supported?</h3>
+      <p>Tax schedules model <strong>U.S. federal and 50-state (plus D.C.) rules in USD</strong>, fed by 6 strictly read-only importers — <code>CSV</code>/<code>TSV</code>, <code>OFX</code>/<code>QFX</code>, Quicken, Moneydance, and optional SimpleFIN Bridge — with zero cloud bank passwords stored (<a href="/retirement-tax-planner/">Retirement Tax Planner</a>).</p>
+      <h3>What happens when future IRS tax brackets change or new releases ship?</h3>
+      <p>Your local install runs offline forever with no license server, federal and state brackets live in readable Python files you can update yourself, and <code>git pull</code> upgrades create automatic <code>.bak</code> SQLite safety backups before any schema change (<a href="/architecture/#ai-and-upgrades">Architecture &amp; Upgrades</a>).</p>
     </section>
 
     <section class="static-doc-card static-doc-pricing-card" id="get-started">
       <span class="static-doc-case-badge">Free Fair Source (FSL-1.1-ALv2) · Public Beta (v{esc_ver})</span>
       <h2>Download From GitHub and Run Locally in Two Minutes</h2>
-      <p>Ebenezer Money is free for personal, household, educational, and internal use under the <strong>Functional Source License, Version 1.1, ALv2 Future License (FSL-1.1-ALv2)</strong>, with each release automatically converting to Apache 2.0 two years after release. Tax schedules model <strong>U.S. federal and state rules in USD</strong>.</p>
       <p><strong>No Git or GitHub account needed:</strong> Open <a href="{esc_github}" target="_blank" rel="noopener noreferrer">GitHub</a>, click <strong><code>&lt;&gt; Code → Download ZIP</code></strong>, unzip it into a permanent folder (not <code>Downloads</code>), open a terminal there, and run <code>python3 scripts/install_launcher.py --setup</code> (<code>py -3 scripts\\install_launcher.py --setup</code> on Windows). Or clone with Git:</p>
       <pre class="static-doc-code"><code>git clone {esc_github}.git
 cd ebenezer
@@ -988,6 +926,7 @@ python3 scripts/install_launcher.py --setup
 
 # Windows PowerShell (Python 3.12+)
 py -3 scripts\\install_launcher.py --setup</code></pre>
+      <p class="static-doc-meta"><strong>Safe upgrades:</strong> Your SQLite household files live outside the code folder — upgrade anytime via <code>git pull</code> (or a fresh GitHub ZIP) while automatic <code>&lt;datafile&gt;.db.bak.&lt;prior_version&gt;</code> backups protect your data before any schema migration.</p>
     </section>
 
     <section class="static-doc-card" id="offline-and-imports">
@@ -1014,7 +953,7 @@ py -3 scripts\\install_launcher.py --setup</code></pre>
       <h2>Explore Next</h2>
       <div class="static-doc-download-actions">
         <a class="btn btn-primary" href="/compare/">Compare vs. Quicken, Boldin &amp; Actual Budget →</a>
-        <a class="btn" href="/source-available/">Fair Source &amp; Git Workflow</a>
+        <a class="btn" href="/retirement-tax-planner/">Retirement Tax &amp; Backtester</a>
         <a class="btn" href="/architecture/">Architecture &amp; {metrics["test_count"]:,} Tests</a>
         <a class="btn" href="{esc_github}" target="_blank" rel="noopener noreferrer">View Source on GitHub</a>
       </div>
@@ -1153,65 +1092,9 @@ def build_compare_sections_html(
         <a class="btn btn-primary" href="/demo/">Explore All 6 Households in Live Demo →</a>
         <a class="btn" href="/self-hosted/">Self-Hosted Desktop, Docker &amp; Offline Setup</a>
         <a class="btn" href="/retirement-tax-planner/">Retirement Tax &amp; Backtester</a>
-        <a class="btn" href="/source-available/">Fair Source FSL-1.1-ALv2 Details</a>
+        <a class="btn" href="/architecture/">Architecture &amp; {metrics["test_count"]:,} Tests</a>
       </div>
       <p class="static-doc-meta"><em>All third-party product, company, and index names are trademarks of their respective owners; Ebenezer Money LLC is independent and not affiliated with or endorsed by them.</em></p>
-    </section>"""
-
-
-def build_source_available_sections_html(
-    release_metrics: Optional[Dict[str, Any]] = None,
-) -> str:
-    if release_metrics is None:
-        raise ValueError("release_metrics is required for build_source_available_sections_html")
-    metrics = release_metrics
-    cov = metrics["coverage_tiers"]
-    esc_ver = html.escape(APP_VERSION, quote=True)
-    esc_github = html.escape(GITHUB_REPO_URL, quote=True)
-    cta_html = _render_standard_cta_html()
-
-    return f"""    <section class="static-doc-card" id="source-available-overview">
-      <h1>Source-Available Fair Source Personal Finance — Free Python &amp; SQLite on GitHub</h1>
-      <p>Ebenezer Money Public Beta (v{esc_ver}) ships free on GitHub (<a href="{esc_github}" target="_blank" rel="noopener noreferrer"><code>ebenezermoneyllc/ebenezer</code></a>) as readable 64-bit Python ({metrics["app_py_files"]} modules, {metrics["app_py_lines"]:,} lines) and zero-build vanilla JavaScript ({metrics["js_files"]} modules, {metrics["js_lines"]:,} lines) under the Fair Source <strong>Functional Source License, Version 1.1, ALv2 Future License (FSL-1.1-ALv2)</strong> — with no subscription and automatic conversion of each release to Apache 2.0 after two years.</p>
-{cta_html}
-    </section>
-
-    <section class="static-doc-card" id="why-source-available">
-      <h2>How the Fair Source FSL-1.1-ALv2 License Works</h2>
-      <ul>
-        <li><strong>Free for Personal, Household, Educational &amp; Internal Use:</strong> Clone, inspect, run locally across macOS, Windows, Linux, Docker, NAS, or Tailscale hardware, modify for your own household, and share bug fixes or non-competing forks free of charge.</li>
-        <li><strong>Two-Year Competing Use Restriction → Apache 2.0 Open Source:</strong> During a release's first two years, third parties may not wrap the code into a competing commercial product or hosted service. On the second anniversary of each release, that release automatically converts to the permissive <strong>Apache License, Version 2.0</strong>.</li>
-        <li><strong>Trademarks &amp; Permissive Dependency Tree:</strong> The <strong>Ebenezer Money</strong> name and projection-cone brand marks remain reserved under <code>TRADEMARKS.md</code> so public forks rebrand cleanly. All {metrics["pinned_package_count"]} pinned runtime packages in <code>requirements.lock</code> use permissive licenses audited in <code>docs/THIRD_PARTY_LICENSES.md</code> with zero GPL, AGPL, LGPL, or SSPL dependencies.</li>
-        <li><strong>Editorial Financial Guides (<code>CC BY-NC-ND 4.0</code>):</strong> Software code is governed by <code>FSL-1.1-ALv2</code>, while the {metrics["guide_count"]} written financial guides in <code>ebenezer/data/guides/*</code> are licensed separately under <strong>Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 (<code>CC BY-NC-ND 4.0</code>)</strong> — free to read locally and share unmodified non-commercially with attribution, without converting to Apache 2.0 for commercial republication.</li>
-      </ul>
-    </section>
-
-    <section class="static-doc-card" id="ai-coding-kit">
-      <h2>Structured for Clean Git Forks &amp; AI Coding Assistants</h2>
-      <p>Modifying financial software safely requires clear invariants and automated regression checks. The public repository includes the same guardrails and test runner used to build Ebenezer Money:</p>
-      <ol>
-        <li><strong>Domain Engineering Guides (<code>.agents/AGENTS.md</code>):</strong> Repository rules and {metrics["skill_count"]} domain skills under <code>.agents/skills/*/SKILL.md</code> document SQLite write locking, 64-bit financial precision, US tax rules, and visual tokens for Claude Code, Cursor, Codex, Antigravity, and human contributors.</li>
-        <li><strong>Declarative Built-In Reports Architecture:</strong> All 5 built-in reports (Spending by Category, Cash Flow by Period, Payee Summary, Tax Deductions &amp; Contributions, and Capital Gains in <code>ebenezer/reports/builtin/</code>) follow a single typed contract documented in <code>docs/CUSTOM_REPORTS_SPEC.md</code>.</li>
-        <li><strong>Fast Verification Across {metrics["test_count"]:,} Automated Tests:</strong> The repository ships {metrics["test_files"]} test modules ({cov["overall"]} overall code test coverage; {cov["dp_and_tax"]} on Bellman DP and tax engines), GitHub Actions CI (<code>.github/workflows/ci.yml</code>), and <code>scripts/run_affected_tests.py</code> for AST-selected multi-core local runs.</li>
-      </ol>
-    </section>
-
-    <section class="static-doc-card" id="git-upgrades">
-      <h2>Straightforward <code>git pull</code> Upgrades &amp; Pre-Migration SQLite Backups</h2>
-      <ul>
-        <li><strong>Standard Git Workflow:</strong> Upgrade anytime with <code>git pull</code> inside your cloned repository (and click <strong>Restart Server</strong> in Settings if using the local desktop app icon, or run <code>docker compose up -d --build</code> under Docker).</li>
-        <li><strong>Automatic SQLite Safety Snapshots:</strong> Whenever a post-launch release updates the SQLite schema, <code>init_database()</code> writes an atomic <code>&lt;datafile&gt;.db.bak.&lt;prior_version&gt;</code> backup before applying migrations so your household ledger stays protected.</li>
-        <li><strong>Future-Year IRS &amp; State Tax Updates:</strong> Federal brackets, standard deductions, 50-state tax tables, ACA poverty-level schedules, and Medicare IRMAA tiers live in readable Python modules (<code>ebenezer/config.py</code>, <code>ebenezer/finance/tax_engine.py</code>, <code>ebenezer/finance/state_tax_tables.py</code>) you can inspect and update forever.</li>
-      </ul>
-    </section>
-
-    <section class="static-doc-card" id="source-available-next">
-      <h2>Explore Next</h2>
-      <div class="static-doc-download-actions">
-        <a class="btn btn-primary" href="{esc_github}" target="_blank" rel="noopener noreferrer">Clone on GitHub →</a>
-        <a class="btn" href="/architecture/">Inspect Architecture &amp; Coverage Matrix</a>
-        <a class="btn" href="/terms/">Read Full Terms &amp; FSL-1.1-ALv2 Summary</a>
-      </div>
     </section>"""
 
 
@@ -1228,7 +1111,7 @@ def build_retirement_tax_sections_html(
 
     return f"""    <section class="static-doc-card" id="retirement-tax-overview">
       <h1>Local US Retirement Tax, Roth Conversion &amp; Portfolio Backtesting Software</h1>
-      <p>Most self-hosted personal finance tools stop at transaction tracking, while dedicated retirement tax planners require recurring cloud subscriptions and manual balance re-entry. Ebenezer Money wires your local SQLite household register directly into {metrics["finance_py_files"]} built-in 64-bit Python financial, portfolio backtesting, and US tax simulation modules ({cov["dp_and_tax"]} code test coverage on Bellman DP and tax rules).</p>
+      <p>Most self-hosted personal finance tools stop at transaction tracking, while dedicated retirement tax planners require recurring cloud subscriptions and manual balance re-entry. Ebenezer Money wires your local SQLite household register directly into {metrics["finance_py_files"]} built-in Python financial, portfolio backtesting, and US tax simulation modules ({cov["dp_and_tax"]} code test coverage on Bellman DP and tax rules).</p>
 {cta_html}
     </section>
 
@@ -1245,7 +1128,7 @@ def build_retirement_tax_sections_html(
     <section class="static-doc-card static-doc-spotlight" id="bellman-dp-engine">
       <span class="static-doc-case-badge">Backward Dynamic Programming · Adaptive Monte Carlo</span>
       <h2>Two-Stage Bellman DP Roth Conversion Simulator</h2>
-      <p>Forward-only spreadsheets and single-bracket sweep planners cannot hold MAGI inside ACA limits before age 65 and step up afterward, and they break on circular <code>#REF!</code> healthcare loops. Ebenezer Money solves the full lifetime backward from age 95 in vectorized 64-bit NumPy across Traditional, Roth, Taxable, and Beneficiary IRA balances (including pre-60 ladders and low-income working years), refines each year's cliff edges to <code>$1,000</code> (Standard) or <code>$250</code> (High-Precision), and adapts conversions each year during market downturns across Monte Carlo paths so bear markets can convert more discounted shares.</p>
+      <p>Forward-only spreadsheets and single-bracket sweep planners cannot hold MAGI inside ACA limits before age 65 and step up afterward, and they break on circular <code>#REF!</code> healthcare loops. Ebenezer Money solves the full lifetime backward from age 95 across Traditional, Roth, Taxable, and Beneficiary IRA balances (including pre-60 ladders and low-income working years), refines each year's cliff edges to <code>$1,000</code> (Standard) or <code>$250</code> (High-Precision), and adapts conversions each year during market downturns across Monte Carlo paths so bear markets can convert more discounted shares.</p>
       <div class="static-doc-download-actions">
         <a class="btn btn-primary" href="/guides/why-spreadsheets-fail-at-roth-conversions/">Why Spreadsheets Fail at Roth Conversions →</a>
         <a class="btn" href="/guides/early-retirement-aca-healthcare-planning/">Early Retirement ACA Planning</a>
@@ -1257,7 +1140,7 @@ def build_retirement_tax_sections_html(
     <section class="static-doc-card" id="portfolio-backtesting-and-cashflow">
       <h2>Local Portfolio Tracker, Empirical Backtester &amp; Cash-Flow Planning</h2>
       <ul>
-        <li><strong>Actual Returns &amp; Tax-Aware Position Ledger:</strong> Computes live Time-Weighted Return (TWR), Money-Weighted Return (XIRR), Average Cost basis, allocation drift, and 30-day wash-sale cooling-off flags directly from your unified SQLite register.</li>
+        <li><strong>Actual Returns, Watchlist &amp; Built-In Reports:</strong> Computes live Time-Weighted Return (TWR), Money-Weighted Return (XIRR), Average Cost basis, allocation drift, 30-day wash-sale cooling-off flags, a customizable <strong>Market &amp; Holdings Today</strong> watchlist, and 5 built-in accounting and Capital Gains reports directly from your unified SQLite register.</li>
         <li><strong>Next-Day Open (<code>t + 1</code>) Trend Rule Backtesting:</strong> Compares Buy &amp; Hold allocations against 50/200-Day Moving Average (MA), Single Moving Average (SMA), and Multi-Moving Average (MMA) trend rules sliced strictly to common empirical date overlaps — never synthetic pre-inception fills.</li>
         <li><strong>Monte Carlo Projection Cones &amp; Time to Financial Independence:</strong> Visualizes 500-path 10th–90th percentile wealth bands, flexible guardrails, and Sequence of Returns Risk stress shocks in today's real purchasing power or future nominal dollars.</li>
         <li><strong>Big Purchases Sinking Funds &amp; Conserved Cash-Flow Sankey:</strong> Separates recurring living expenses from irregular big-ticket replacements (roofs, vehicles, appliances) with pro-rata sinking-fund reserves, monthly checking-cushion metrics, and conserved Cash-Flow Sankey diagrams.</li>
@@ -1372,109 +1255,14 @@ def build_architecture_sections_html(
     </section>
 
     <section class="static-doc-card" id="ai-and-upgrades">
-      <h2>Extensible Architecture, Domain Guides &amp; Safe Schema Upgrades</h2>
+      <h2>Fair Source License, AI Coding Guides &amp; Safe Schema Upgrades</h2>
       <ul>
-        <li><strong>Domain Engineering Guides (<code>.agents/AGENTS.md</code>):</strong> Ships with {metrics["skill_count"]} focused domain skills under <code>.agents/skills/*/SKILL.md</code> plus {metrics["docs_count"]} reference specifications in <code>docs/*.md</code> covering SQLite concurrency, CSV/backup schemas, declarative built-in reports, and visual tokens.</li>
-        <li><strong>Declarative Built-In Reports (<code>ebenezer/reports/</code>):</strong> Serves 5 built-in accounting and tax reports backed by SQLite view <code>v_cashflow_entries</code>, unified <code>category_rules</code> tax attribution, and chronological lot replay in <code>capital_gains.py</code>.</li>
-        <li><strong>Clean <code>git pull</code> Upgrades &amp; Pre-Migration Backups:</strong> Starts from a clean <code>0.10.0</code> public schema baseline while preserving automatic <code>.bak.&lt;prior_version&gt;</code> SQLite backups inside <code>init_database()</code> for all post-launch migrations.</li>
+        <li><strong>Fair Source <code>FSL-1.1-ALv2</code> → Apache 2.0:</strong> Free for personal, household, educational, and internal use, with each software release converting automatically to the permissive <strong>Apache License, Version 2.0</strong> two years after publication (while the {metrics["guide_count"]} written financial guides in <code>ebenezer/data/guides/*</code> remain under <code>CC BY-NC-ND 4.0</code> and trademarks remain reserved in <code>TRADEMARKS.md</code>; see <a href="/terms/">Terms &amp; License</a>).</li>
+        <li><strong>AI Coding &amp; Domain Engineering Guides (<code>.agents/AGENTS.md</code>):</strong> Structured for Claude Code, Cursor, Codex, Antigravity, and human contributors with {metrics["skill_count"]} focused domain skills under <code>.agents/skills/*/SKILL.md</code> plus {metrics["docs_count"]} reference specifications in <code>docs/*.md</code> covering SQLite WAL concurrency, CSV/backup schemas, and visual tokens.</li>
+        <li><strong>Declarative Built-In Reports (<code>ebenezer/reports/</code>):</strong> Serves 5 built-in accounting and tax reports (including Capital Gains in <code>capital_gains.py</code>) backed by SQLite view <code>v_cashflow_entries</code>, unified <code>category_rules</code> tax attribution, and the typed contract in <code>docs/CUSTOM_REPORTS_SPEC.md</code>.</li>
+        <li><strong>Clean <code>git pull</code> Upgrades &amp; Pre-Migration Backups:</strong> Starts from a clean <code>0.10.0</code> public schema baseline, writes automatic <code>&lt;datafile&gt;.db.bak.&lt;prior_version&gt;</code> SQLite backups inside <code>init_database()</code> before any post-launch migration, and keeps federal and 50-state tax tables in readable Python modules (<code>ebenezer/config.py</code>, <code>ebenezer/finance/</code>).</li>
       </ul>
-      <p class="static-doc-meta">See <a href="/source-available/">Source-Available Fair Source Details</a> and <a href="{esc_github}/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">CONTRIBUTING.md</a> for contributor guidelines.</p>
-    </section>
-
-    <section class="static-doc-card" id="core-subsystems">
-      <h2>Core Accounting, Portfolio &amp; Tax Subsystems</h2>
-      <ul>
-        <li><strong>Single-Register SQLite WAL Ledger &amp; Statement Reconciliation:</strong> Tracks 10 account types with multi-leg split entries, paired transfers, Average Cost basis, 30-day wash-sale cooling-off flags, statement reconciliation, and 6 read-only import adapters with SHA-256 duplicate protection.</li>
-        <li><strong>Portfolio Backtesting &amp; Actual Account Returns:</strong> Compares Buy &amp; Hold sleeves against Next-Day Open (<code>t + 1</code>) 50/200-Day Moving Average (MA), Single Moving Average (SMA), and Multi-Moving Average (MMA) trend rules sliced strictly to common empirical date windows alongside actual TWR and XIRR.</li>
-        <li><strong>{STATUTORY_TAX_MODEL_YEAR} Federal &amp; 50-State Tax Engine:</strong> Models {STATUTORY_TAX_MODEL_YEAR} OBBBA brackets, pure-register Schedule A with the $40,000 SALT cap and additive age-65+ $6,000 Senior Bonus, 50-state + DC progressive brackets and planned relocation, Constant-Risk Household Tax Location with empirical Taxable stock dividends, LTCG stacking, 3.8% NIIT, IRC §86 Social Security, pre-65 ACA §36B subsidies, two-year Medicare IRMAA, pre-60 5-year conversion ladders, HSA medical-first offsets, Rule 72(t) SEPP, SECURE 2.0 RMDs (Table III &amp; Joint Life Table II), 4D 10-year Inherited IRAs, and 40% IRC §2001/§691(c) federal estate tax.</li>
-      </ul>{overview_cta_html}
-    </section>"""
-
-
-def build_faq_sections_html(
-    release_metrics: Optional[Dict[str, Any]] = None,
-) -> str:
-    if release_metrics is None:
-        raise ValueError("release_metrics is required for build_faq_sections_html")
-    metrics = release_metrics
-    esc_ver = html.escape(APP_VERSION, quote=True)
-    esc_github = html.escape(GITHUB_REPO_URL, quote=True)
-    cta_html = _render_standard_cta_html()
-
-    return f"""    <section class="static-doc-card" id="pricing-and-license">
-      <h1>Frequently Asked Questions — Free Fair Source Personal Finance &amp; Self-Hosted Setup</h1>
-      <h2>Free Fair Source (FSL-1.1-ALv2) License, GitHub Access &amp; US Tax Scope</h2>
-      <h3>Is Ebenezer Money completely free to download and run?</h3>
-      <p>Yes. Ebenezer Money Public Beta (v{esc_ver}) is free to clone, inspect, run locally, and modify from <a href="{esc_github}" target="_blank" rel="noopener noreferrer"><code>github.com/ebenezermoneyllc/ebenezer</code></a> with zero recurring subscription, zero cloud account, and zero paid feature tiers. You receive the full Python and vanilla JavaScript source code ({metrics["app_py_files"]} Python modules, {metrics["js_files"]} JS modules, {metrics["test_count"]:,} automated tests, Docker Compose setup, and all {metrics["guide_count"]} guides).</p>
-      <h3>How does the Fair Source FSL-1.1-ALv2 license differ from MIT or GPL?</h3>
-      <p>Ebenezer Money is published by <strong>Ebenezer Money LLC</strong> (a Colorado limited liability company) under the <strong>Functional Source License, Version 1.1, ALv2 Future License (FSL-1.1-ALv2)</strong>. You can use, modify, and redistribute the software for any Permitted Purpose — including personal and household finance, internal use, non-commercial education, and research — while third parties cannot offer it as a competing commercial product or hosted service. Two years after each release is published, that software release automatically converts to the permissive <strong>Apache License, Version 2.0</strong>, while the {metrics["guide_count"]} written financial guides in <code>ebenezer/data/guides/*</code> remain licensed separately under <code>CC BY-NC-ND 4.0</code> for non-commercial reading and sharing (see <a href="/terms/">Terms &amp; License</a> and <a href="/source-available/">Fair Source overview</a>).</p>
-      <h3>Which countries, tax rules, and currencies does Ebenezer Money model?</h3>
-      <p>Ebenezer Money models <strong>U.S. federal and 50-state (plus Washington, D.C.) tax rules in U.S. dollars (USD)</strong>, including {STATUTORY_TAX_MODEL_YEAR} OBBBA brackets, Schedule A SALT caps, Social Security IRC §86 taxation, pre-65 ACA §36B health credits, 2-year Medicare IRMAA lookbacks, SECURE 2.0 RMDs, Rule 72(t) SEPP, and 10-year Inherited IRAs.</p>
-{cta_html}
-    </section>
-
-    <section class="static-doc-card" id="preflight">
-      <h2>Local Installation, Desktop App Icon &amp; Docker Compose</h2>
-      <h3>How do I install and run Ebenezer Money on macOS, Windows, Linux, or Docker?</h3>
-      <p><strong>Without Git or a GitHub account:</strong> Open <a href="{esc_github}" target="_blank" rel="noopener noreferrer">GitHub</a>, click the green <strong><code>&lt;&gt; Code</code></strong> button → <strong>Download ZIP</strong> (or download a release <code>.zip</code>), unzip it into a permanent folder outside <code>Downloads</code>, open Terminal or PowerShell in that folder, and run the one-command desktop setup below (<code>python3 scripts/install_launcher.py --setup</code> on macOS/Linux, or <code>py -3 scripts\\install_launcher.py --setup</code> on Windows).</p>
-      <p><strong>Or clone with Git</strong> and run either Python 3.12+ inside an isolated <code>.venv</code> (never touching your system Python) or Docker Compose:</p>
-      <h4>macOS / Linux (Python 3.12+ isolated <code>.venv</code>)</h4>
-      <pre class="static-doc-code"><code>git clone {esc_github}.git &amp;&amp; cd ebenezer
-python3 --version   # Must be 3.12+ (on macOS, use python3.12 / python3.13 if python3 is 3.9)
-python3 -m venv .venv
-.venv/bin/pip install --no-deps -r requirements.lock
-.venv/bin/python -m ebenezer</code></pre>
-      <h4>Windows PowerShell (Python 3.12+ isolated <code>.venv</code>)</h4>
-      <pre class="static-doc-code"><code>git clone {esc_github}.git
-cd ebenezer
-py -3 --version   # Must be 3.12+
-py -3 -m venv .venv
-.venv\\Scripts\\pip install --no-deps -r requirements.lock
-.venv\\Scripts\\python -m ebenezer</code></pre>
-      <h4>Docker Compose</h4>
-      <pre class="static-doc-code"><code>git clone {esc_github}.git &amp;&amp; cd ebenezer
-mkdir -p ~/.ebenezer
-docker compose up -d --build</code></pre>
-      <p class="static-doc-meta">If Docker fails pulling <code>python:3.12-slim</code> with <code>401 Unauthorized</code> (common with stale Docker Hub credentials in macOS Keychain / Colima), run <code>docker logout</code> and retry.</p>
-      <h3>Do I need to open a terminal every time I want to use Ebenezer Money?</h3>
-      <p>No. Run one local setup command once after cloning — it creates your isolated Python environment, builds a native app icon in macOS Applications, Windows Start Menu, or Linux Applications (with optional Desktop shortcut and quiet background start at login), and triggers zero Gatekeeper or SmartScreen security warnings because the launcher is created locally on your computer. From then on, click the icon to open Ebenezer Money in your browser, and use <strong>Settings → Restart Server</strong> or <strong>Stop Server</strong> whenever you pull updates or want to shut down cleanly:</p>
-      <pre class="static-doc-code"><code># macOS / Linux (Python 3.12+)
-python3 scripts/install_launcher.py --setup
-
-# Windows PowerShell (Python 3.12+)
-py -3 scripts\\install_launcher.py --setup</code></pre>
-    </section>
-
-    <section class="static-doc-card" id="ai-and-upgrades">
-      <h2>Upgrades, AI Coding Tools &amp; Contributing</h2>
-      <h3>How do I upgrade when a new version is released on GitHub?</h3>
-      <p>Your SQLite household files live in your OS application-data folder outside the code folder, so updating never touches your data. <strong>If you downloaded the ZIP:</strong> download the latest ZIP from GitHub, extract it to replace your <code>ebenezer</code> folder, and re-run <code>scripts/install_launcher.py --setup</code>. <strong>If you cloned with Git:</strong> run <code>git pull</code> inside your <code>ebenezer</code> folder and re-run <code>.venv/bin/pip install --no-deps -r requirements.lock</code> (or <code>docker compose up -d --build</code> under Docker). Whenever a new release updates the SQLite schema, Ebenezer Money automatically writes a <code>&lt;datafile&gt;.db.bak.&lt;prior_version&gt;</code> backup in your data folder before migrating. Click <strong>Watch → Custom → Releases</strong> on GitHub if you want email notifications when new releases ship.</p>
-      <h3>How do AI coding assistants work with the codebase?</h3>
-      <p>Open the cloned repository in Claude Code, Cursor, Codex, Antigravity, or a local LLM workflow. <code>.agents/AGENTS.md</code> and {metrics["skill_count"]} domain skills under <code>.agents/skills/*/SKILL.md</code> document SQLite concurrency, 64-bit financial math, US tax rules, and UI tokens, while <code>.venv/bin/python scripts/run_affected_tests.py</code> runs affected tests in parallel across your CPU cores.</p>
-      <h3>What happens in future years when IRS tax brackets change, and can I contribute fixes?</h3>
-      <p>Your local install runs indefinitely with zero license server. All federal brackets, standard deductions, 50-state tax tables, ACA FPL schedules, and Medicare IRMAA thresholds live in documented Python modules inside <code>ebenezer/config.py</code> and <code>ebenezer/finance/</code>. Bug-fix pull requests (especially bank CSV/OFX edge cases or IRS/state tax citations) are welcome anytime under <code>CONTRIBUTING.md</code>; new feature proposals require maintainer sign-off in a GitHub Issue first.</p>
-    </section>
-
-    <section class="static-doc-card" id="privacy-and-methodology">
-      <h2>Privacy, Local Storage, Exports &amp; Methodology</h2>
-      <h3>Does Ebenezer Money upload my financial data or require cloud accounts?</h3>
-      <p>No. This <a href="/demo/">Live Demo</a> serves pre-rendered fictional sample households only, with zero server database. In the full local application, every account, transaction, split, and tax setting stays inside local SQLite files (<code>files/*.db</code>) on hardware you control (see <a href="/privacy/">Privacy Policy</a>).</p>
-      <h3>Can I access my local instance from a phone, tablet, or laptop?</h3>
-      <p>Yes. Because the interface runs in any modern browser and supports passcode-protected home Wi-Fi access and <strong>Tailscale</strong> (a private VPN free for personal use), you can keep your database on one computer or home NAS and reach it securely across devices with zero third-party cloud storage.</p>
-      <h3>Can I export everything cleanly with zero lock-in?</h3>
-      <p>Yes. Ebenezer Money provides three open exit paths: (1) unencrypted local <code>files/*.db</code> SQLite files readable by <code>sqlite3</code>, Python, R, or DB Browser; (2) itemized UTF-8 <code>.csv</code> exports (<code>transactions.csv</code> with split legs and transfer counterparts, <code>positions.csv</code>, report CSV exports, and <code>projections-schedule.csv</code>); and (3) lossless <code>ebenezer_backup_v1</code> <code>.json</code> archives paired with a built-in zero-data AI converter prompt in <strong>Settings</strong> that generates a local Python converter script for Monarch Money, YNAB, Actual Budget, Quicken Classic, or Beancount without pasting personal rows into any chatbot.</p>
-      <h3>How do bank imports, daily quotes, and tax simulations work?</h3>
-      <p>All statement importers (<code>CSV</code>/<code>TSV</code>, <code>OFX</code>/<code>QFX</code>, <code>Quicken</code>, <code>Moneydance</code>, and optional <code>SimpleFIN Bridge</code>) are strictly read-only with SHA-256 deduplication and zero trade or funds-transfer permissions. Optional market refreshes fetch settled NYSE daily closing prices (after 4:20 PM ET) and 3-month Treasury yields without transmitting personal balances. All projections and Roth schedules — including the <a href="/guides/why-spreadsheets-fail-at-roth-conversions/">Two-Stage Bellman DP scenario simulator</a> — are educational mathematical simulations conditioned on your inputs, not personalized investment, legal, or tax advice (see <a href="/retirement-tax-planner/">Retirement Tax Planner</a> and <a href="/disclaimer/">Disclaimer</a>).</p>
-    </section>
-
-    <section class="static-doc-card" id="self-hosting-and-comparisons">
-      <h2>Self-Hosting, Offline Use &amp; How Ebenezer Money Compares</h2>
-      <h3>How does Ebenezer Money compare to Quicken, Moneydance, Boldin, ProjectionLab, or Actual Budget?</h3>
-      <p>As of December 2026, cloud subscriptions such as Quicken, Boldin, and ProjectionLab require recurring annual fees, while open-source envelope tools like Actual Budget focus on monthly budgeting rather than multi-decade US retirement tax simulation, and desktop tools like Moneydance ship closed binaries. Ebenezer Money combines a local offline SQLite register (with read-only Quicken, Moneydance, OFX/QFX, CSV, and SimpleFIN imports), historical portfolio backtesting, and a 2026 US retirement tax and Two-Stage Bellman DP Roth conversion simulator inside one extensible, Fair Source Python codebase with no subscription — see the <a href="/compare/">Comparison page</a> and <a href="/self-hosted/">Self-Hosted overview</a>.</p>
-      <h3>Can I self-host Ebenezer Money offline on Docker, Linux, macOS, Windows, or a home NAS?</h3>
-      <p>Yes. Ebenezer Money runs locally as a single-process Python web app or inside the included <code>Dockerfile</code> and <code>docker-compose.yml</code> on macOS, Windows, Linux, or any home server/NAS, with optional passcode-protected LAN or Tailscale access across your devices. Your register, historical backtests, and retirement simulations work fully offline once installed; only optional daily NYSE close refreshes or SimpleFIN statement pulls connect to the internet.</p>
-      <h3>How extensible is the codebase for personal household edge cases?</h3>
-      <p>Because the entire Python backend, declarative Reports engine (<code>ebenezer/reports/</code>), CSV institution profiles (<code>ebenezer/csv_profiles.py</code>), and 2026 US tax modules live in a standard Git repository backed by {metrics["test_count"]:,} automated tests, you can fork or branch locally for custom credit-union CSV formats, bespoke reports, or household tax scenarios and verify every change with <code>scripts/run_affected_tests.py</code>.</p>
+      <p class="static-doc-meta">See <a href="/terms/">Full Terms &amp; FSL-1.1-ALv2 License</a> and <a href="{esc_github}/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">CONTRIBUTING.md</a> for contributor guidelines.</p>{overview_cta_html}
     </section>"""
 
 
@@ -1502,7 +1290,7 @@ def build_legal_page_sections_html(slug: str) -> str:
     extra_btn = (
         f'        <a class="btn" href="{html.escape(AUTHOR_LINKEDIN_URL, quote=True)}" target="_blank" rel="noopener noreferrer">Paul Dunn on LinkedIn →</a>\n'
         if slug == "about"
-        else '        <a class="btn" href="/source-available/">Fair Source Overview</a>\n'
+        else '        <a class="btn" href="/architecture/#ai-and-upgrades">Architecture &amp; Fair Source</a>\n'
         if slug == "terms"
         else '        <a class="btn" href="/self-hosted/">Self-Hosted Privacy &amp; Setup</a>\n'
     )
@@ -1531,7 +1319,7 @@ def build_404_sections_html() -> str:
         <a class="btn" href="/self-hosted/">Self-Hosted Setup</a>
         <a class="btn" href="/compare/">Compare Alternatives</a>
         <a class="btn" href="/guides/">All {guide_count} Guides</a>
-        <a class="btn" href="/faq/">FAQ</a>
+        <a class="btn" href="/architecture/">Architecture</a>
       </div>
     </section>"""
 
@@ -1657,7 +1445,7 @@ def build_guide_article_sections_html(
       <p class="static-doc-meta">By <a href="{html.escape(AUTHOR_LINKEDIN_URL, quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(AUTHOR_NAME)}</a> · Founder, {html.escape(APP_NAME)} (<a href="/about/">About &amp; Methodology</a>) · Updated {html.escape(CONTENT_PUBLISHED_DATE)}</p>
 {body_html}
       <p class="static-doc-meta"><strong>Educational guide only:</strong> All calculations and charts illustrate historical data or hypothetical mathematical models conditioned on stated assumptions — not personalized investment, legal, or tax advice. Consult a qualified CPA, tax attorney, or fiduciary advisor before acting.</p>
-      <p class="static-doc-meta">Run these models privately on your own machine with <a href="/">Ebenezer Money's free, local-first, self-hosted Python &amp; SQLite personal finance software</a> — explore the <a href="/retirement-tax-planner/">retirement tax &amp; backtester</a>, inspect the <a href="/architecture/">extensible architecture</a>, read <a href="/source-available/">Fair Source FSL-1.1-ALv2 details</a>, or see <a href="/compare/">how local software compares to cloud subscriptions</a> (<a href="/self-hosted/">Docker &amp; offline setup</a>).</p>
+      <p class="static-doc-meta">Run these models privately on your own machine with <a href="/">Ebenezer Money's free, local-first, self-hosted Python &amp; SQLite personal finance software</a> — explore the <a href="/retirement-tax-planner/">retirement tax &amp; backtester</a>, inspect the <a href="/architecture/">extensible architecture</a>, review <a href="/terms/">Fair Source FSL-1.1-ALv2 license terms</a>, or see <a href="/compare/">how local software compares to cloud subscriptions</a> (<a href="/self-hosted/">Docker &amp; offline setup</a>).</p>
       <hr>
       <div class="static-doc-download-actions">
         {chr(10).join("        " + link for link in nav_links)}
@@ -1764,15 +1552,13 @@ def build_static_demo_llms_txt(
             ),
             "",
             "## Core Pages",
-            f"- [Home]({origin}/): Product overview, verified metrics, and quick-start GitHub / Docker setup.",
+            f"- [Home]({origin}/): Product overview, verified metrics, quick answers, and quick-start GitHub / Docker setup.",
             f"- [Live Interactive Demo]({origin}/demo/): Zero-signup browser demo across 6 Stage 1–5 fictional households.",
-            f"- [Self-Hosted Docker & Offline SQLite]({origin}/self-hosted/): Native desktop launcher, Docker Compose, Tailscale VPN, air-gapped offline mode, read-only OFX/CSV/SimpleFIN imports, and open SQLite/CSV/JSON exports.",
+            f"- [Self-Hosted Docker & Offline SQLite]({origin}/self-hosted/): Native desktop launcher, Docker Compose, Tailscale VPN, `git pull` upgrades, air-gapped offline mode, read-only OFX/CSV/SimpleFIN imports, and open SQLite/CSV/JSON exports.",
             f"- [Compare Alternatives]({origin}/compare/): Dated high-level architectural comparison and migration notes vs. Quicken Classic/Simplifi, Moneydance, GnuCash, Boldin, ProjectionLab, Actual Budget, Firefly III, Beancount, hledger, Monarch Money, YNAB, and free DIY retirement spreadsheets (Bogleheads Retiree Portfolio Model).",
-            f"- [Source-Available Fair Source (FSL-1.1-ALv2)]({origin}/source-available/): Fair Source FSL-1.1-ALv2 terms, `.agents/` domain guides for AI coding assistants, built-in declarative Reports, and `git pull` upgrades.",
             f"- [Retirement Tax & Portfolio Backtester]({origin}/retirement-tax-planner/): {STATUTORY_TAX_MODEL_YEAR} OBBBA brackets, Senior Bonus, ACA 400% FPL cliffs, 2-year Medicare IRMAA, SECURE 2.0 RMDs, Rule 72(t) SEPP, Inherited IRAs, Two-Stage Bellman DP, and TWR/XIRR/MA/SMA/MMA backtesting.",
-            f"- [Architecture & Code Test Coverage]({origin}/architecture/): 64-bit Python/NumPy solver design, Two-Stage Bellman DP, {release_metrics['test_count']:,} tests, and GitHub Actions CI.",
-            f"- [FAQ & Setup]({origin}/faq/): Free FSL-1.1-ALv2 licensing, US tax/USD scope, Docker & launcher setup, `git pull` upgrades, and open SQLite/CSV/JSON exports.",
-            f"- [About & Founder]({origin}/about/): Founder Paul Dunn, mid-1990s personal investment software lineage, engineering background, and methodology.",
+            f"- [Architecture, Code Test Coverage & Fair Source]({origin}/architecture/): 64-bit Python/NumPy solver design, Two-Stage Bellman DP, {release_metrics['test_count']:,} automated tests, GitHub Actions CI, `.agents/` AI domain guides, declarative built-in Reports, and Fair Source FSL-1.1-ALv2 overview.",
+            f"- [About & Founder]({origin}/about/): Founder Paul Dunn, mid-1990s personal investment software lineage, engineering background, verification standards, and methodology.",
             f"- [All {release_metrics['guide_count']} Financial Guides]({origin}/guides/) ([RSS Feed]({origin}/guides/feed.xml)): Free plain-English guides with interactive historical charts.",
             f"- [GitHub Repository]({GITHUB_REPO_URL}) · [Discussions]({GITHUB_DISCUSSIONS_URL}) · [Issues]({GITHUB_ISSUES_URL})",
             f"- [Privacy Policy]({origin}/privacy/) · [Terms & FSL-1.1-ALv2 License]({origin}/terms/) · [Educational Disclaimer]({origin}/disclaimer/)",

@@ -1082,11 +1082,9 @@ def test_e2e_static_demo_zero_backend_all_tabs_viewports_and_readonly_guards(
             "/",
             "/self-hosted/",
             "/compare/",
-            "/source-available/",
             "/retirement-tax-planner/",
             "/guides/",
             "/architecture/",
-            "/faq/",
             "/about/",
             "/privacy/",
             "/terms/",
@@ -1100,6 +1098,52 @@ def test_e2e_static_demo_zero_backend_all_tabs_viewports_and_readonly_guards(
                     "document.readyState === 'complete' && Boolean(document.querySelector('.static-doc-shell'))",
                     desc=f"{static_path} loaded",
                 )
+                if static_path == "/":
+                    home_layout = browser.eval_js(
+                        """(() => {
+                            const hero = document.getElementById("hero");
+                            const previews = document.getElementById("app-previews");
+                            const stats = document.getElementById("stats-strip");
+                            const navLinks = Array.from(document.querySelectorAll(".static-doc-nav a"));
+                            const navCenters = navLinks.map((a) => {
+                                const r = a.getBoundingClientRect();
+                                return Math.round(r.top + r.height / 2);
+                            });
+                            const statTops = Array.from(document.querySelectorAll("#stats-strip .static-doc-stat-card")).map(
+                                (c) => Math.round(c.getBoundingClientRect().top)
+                            );
+                            const uniqueRows = (vals) => {
+                                const rows = [];
+                                for (const v of vals) {
+                                    if (!rows.some((r) => Math.abs(r - v) <= 6)) rows.push(v);
+                                }
+                                return rows.length;
+                            };
+                            return {
+                                heroBottom: hero ? hero.getBoundingClientRect().bottom : -1,
+                                previewsTop: previews ? previews.getBoundingClientRect().top : -1,
+                                previewsBottom: previews ? previews.getBoundingClientRect().bottom : -1,
+                                statsTop: stats ? stats.getBoundingClientRect().top : -1,
+                                navLinkCount: navLinks.length,
+                                navRowCount: uniqueRows(navCenters),
+                                statRowCount: uniqueRows(statTops),
+                            };
+                        })()"""
+                    )
+                    assert home_layout["navLinkCount"] == 7
+                    assert home_layout["heroBottom"] <= home_layout["previewsTop"] + 1
+                    assert home_layout["previewsBottom"] <= home_layout["statsTop"] + 1
+                    if vp == DESKTOP_VIEWPORT:
+                        assert home_layout["navRowCount"] == 1, (
+                            f"Expected single-row desktop nav on /, got {home_layout}"
+                        )
+                        assert home_layout["statRowCount"] == 1, (
+                            f"Expected 4x1 desktop #stats-strip on /, got {home_layout}"
+                        )
+                    else:
+                        assert home_layout["statRowCount"] == 2, (
+                            f"Expected compact 2x2 mobile #stats-strip on /, got {home_layout}"
+                        )
                 doc_sticky_info = browser.eval_js(
                     """(() => {
                         const hdr = document.querySelector(".static-doc-header");
