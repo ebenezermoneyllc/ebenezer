@@ -14,9 +14,18 @@ I maintain this runbook to document the operational commands, environment variab
 Execute all Python and test commands using the workspace virtual environment (`.venv`):
 
 ```bash
-# 1. Start the local single-instance Ebenezer Money application
+# 1. Start the local single-instance Ebenezer Money application (or print log path / access passcode)
 .venv/bin/python -m ebenezer
 .venv/bin/python -m ebenezer --no-browser
+.venv/bin/python -m ebenezer --log-path
+.venv/bin/python -m ebenezer --print-passcode
+
+# 1b. Run or upgrade the pre-built multi-arch GHCR Docker Compose container (named volume `ebenezer_data:/data`;
+#     uncomment `build: .` in docker-compose.yml and pass `--build` only when testing uncommitted local edits)
+docker compose up -d
+docker exec ebenezer python -m ebenezer --print-passcode
+docker compose pull && docker compose up -d
+docker compose down
 
 # 2. Rebuild sample JSON fixtures (ebenezer/data/samples/*.json + tests/fixtures/samples/*.json)
 .venv/bin/python scripts/build_sample_fixtures.py
@@ -81,6 +90,6 @@ Ebenezer Money is strictly read-only with respect to financial institutions and 
 
 ---
 
-## 5. Version Control Protocol
+## 5. Version Control & Automatic GHCR Container Sync Protocol
 
-Local commits, branches, and merges are permitted once verification passes; never execute `git push` unless explicitly requested. Consult [git_workflow](../git_workflow/SKILL.md) for the pre-completion checklist.
+Local commits, branches, and merges are permitted once verification passes; never execute `git push` unless explicitly requested. Whenever a user-requested `git push` lands on `main` (or pushes a `vX.Y.Z` release tag), [`.github/workflows/docker-publish.yml`](../../../.github/workflows/docker-publish.yml) automatically builds and publishes updated multi-architecture (`linux/amd64` + `linux/arm64`) `ghcr.io/ebenezermoneyllc/ebenezer:latest` (and SemVer release) images — never manually `docker push` a single-architecture local image to GHCR, and always verify `docker-publish.yml` finishes green via `gh run watch --exit-status`. Consult [git_workflow](../git_workflow/SKILL.md) for the pre-completion checklist.

@@ -169,15 +169,17 @@ git pull
 
 ---
 
-## 6. Maintainer Release Checklist (GitHub Release + Cloudflare Pages Static Demo)
+## 6. Maintainer Release Checklist (GitHub Release, Multi-Arch GHCR Container & Cloudflare Pages)
+
+Every runtime push to `main` (`ebenezer/**`, [`Dockerfile`](../Dockerfile), [`.dockerignore`](../.dockerignore), [`docker-compose.yml`](../docker-compose.yml), [`pyproject.toml`](../pyproject.toml), [`requirements.lock`](../requirements.lock), [`LICENSE`](../LICENSE), or [`.github/workflows/docker-publish.yml`](../.github/workflows/docker-publish.yml)) automatically triggers GitHub Actions `docker-publish.yml` to build native `linux/amd64` and `linux/arm64` images, verify `HEALTHCHECK` + `--print-passcode` + `POST /api/auth/unlock`, and update `ghcr.io/ebenezermoneyllc/ebenezer:latest` and `:sha-<7char>` (never push local single-arch builds manually to GHCR). Watch `gh run list --workflow=docker-publish.yml` / `gh run watch <run-id> --exit-status` after pushing to `main` to confirm `:latest` stays synchronized with `main`.
 
 Follow this checklist whenever publishing a new tagged release to `github.com/ebenezermoneyllc/ebenezer` and updating `ebenezermoney.com`:
 
 1. **Bump Version & Update Changelog**:
    - Update `__version__` in [`ebenezer/__init__.py`](../ebenezer/__init__.py) (strict numeric `MAJOR.MINOR.PATCH` SemVer) and add release notes at the top of [`CHANGELOG.md`](../CHANGELOG.md).
-2. **Run Full Verification & Tag Release**:
+2. **Run Full Verification, Tag Release & Watch Multi-Arch GHCR Publish**:
    - Run `autoflake --check`, `.venv/bin/python scripts/build_brand_assets.py --check`, and `.venv/bin/python scripts/run_affected_tests.py --release` across `N − 2` cores.
-   - Commit, tag `v<version>`, push to GitHub, and publish the GitHub Release notes.
+   - Commit, create annotated tag `v<version>`, push `git push origin main v<version>`, publish the GitHub Release notes, and watch [`.github/workflows/docker-publish.yml`](../.github/workflows/docker-publish.yml) finish green (`gh run watch --exit-status`) so `ghcr.io/ebenezermoneyllc/ebenezer` publishes `:latest`, `:<version>`, and `:<major>.<minor>` across `linux/amd64` and `linux/arm64`.
 3. **Rebuild & Publish Static Showcase (`ebenezermoney.com`)**:
    - Rebuild the zero-backend Cloudflare Pages bundle into `dist/static_demo/` and deploy to the `ebenezermoney` Pages project (always passing `--branch main` when deploying from a non-`main` local branch so Cloudflare updates production rather than only a preview URL):
 

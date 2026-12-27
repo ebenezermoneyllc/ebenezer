@@ -6,6 +6,13 @@ I record notable user-facing changes for each public Ebenezer Money release in t
 
 ---
 
+## v0.11.1 — Standalone `compose.yaml` Download Snippet & GHCR `main`-Push Sync Guardrails
+
+* **Zero-Clone `compose.yaml` Download Snippet ([`README.md`](README.md))**: Adds the direct `curl -fsSL https://raw.githubusercontent.com/ebenezermoneyllc/ebenezer/main/docker-compose.yml -o compose.yaml` and `docker compose ps` commands to **Option C: Docker Compose** so terminal users can start the pre-built GHCR image from any empty folder without cloning the repository.
+* **GHCR `main`-Push Sync & CI Watch Runbooks ([`docs/DEPLOYMENT_OPERATIONS.md`](docs/DEPLOYMENT_OPERATIONS.md), `.agents/skills/{git_workflow,operational_manual}/SKILL.md`)**: Documents automatic multi-arch GHCR `:latest` publishing via `.github/workflows/docker-publish.yml` on `main` pushes and `vX.Y.Z` tags, forbids manual single-arch local `docker push` overwrites, and requires `gh run watch --exit-status` verification whenever pushing to `main` or tagging a release.
+
+---
+
 ## v0.11.0 — Multi-Arch GHCR Container Image, Named Volume Compose & CLI Passcode Helper
 
 * **Multi-Architecture GHCR Container Publishing & OCI Image Metadata ([`.github/workflows/docker-publish.yml`](.github/workflows/docker-publish.yml), [`Dockerfile`](Dockerfile))**: Publishes pre-built `linux/amd64` and native `linux/arm64` images to `ghcr.io/ebenezermoneyllc/ebenezer` (`:latest` and `:sha-<7char>` on runtime `main` pushes, plus `:0.11.0` and `:0.11` on SemVer release tags) gated by a live container `HEALTHCHECK`, `--print-passcode`, and `POST /api/auth/unlock` smoke test, and adds standard OpenContainers (`org.opencontainers.image.*`) labels to Stage 2 of [`Dockerfile`](Dockerfile).

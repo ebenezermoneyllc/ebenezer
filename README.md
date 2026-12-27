@@ -4,7 +4,7 @@ I built Ebenezer Money because I got tired of choosing between cloud finance sub
 
 It is a free, local-first personal finance register, portfolio backtester, and U.S. retirement tax simulator written in Python and SQLite. Everything runs privately on hardware you own (`macOS`, `Windows`, `Linux`, or Docker — with optional remote access over Tailscale or home Wi-Fi) under the Fair Source [`FSL-1.1-ALv2`](LICENSE) license (converting each release to Apache 2.0 after two years) with no subscriptions and no cloud accounts.
 
-* **Release status & scope:** Public Beta (`v0.11.0`) · U.S. federal and 50-state (+ D.C.) tax rules in U.S. dollars (`USD`)
+* **Release status & scope:** Public Beta (`v0.11.1`) · U.S. federal and 50-state (+ D.C.) tax rules in U.S. dollars (`USD`)
 * **Verification:** `2,400+` automated tests — more lines of test code than app code, `90%+` overall and `95%+` tax & Bellman DP code test coverage
 * **Website & live interactive demo (no signup, 6 sample households):** https://ebenezermoney.com/ · https://ebenezermoney.com/demo/
 * **27 plain-English financial guides & architecture notes:** https://ebenezermoney.com/guides/ · https://ebenezermoney.com/architecture/
@@ -105,13 +105,17 @@ py -3 -m venv .venv
 Pre-built multi-architecture (`linux/amd64` and `linux/arm64`) images publish to `ghcr.io/ebenezermoneyllc/ebenezer:latest` (plus `:0.11.0` and `:0.11`), so you can start from a cloned repository or paste [`docker-compose.yml`](docker-compose.yml) straight into Portainer, Dockge, Unraid, Synology, or any empty folder (`compose.yaml`) without running `git clone`:
 
 ```bash
-# Start from a cloned repo (or save docker-compose.yml as compose.yaml in any folder)
+# If you have not cloned the repo, download compose.yaml into any empty folder first:
+curl -fsSL https://raw.githubusercontent.com/ebenezermoneyllc/ebenezer/main/docker-compose.yml -o compose.yaml
+
+# Pull the pre-built GHCR image and start in the background
 docker compose up -d
 
 # Print the initial browser access passcode (stored at 0600 inside ebenezer_data:/data/secrets.json)
 docker exec ebenezer python -m ebenezer --print-passcode
 
-# Inspect container logs or stop cleanly
+# Inspect health & logs, or stop cleanly (preserves your ebenezer_data SQLite volume)
+docker compose ps
 docker compose logs -f
 docker compose down
 ```
@@ -171,7 +175,7 @@ If you clone or fork the repository to customize reports, bank CSV profiles, or 
 .venv/bin/python scripts/run_affected_tests.py --release
 ```
 
-Ebenezer Money is in **Public Beta (`v0.11.0`)** — please double-check numbers before acting on them, and if you spot a bank CSV/OFX edge case or a tax rule discrepancy, open a GitHub Issue with a sample or IRS/state citation (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
+Ebenezer Money is in **Public Beta (`v0.11.1`)** — please double-check numbers before acting on them, and if you spot a bank CSV/OFX edge case or a tax rule discrepancy, open a GitHub Issue with a sample or IRS/state citation (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
 
 ---
 
