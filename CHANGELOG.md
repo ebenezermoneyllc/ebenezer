@@ -6,6 +6,12 @@ I record notable user-facing changes for each public Ebenezer Money release in t
 
 ---
 
+## v0.12.2 — Glama MCP Tool-Catalog Link & Schema Release Runbook
+
+* **Glama MCP Listing Reference & Release Runbook ([`README.md`](README.md), [`docs/DEPLOYMENT_OPERATIONS.md`](docs/DEPLOYMENT_OPERATIONS.md))**: Links the live [Glama MCP server catalog (`ebenezermoneyllc/ebenezer`)](https://glama.ai/mcp/servers/ebenezermoneyllc/ebenezer) in `README.md` so readers can inspect the 15 tool schemas online before installing, and documents in `docs/DEPLOYMENT_OPERATIONS.md` that Glama's hosted container release only needs a manual rebuild when `ebenezer/mcp/*` tool, resource, or prompt schemas change.
+
+---
+
 ## v0.12.1 — Glama MCP Directory Maintainer Ownership Manifest
 
 * **Glama MCP Organization Ownership Manifest ([`glama.json`](glama.json))**: Adds root [`glama.json`](glama.json) conforming to `https://glama.ai/mcp/schemas/server.json` (`maintainers: ["paulfdunn"]`) so the `ebenezermoneyllc/ebenezer` GitHub Organization repository can be verified and claimed on the Glama MCP directory.

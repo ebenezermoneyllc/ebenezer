@@ -4,7 +4,7 @@ I built Ebenezer Money because I got tired of choosing between cloud finance sub
 
 It is a free, local-first personal finance register, portfolio backtester, and U.S. retirement tax simulator written in Python and SQLite. Everything runs privately on hardware you own (`macOS`, `Windows`, `Linux`, or Docker — with optional remote access over Tailscale or home Wi-Fi) under the Fair Source [`FSL-1.1-ALv2`](LICENSE) license (converting each release to Apache 2.0 after two years) with no subscriptions and no cloud accounts.
 
-* **Release status & scope:** Public Beta (`v0.12.1`) · U.S. federal and 50-state (+ D.C.) tax rules in U.S. dollars (`USD`)
+* **Release status & scope:** Public Beta (`v0.12.2`) · U.S. federal and 50-state (+ D.C.) tax rules in U.S. dollars (`USD`)
 * **Verification:** `2,400+` automated tests — more lines of test code than app code, `90%+` overall and `95%+` tax & Bellman DP code test coverage
 * **Website & live interactive demo (no signup, 6 sample households):** https://ebenezermoney.com/ · https://ebenezermoney.com/demo/
 * **27 plain-English financial guides & architecture notes:** https://ebenezermoney.com/guides/ · https://ebenezermoney.com/architecture/
@@ -164,7 +164,7 @@ codex mcp add ebenezer -- /path/to/ebenezer/.venv/bin/python -m ebenezer --mcp -
 claude mcp add ebenezer -- docker exec -i ebenezer python -m ebenezer --mcp --mcp-redact-details
 ```
 
-`--mcp` enforces strict read-only database mode (`PRAGMA query_only=ON` — the AI cannot edit or delete your existing household data), blocks `secrets.json` access, skips network warmup threads, and accepts `--mcp-redact-details` to mask payees, memos, CapEx notes, person names, and `4+`-digit account numbers while keeping `$0.01` numeric totals exact. Open **Settings → Data Files, Backups & Portability → Connect AI Assistant (Local Read-Only MCP)** for `mcpServers` JSON snippets (for Claude Desktop, Cursor, Windsurf, Zed, Antigravity, LM Studio, Continue, and Cline), or read [`docs/MCP_SERVER_SPEC.md`](docs/MCP_SERVER_SPEC.md).
+`--mcp` enforces strict read-only database mode (`PRAGMA query_only=ON` — the AI cannot edit or delete your existing household data), blocks `secrets.json` access, skips network warmup threads, and accepts `--mcp-redact-details` to mask payees, memos, CapEx notes, person names, and `4+`-digit account numbers while keeping `$0.01` numeric totals exact. Open **Settings → Data Files, Backups & Portability → Connect AI Assistant (Local Read-Only MCP)** for `mcpServers` JSON snippets (for Claude Desktop, Cursor, Windsurf, Zed, Antigravity, LM Studio, Continue, and Cline), browse all 15 tool schemas and quality checks on [Glama (`ebenezermoneyllc/ebenezer`)](https://glama.ai/mcp/servers/ebenezermoneyllc/ebenezer) or test them online in [Glama MCP Inspector](https://glama.ai/mcp/inspector), or read [`docs/MCP_SERVER_SPEC.md`](docs/MCP_SERVER_SPEC.md).
 
 ---
 
@@ -195,7 +195,7 @@ If you clone or fork the repository to customize reports, bank CSV profiles, or 
 .venv/bin/python scripts/run_affected_tests.py --release
 ```
 
-Ebenezer Money is in **Public Beta (`v0.12.1`)** — please double-check numbers before acting on them, and if you spot a bank CSV/OFX edge case or a tax rule discrepancy, open a GitHub Issue with a sample or IRS/state citation (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
+Ebenezer Money is in **Public Beta (`v0.12.2`)** — please double-check numbers before acting on them, and if you spot a bank CSV/OFX edge case or a tax rule discrepancy, open a GitHub Issue with a sample or IRS/state citation (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
 
 ---
 
