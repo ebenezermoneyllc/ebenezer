@@ -6,6 +6,12 @@ I record notable user-facing changes for each public Ebenezer Money release in t
 
 ---
 
+## v0.12.3 — Standalone `/fair-source/` Announcement Page (`FSL-1.1-ALv2`)
+
+* **Standalone Fair Source Announcement Page (`scripts/static_site_pages.py`, `scripts/build_static_demo.py`, `tests/test_static_demo_build.py`)**: Publishes `/fair-source/` explaining why Ebenezer Money LLC releases its local Python and SQLite personal finance register, portfolio backtester, and U.S. retirement tax simulator under verbatim Fair Source `FSL-1.1-ALv2` (converting each release automatically to Apache 2.0 after two years), wired into `/architecture/`, `/terms/`, `sitemap.xml`, and `llms.txt`.
+
+---
+
 ## v0.12.2 — Glama MCP Tool-Catalog Link & Schema Release Runbook
 
 * **Glama MCP Listing Reference & Release Runbook ([`README.md`](README.md), [`docs/DEPLOYMENT_OPERATIONS.md`](docs/DEPLOYMENT_OPERATIONS.md))**: Links the live [Glama MCP server catalog (`ebenezermoneyllc/ebenezer`)](https://glama.ai/mcp/servers/ebenezermoneyllc/ebenezer) in `README.md` so readers can inspect the 15 tool schemas online before installing, and documents in `docs/DEPLOYMENT_OPERATIONS.md` that Glama's hosted container release only needs a manual rebuild when `ebenezer/mcp/*` tool, resource, or prompt schemas change.

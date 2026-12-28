@@ -67,6 +67,7 @@ from scripts.static_site_pages import (
     build_compare_sections_html,
     build_concise_meta_description,
     build_concise_seo_title,
+    build_fair_source_sections_html,
     build_guide_article_sections_html,
     build_guides_index_sections_html,
     build_guides_rss_xml,
@@ -1943,6 +1944,60 @@ def build_static_demo(
             )
             _write_text_file(resolved_output / "architecture" / "index.html", arch_html)
 
+            fair_desc = (
+                "Why Ebenezer Money LLC publishes its local Python and SQLite personal finance and "
+                "U.S. retirement tax software under Fair Source (FSL-1.1-ALv2)."
+            )
+            fair_crumbs = [("Home", "/"), ("Fair Source", "/fair-source/")]
+            _, fair_pub_dt_iso, fair_mod_dt_iso = _page_dates(
+                "/fair-source/",
+                (REPO_ROOT / "LICENSE", REPO_ROOT / "scripts" / "static_site_pages.py"),
+            )
+            fair_json_ld: Dict[str, Any] = {
+                "@context": "https://schema.org",
+                "@graph": [
+                    *org_author_nodes,
+                    {
+                        "@type": "Article",
+                        "@id": f"{effective_origin}/fair-source/#article",
+                        "headline": "Why Ebenezer Money Is Fair Source (FSL-1.1-ALv2)",
+                        "description": fair_desc,
+                        "url": f"{effective_origin}/fair-source/",
+                        "mainEntityOfPage": {"@type": "WebPage", "@id": f"{effective_origin}/fair-source/"},
+                        "image": og_image_object,
+                        "inLanguage": "en-US",
+                        "isAccessibleForFree": True,
+                        "datePublished": fair_pub_dt_iso,
+                        "dateModified": fair_mod_dt_iso,
+                        "about": {"@id": f"{effective_origin}/#software"},
+                        "author": {"@id": f"{effective_origin}/#author"},
+                        "publisher": {"@id": f"{effective_origin}/#organization"},
+                    },
+                    build_breadcrumb_node(effective_origin, fair_crumbs),
+                ],
+            }
+            fair_html = render_static_doc_page_html(
+                page_title="Why Ebenezer Money Is Fair Source (FSL-1.1)",
+                page_description=fair_desc,
+                current_page="fair_source",
+                body_sections_html=build_fair_source_sections_html(release_metrics),
+                viz_css_vars=viz_css,
+                theme_color=theme_color,
+                csp_meta=csp_meta,
+                site_url=clean_site_url,
+                canonical_path="/fair-source/",
+                og_type="article",
+                article_meta={
+                    "author_url": AUTHOR_LINKEDIN_URL,
+                    "section": "Fair Source Licensing",
+                    "published_time": fair_pub_dt_iso,
+                    "modified_time": fair_mod_dt_iso,
+                },
+                json_ld_payload=fair_json_ld,
+                breadcrumbs=fair_crumbs,
+            )
+            _write_text_file(resolved_output / "fair-source" / "index.html", fair_html)
+
             # Emit real 404.html so Cloudflare Pages returns HTTP 404 (not SPA-fallback Soft 404 HTTP 200).
             not_found_html = render_static_doc_page_html(
                 page_title="Page Not Found",
@@ -1973,6 +2028,7 @@ def build_static_demo(
                     "/compare/",
                     "/retirement-tax-planner/",
                     "/architecture/",
+                    "/fair-source/",
                     "/about/",
                     "/guides/",
                     *[f"/guides/{str(g.get('slug') or '')}/" for g in ordered_guides if g.get("slug")],

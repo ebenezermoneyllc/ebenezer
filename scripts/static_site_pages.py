@@ -1297,7 +1297,7 @@ def build_architecture_sections_html(
     <section class="static-doc-card" id="ai-and-upgrades">
       <h2>Fair Source License, AI Coding Guides &amp; Safe Schema Upgrades</h2>
       <ul>
-        <li><strong>Fair Source <code>FSL-1.1-ALv2</code> → Apache 2.0:</strong> Free for personal, household, educational, and internal use, with each software release converting automatically to the permissive <strong>Apache License, Version 2.0</strong> two years after publication (while the {metrics["guide_count"]} written financial guides in <code>ebenezer/data/guides/*</code> remain under <code>CC BY-NC-ND 4.0</code> and trademarks remain reserved in <code>TRADEMARKS.md</code>; see <a href="/terms/">Terms &amp; License</a>).</li>
+        <li><strong>Fair Source <code>FSL-1.1-ALv2</code> → Apache 2.0:</strong> Free for personal, household, educational, and internal use, with each software release converting automatically to the permissive <strong>Apache License, Version 2.0</strong> two years after publication (while the {metrics["guide_count"]} written financial guides in <code>ebenezer/data/guides/*</code> remain under <code>CC BY-NC-ND 4.0</code> and trademarks remain reserved in <code>TRADEMARKS.md</code>; read <a href="/fair-source/">Why Ebenezer Money Is Fair Source</a> and <a href="/terms/">Terms &amp; License</a>).</li>
         <li><strong>AI Coding &amp; Domain Engineering Guides (<code>.agents/AGENTS.md</code> &amp; MCP Server):</strong> Structured for Claude Code, Cursor, Codex, Antigravity, and human contributors with root <code>CLAUDE.md</code> / <code>AGENTS.md</code> pointers, {metrics["skill_count"]} domain skills under <code>.agents/skills/*/SKILL.md</code>, {metrics["docs_count"]} reference specs in <code>docs/*.md</code> (including <code>docs/MCP_SERVER_SPEC.md</code>), and a built-in read-only stdio MCP server (<code>ebenezer/mcp/*</code>, <code>server.json</code>).</li>
         <li><strong>Declarative Built-In Reports (<code>ebenezer/reports/</code>):</strong> Serves 5 built-in accounting and tax reports (including Capital Gains in <code>capital_gains.py</code>) backed by SQLite view <code>v_cashflow_entries</code>, unified <code>category_rules</code> tax attribution, and the typed contract in <code>docs/CUSTOM_REPORTS_SPEC.md</code>.</li>
         <li><strong>Clean <code>git pull</code> Upgrades &amp; Pre-Migration Backups:</strong> Starts from a clean <code>0.10.0</code> public schema baseline, writes automatic <code>&lt;datafile&gt;.db.bak.&lt;prior_version&gt;</code> SQLite backups inside <code>init_database()</code> before any post-launch migration, and keeps federal and 50-state tax tables in readable Python modules (<code>ebenezer/config.py</code>, <code>ebenezer/finance/</code>).</li>
@@ -1340,7 +1340,7 @@ def build_legal_page_sections_html(slug: str) -> str:
     extra_btn = (
         f'        <a class="btn" href="{html.escape(AUTHOR_LINKEDIN_URL, quote=True)}" target="_blank" rel="noopener noreferrer">Paul Dunn on LinkedIn →</a>\n'
         if slug == "about"
-        else '        <a class="btn" href="/architecture/#ai-and-upgrades">Architecture &amp; Fair Source</a>\n'
+        else '        <a class="btn" href="/fair-source/">Why Ebenezer Money Is Fair Source →</a>\n'
         if slug == "terms"
         else '        <a class="btn" href="/self-hosted/">Self-Hosted Privacy &amp; Setup</a>\n'
     )
@@ -1352,6 +1352,45 @@ def build_legal_page_sections_html(slug: str) -> str:
         <a class="btn" href="/demo/">Try Live Demo →</a>
         <a class="btn" href="/guides/">Read All {len(GUIDE_SEO_METADATA)} Guides</a>
 {extra_btn}      </div>
+    </article>"""
+
+
+def build_fair_source_sections_html(release_metrics: Dict[str, Any]) -> str:
+    """Renders the standalone `/fair-source/` founder announcement page for `FSL-1.1-ALv2`."""
+    esc_github = html.escape(GITHUB_REPO_URL, quote=True)
+    esc_author = html.escape(AUTHOR_NAME, quote=True)
+    esc_ver = html.escape(APP_VERSION, quote=True)
+    test_cnt = f"{int(release_metrics['test_count']):,}"
+    guide_cnt = int(release_metrics["guide_count"])
+    return f"""    <article class="static-doc-card guide-markdown-body" id="fair-source-announcement">
+      <span class="static-doc-case-badge">Fair Source Announcement · December 2026 · {esc_author}, Founder</span>
+      <h1>Why Ebenezer Money Is Fair Source (FSL-1.1-ALv2)</h1>
+      <p>I have written software for my own personal investments since the mid-1990s. When I decided to publish <strong>Ebenezer Money</strong> (Public Beta v{esc_ver}) — a local-first Python and SQLite personal finance register, portfolio backtester, and U.S. retirement tax simulator — neither closed cloud SaaS nor Day-1 permissive licensing matched what I wanted to build.</p>
+      <p>Closed finance subscriptions force households to store years of bank, brokerage, and tax records on a remote vendor server and pay monthly rent just to inspect their own balances. On the other hand, publishing a {test_cnt}-test U.S. federal and 50-state Roth conversion, pre-65 ACA healthcare cliff, and Medicare IRMAA solver under Day-1 MIT or Apache 2.0 lets commercial aggregators re-host the codebase as a paid cloud wrapper overnight without contributing back.</p>
+
+      <h2>Why I Chose Unmodified FSL-1.1-ALv2</h2>
+      <p>Ebenezer Money LLC publishes all Ebenezer Money software code under the verbatim <strong>Functional Source License, Version 1.1, ALv2 Future License (<a href="https://fsl.software/" target="_blank" rel="noopener noreferrer">FSL-1.1-ALv2</a>)</strong> stewardship model defined at <strong><a href="https://fair.io/" target="_blank" rel="noopener noreferrer">fair.io</a></strong>:</p>
+      <ul>
+        <li><strong>Free to Run, Audit, Fork &amp; Customize Locally:</strong> Households, self-hosters, students, researchers, and developers can run Ebenezer Money natively on macOS, Windows, Linux, or Docker — and inspect, modify, or extend every Python, SQLite, JavaScript, and local MCP module — without license keys, phone-home checks, or cloud accounts.</li>
+        <li><strong>One Clear Commercial Boundary:</strong> You can use and modify the software for any Permitted Purpose; the sole restriction is a Competing Use — offering Ebenezer Money or a commercial substitute built from its code to third parties as a paid product or hosted service.</li>
+        <li><strong>Automatic Apache 2.0 Conversion After Two Years:</strong> Every release carries an irrevocable, self-executing grant converting that version to the OSI-approved <strong>Apache License, Version 2.0</strong> on the second anniversary of publication, guaranteeing permanent open-source preservation and zero vendor lock-in.</li>
+      </ul>
+
+      <h2>Clear Boundary Between Software Code, Guides &amp; Brand Marks</h2>
+      <p>To keep licensing unambiguous for contributors and forks, the repository separates code from editorial prose and brand identity:</p>
+      <ul>
+        <li><strong>Software Source Code &amp; Tests (<a href="{esc_github}/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">LICENSE</a>):</strong> Unmodified <code>FSL-1.1-ALv2</code> (converting each release to <code>Apache-2.0</code> after two years), paired with permissive third-party dependencies documented in <code>docs/THIRD_PARTY_LICENSES.md</code>.</li>
+        <li><strong>Written Financial Guides:</strong> The {guide_cnt} long-form educational articles in <code>ebenezer/data/guides/*</code> are licensed separately under <code>CC BY-NC-ND 4.0</code> (free to read and share unmodified non-commercially) and do not convert to Apache 2.0.</li>
+        <li><strong>Trademarks:</strong> The Ebenezer Money name and logos remain reserved under <code>TRADEMARKS.md</code> as permitted by the <code>FSL-1.1-ALv2</code> Trademarks clause.</li>
+      </ul>
+      <p>Read the full legal text in <a href="/terms/">Terms &amp; License</a>, inspect the engineering and test matrix on <a href="/architecture/">Architecture</a>, or explore the zero-signup browser showcase below.</p>
+
+      <div class="static-doc-download-actions">
+        <a class="btn btn-primary" href="{esc_github}" target="_blank" rel="noopener noreferrer">Get Free on GitHub →</a>
+        <a class="btn" href="{esc_github}/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">View Verbatim FSL-1.1-ALv2 LICENSE</a>
+        <a class="btn" href="https://fair.io/" target="_blank" rel="noopener noreferrer">Learn About Fair Source (fair.io)</a>
+        <a class="btn" href="/demo/">Try Live Demo →</a>
+      </div>
     </article>"""
 
 
@@ -1608,6 +1647,7 @@ def build_static_demo_llms_txt(
             f"- [Compare Alternatives]({origin}/compare/): Dated high-level architectural comparison and migration notes vs. Quicken Classic/Simplifi, Moneydance, GnuCash, Boldin, ProjectionLab, Actual Budget, Firefly III, Beancount, hledger, Monarch Money, YNAB, and free DIY retirement spreadsheets (Bogleheads Retiree Portfolio Model).",
             f"- [Retirement Tax & Portfolio Backtester]({origin}/retirement-tax-planner/): {STATUTORY_TAX_MODEL_YEAR} OBBBA brackets, Senior Bonus, ACA 400% FPL cliffs, 2-year Medicare IRMAA, SECURE 2.0 RMDs, Rule 72(t) SEPP, Inherited IRAs, Two-Stage Bellman DP, and TWR/XIRR/MA/SMA/MMA backtesting.",
             f"- [Architecture, Code Test Coverage & Fair Source]({origin}/architecture/): 64-bit Python/NumPy solver design, Two-Stage Bellman DP, {release_metrics['test_count']:,} automated tests, GitHub Actions CI, `.agents/` AI domain guides, [Why Fork Instead of Vibe-Coding]({origin}/architecture/#fork-vs-vibe-code), declarative built-in Reports, and Fair Source FSL-1.1-ALv2 overview.",
+            f"- [Why Ebenezer Money Is Fair Source (FSL-1.1-ALv2)]({origin}/fair-source/): Founder announcement explaining why Ebenezer Money LLC publishes its software under verbatim FSL-1.1-ALv2 (converting each release to Apache 2.0 after 2 years).",
             f"- [About & Founder]({origin}/about/): Founder Paul Dunn, mid-1990s personal investment software lineage, engineering background, verification standards, and methodology.",
             f"- [All {release_metrics['guide_count']} Financial Guides]({origin}/guides/) ([RSS Feed]({origin}/guides/feed.xml)): Free plain-English guides with interactive historical charts.",
             f"- [GitHub Repository]({GITHUB_REPO_URL}) · [Discussions]({GITHUB_DISCUSSIONS_URL}) · [Issues]({GITHUB_ISSUES_URL})",

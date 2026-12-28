@@ -297,6 +297,7 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
         "https://ebenezermoney.com/compare/",
         "https://ebenezermoney.com/retirement-tax-planner/",
         "https://ebenezermoney.com/architecture/",
+        "https://ebenezermoney.com/fair-source/",
         "https://ebenezermoney.com/guides/feed.xml",
         "https://ebenezermoney.com/terms/",
         "https://ebenezermoney.com/privacy/",
@@ -345,6 +346,13 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     assert 'rel="canonical" href="https://ebenezermoney.com/privacy/"' in privacy_html
     assert 'rel="canonical" href="https://ebenezermoney.com/terms/"' in terms_html
     assert 'rel="canonical" href="https://ebenezermoney.com/disclaimer/"' in disclaimer_html
+    fair_source_html = (bundle_dir / "fair-source" / "index.html").read_text(encoding="utf-8")
+    assert 'rel="canonical" href="https://ebenezermoney.com/fair-source/"' in fair_source_html
+    assert 'href="https://fair.io/"' in fair_source_html
+    assert 'href="https://fsl.software/"' in fair_source_html
+    assert _BANNED_COPY_TERMS_RE.search(fair_source_html) is None
+    assert _LATEX_DELIMITER_RE.search(fair_source_html) is None
+    assert 'href="/fair-source/"' in arch_html and 'href="/fair-source/"' in terms_html
     assert 'href="https://www.linkedin.com/in/paulfdunn/"' in about_html
     assert "Principal Software Engineer" in about_html and "Zendesk" in about_html and "mid-1990s" in about_html
     assert 'rel="canonical" href="https://ebenezermoney.com/demo/"' in demo_html
@@ -1124,7 +1132,7 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
 
     # Bundle-wide zero-leak & GitHub-routing gate across ALL rendered HTML pages and text assets.
     html_pages = sorted(bundle_dir.rglob("*.html"))
-    assert len(html_pages) == 12 + len(expected_guides)
+    assert len(html_pages) == 13 + len(expected_guides)
     for html_path in html_pages:
         rel_html = html_path.relative_to(bundle_dir).as_posix()
         html_src = html_path.read_text(encoding="utf-8")
