@@ -178,6 +178,15 @@ jobs:
       - name: Verify container stdio MCP JSON-RPC handshake, counts & privacy redaction
         run: |
           set -euo pipefail
+          mcp_out="$(mktemp)"
+          cleanup_mcp() {
+            rm -f "${mcp_out}"
+            docker volume rm -f ebenezer_ci_mcp_smoke_data >/dev/null 2>&1 || true
+          }
+          trap cleanup_mcp EXIT
+          docker volume rm -f ebenezer_ci_mcp_smoke_data >/dev/null 2>&1 || true
+          docker volume create ebenezer_ci_mcp_smoke_data >/dev/null
+
           printf '%s\n' \
             '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-smoke","version":"1.0"}}}' \
             '{"jsonrpc":"2.0","method":"notifications/initialized","params":{}}' \
@@ -188,14 +197,17 @@ jobs:
           | docker run -i --rm \
               -e EBENEZER_DATA_DIR=/data \
               -e EBENEZER_OFFLINE_MARKET_DATA=1 \
-              -v ebenezer_ci_smoke_data:/data \
+              -v ebenezer_ci_mcp_smoke_data:/data \
               ebenezer:ci-smoke \
-              python -m ebenezer --mcp --mcp-redact-details \
-          | python - <<'PY'
-          import json
-          import sys
+              python -m ebenezer --mcp --mcp-redact-details > "${mcp_out}"
 
-          raw_lines = [ln for ln in sys.stdin.read().splitlines() if ln.strip()]
+          MCP_OUT="${mcp_out}" python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          raw_text = Path(os.environ["MCP_OUT"]).read_text(encoding="utf-8")
+          raw_lines = [ln for ln in raw_text.splitlines() if ln.strip()]
           assert len(raw_lines) == 5, f"Expected 5 JSON-RPC lines on stdout, got {len(raw_lines)}: {raw_lines}"
           msgs = [json.loads(ln) for ln in raw_lines]
           by_id = {m["id"]: m for m in msgs}
