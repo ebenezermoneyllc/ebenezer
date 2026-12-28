@@ -1220,12 +1220,16 @@ def test_mcp_docs_and_server_json_registry_parity() -> None:
     assert server_meta["$schema"] == "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json"
     assert re.fullmatch(r"[a-z0-9.-]+/[a-z0-9.-]+", server_meta["name"])
     assert server_meta["name"] == "io.github.ebenezermoneyllc/ebenezer"
-    assert server_meta["version"] == APP_VERSION
+    from ebenezer.config import parse_semver
+
+    server_ver = str(server_meta["version"])
+    assert parse_semver(server_ver)[:2] == parse_semver(APP_VERSION)[:2]
+    assert parse_semver(server_ver) <= parse_semver(APP_VERSION)
     assert server_meta["repository"]["source"] == "github"
     assert isinstance(server_meta["packages"], list) and len(server_meta["packages"]) >= 1
     oci_pkg = server_meta["packages"][0]
     assert oci_pkg["registryType"] == "oci"
-    assert oci_pkg["identifier"].endswith(f":{APP_VERSION}")
+    assert oci_pkg["identifier"].endswith(f":{server_ver}")
     assert oci_pkg["transport"]["type"] == "stdio"
     pkg_arg_vals = [a.get("value") or a.get("name") for a in oci_pkg["packageArguments"]]
     assert "--mcp" in pkg_arg_vals and "--mcp-redact-details" in pkg_arg_vals

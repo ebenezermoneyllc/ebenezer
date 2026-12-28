@@ -6,6 +6,12 @@ I record notable user-facing changes for each public Ebenezer Money release in t
 
 ---
 
+## v0.12.1 — Glama MCP Directory Maintainer Ownership Manifest
+
+* **Glama MCP Organization Ownership Manifest ([`glama.json`](glama.json))**: Adds root [`glama.json`](glama.json) conforming to `https://glama.ai/mcp/schemas/server.json` (`maintainers: ["paulfdunn"]`) so the `ebenezermoneyllc/ebenezer` GitHub Organization repository can be verified and claimed on the Glama MCP directory.
+
+---
+
 ## v0.12.0 — Read-Only Local MCP Server, Privacy Filter, Settings 1-Click Connect & AI Discovery
 
 * **Acyclic Stdio MCP Server & Stateless What-If Engine (`ebenezer/mcp/*`, `ebenezer/snapshot_sync.py`, `ebenezer/desktop.py`)**: Adds `python -m ebenezer --mcp` exposing `15` tools (including `preview_account_reconcile`, Zero-PII `diagnose_statement_file` with `.xls`/`.pdf`/`.xlsx` magic-byte checks, dry-run `validate_import_file`, `datafile_slug` switching across read/report/clone tools, `hypothetical_sleeves`/`portfolio_id`/`include_recent_trades` on `analyze_portfolios_and_wash_sales`, and stateless multi-event `evaluate_extended_what_if_scenario`), `31` resources, and `7` prompts over `stdio` JSON-RPC 2.0 (auto-accepting newline-delimited or `Content-Length:` `stdin` framing, emitting strictly newline-delimited JSON under a `< 32 KB` response budget).

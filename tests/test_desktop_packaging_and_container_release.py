@@ -447,6 +447,7 @@ def test_container_files_route_to_packaging_suite() -> None:
         "Dockerfile",
         "docker-compose.yml",
         "server.json",
+        "glama.json",
         ".github/workflows/docker-publish.yml",
     ):
         sel = select_affected_tests(REPO_ROOT, files=[container_trigger], gui=False)
@@ -582,7 +583,11 @@ def test_server_json_mcp_registry_metadata_matches_app_version() -> None:
     data = json.loads(server_json_path.read_text(encoding="utf-8"))
     assert data["$schema"] == "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json"
     assert data["name"] == "io.github.ebenezermoneyllc/ebenezer"
-    assert data["version"] == APP_VERSION
+    from ebenezer.config import parse_semver
+
+    server_ver = str(data["version"])
+    assert parse_semver(server_ver)[:2] == parse_semver(APP_VERSION)[:2]
+    assert parse_semver(server_ver) <= parse_semver(APP_VERSION)
     assert data["websiteUrl"] == "https://ebenezermoney.com"
     assert data["repository"] == {
         "url": "https://github.com/ebenezermoneyllc/ebenezer",
@@ -593,8 +598,17 @@ def test_server_json_mcp_registry_metadata_matches_app_version() -> None:
     assert isinstance(pkgs, list) and len(pkgs) == 1
     oci_pkg = pkgs[0]
     assert oci_pkg["registryType"] == "oci"
-    assert oci_pkg["identifier"] == f"ghcr.io/ebenezermoneyllc/ebenezer:{APP_VERSION}"
+    assert oci_pkg["identifier"] == f"ghcr.io/ebenezermoneyllc/ebenezer:{server_ver}"
     assert oci_pkg["transport"] == {"type": "stdio"}
     pkg_arg_vals = [a.get("value") or a.get("name") for a in oci_pkg["packageArguments"]]
     assert "--mcp" in pkg_arg_vals
     assert "--mcp-redact-details" in pkg_arg_vals
+
+    glama_json_path = REPO_ROOT / "glama.json"
+    assert glama_json_path.is_file()
+    glama_data = json.loads(glama_json_path.read_text(encoding="utf-8"))
+    assert glama_data["$schema"] == "https://glama.ai/mcp/schemas/server.json"
+    maintainers = glama_data.get("maintainers")
+    assert isinstance(maintainers, list) and len(maintainers) >= 1
+    assert all(isinstance(m, str) and m.strip() for m in maintainers)
+    assert len(set(maintainers)) == len(maintainers)

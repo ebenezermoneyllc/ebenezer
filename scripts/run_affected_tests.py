@@ -1086,6 +1086,7 @@ def select_affected_tests(
             or rel
             in {
                 "server.json",
+                "glama.json",
                 "docs/MCP_SERVER_SPEC.md",
                 "CLAUDE.md",
                 "AGENTS.md",
@@ -1104,7 +1105,7 @@ def select_affected_tests(
         ):
             _add_test("tests/test_mcp_server.py", f"MCP server / contract check: {rel}")
 
-        if rel == "server.json":
+        if rel in {"server.json", "glama.json"}:
             _add_test(
                 "tests/test_desktop_packaging_and_container_release.py",
                 f"MCP registry metadata check: {rel}",
