@@ -6,7 +6,9 @@ from contextlib import closing, contextmanager
 from datetime import date, datetime, timezone
 import hashlib, json, logging, math, numbers, os, re, sqlite3, threading, unicodedata
 from pathlib import Path
-from typing import Any, Callable, Dict, Generator, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, Generator, List, Mapping, Optional, Sequence, Set, Tuple, Union
+from urllib.parse import parse_qs, urlparse
+from urllib.request import url2pathname
 
 from ebenezer.capex_engine import evaluate_capex_item_sinking_fund
 from ebenezer.config import (
@@ -53,6 +55,48 @@ from ebenezer.tx_type_inference import infer_cash_tx_type
 logger = logging.getLogger(__name__)
 
 DB_WRITE_LOCK = threading.RLock()
+_MCP_GUARD_LOCK = threading.RLock()
+_MCP_READONLY_MODE: bool = False
+_MCP_FIRST_BOOT_INIT_ACTIVE: bool = False
+_MCP_CLONE_WRITE_PATHS: Set[Path] = set()
+
+def enable_mcp_readonly_mode() -> None:
+    """Enables process-wide MCP read-only SQLite enforcement."""
+    global _MCP_READONLY_MODE
+    with _MCP_GUARD_LOCK: _MCP_READONLY_MODE = True
+
+def is_mcp_readonly_mode() -> bool:
+    """Returns True when MCP read-only SQLite enforcement is active."""
+    with _MCP_GUARD_LOCK: return _MCP_READONLY_MODE
+
+@contextmanager
+def mcp_readonly_scope(enabled: bool = True) -> Generator[None, None, None]:
+    """Context manager setting `_MCP_READONLY_MODE` and restoring the prior flag on exit."""
+    global _MCP_READONLY_MODE
+    with _MCP_GUARD_LOCK: prev, _MCP_READONLY_MODE = _MCP_READONLY_MODE, bool(enabled)
+    try: yield
+    finally:
+        with _MCP_GUARD_LOCK: _MCP_READONLY_MODE = prev
+
+@contextmanager
+def mcp_first_boot_scope() -> Generator[None, None, None]:
+    """Allows empty-dir first-boot initialization strictly inside `<data_dir>/files`."""
+    global _MCP_FIRST_BOOT_INIT_ACTIVE
+    with _MCP_GUARD_LOCK: prev, _MCP_FIRST_BOOT_INIT_ACTIVE = _MCP_FIRST_BOOT_INIT_ACTIVE, True
+    try: yield
+    finally:
+        with _MCP_GUARD_LOCK: _MCP_FIRST_BOOT_INIT_ACTIVE = prev
+
+@contextmanager
+def mcp_clone_write_scope(target_db_path: Union[str, Path]) -> Generator[None, None, None]:
+    """Temporarily permits write access strictly for a newly minted scenario clone DB path."""
+    resolved = Path(target_db_path).resolve(strict=False)
+    if resolved.is_file() and resolved.stat().st_size > 0:
+        raise PermissionError(f"Refusing to register existing non-empty database '{resolved.name}' for MCP clone write.")
+    with _MCP_GUARD_LOCK: _MCP_CLONE_WRITE_PATHS.add(resolved)
+    try: yield
+    finally:
+        with _MCP_GUARD_LOCK: _MCP_CLONE_WRITE_PATHS.discard(resolved)
 
 
 def normalize_category_key(raw_key: str) -> str:
@@ -379,37 +423,56 @@ def find_existing_statement_tx_in_conn(
     ).fetchone()
 
 
-@contextmanager
-def get_db_connection(
-    db_path: Optional[Union[str, Path]] = None,
-    write: bool = False,
-) -> Generator[sqlite3.Connection, None, None]:
-    """
-    Opens a SQLite connection configured for multi-user concurrency (Decision 15):
-      - PRAGMA busy_timeout=10000;
-      - PRAGMA journal_mode=WAL;
-      - PRAGMA synchronous=NORMAL;
-      - PRAGMA foreign_keys=ON;
-    When `write=True`, acquires the in-process `DB_WRITE_LOCK` and commits atomically.
-    """
-    resolved_path = Path(db_path) if db_path is not None else get_default_db_path()
-    is_file_db = str(resolved_path) != ":memory:" and not str(resolved_path).startswith("file:")
-    if is_file_db:
-        ensure_parent_directory_for_private_file(resolved_path)
+def _extract_sqlite_uri_file_path(raw_uri: str) -> Optional[Path]:
+    parsed = urlparse(raw_uri)
+    if "memory" in [v.lower() for v in parse_qs(parsed.query).get("mode", [])]:
+        return None
+    raw_p = url2pathname(parsed.path or "")
+    return Path(raw_p) if raw_p and raw_p not in (":memory:", "/:memory:") else None
 
+
+@contextmanager
+def get_db_connection(db_path: Optional[Union[str, Path]] = None, write: bool = False) -> Generator[sqlite3.Connection, None, None]:
+    """Opens a SQLite connection configured for multi-user concurrency (`busy_timeout=10000`, WAL, `foreign_keys=ON`)."""
+    raw_db_str = str(db_path) if db_path is not None else str(get_default_db_path())
+    is_uri = raw_db_str.startswith("file:")
+    is_file_db = raw_db_str != ":memory:" and not is_uri
+    resolved_path = Path(raw_db_str) if is_file_db else None
+    eff_file_path = resolved_path if is_file_db else (_extract_sqlite_uri_file_path(raw_db_str) if is_uri else None)
+    ro_enforce = False
+    if is_mcp_readonly_mode():
+        target_res = eff_file_path.resolve(strict=False) if eff_file_path is not None else None
+        with _MCP_GUARD_LOCK:
+            in_clone = target_res is not None and not is_uri and target_res in _MCP_CLONE_WRITE_PATHS
+            first_boot = _MCP_FIRST_BOOT_INIT_ACTIVE
+        if write:
+            files_dir = (get_default_data_dir() / "files").resolve(strict=False)
+            allow_first_boot = first_boot and not is_uri and target_res is not None and target_res.parent == files_dir and (not files_dir.exists() or not any(p.is_file() and p.stat().st_size > 0 for p in files_dir.glob("*.db")))
+            if not in_clone and not allow_first_boot:
+                lbl = eff_file_path.name if eff_file_path is not None else raw_db_str
+                raise PermissionError(f"MCP server is strictly read-only; write access to '{lbl}' is blocked.")
+        else:
+            if eff_file_path is not None and not in_clone and not eff_file_path.is_file():
+                raise FileNotFoundError(f"SQLite database '{eff_file_path.name}' does not exist.")
+            ro_enforce = not in_clone
+    if is_file_db and resolved_path is not None and not ro_enforce:
+        ensure_parent_directory_for_private_file(resolved_path)
     if write:
         DB_WRITE_LOCK.acquire()
     conn: Optional[sqlite3.Connection] = None
     try:
-        conn = sqlite3.connect(str(resolved_path), timeout=15.0, check_same_thread=False)
-        if is_file_db:
+        conn = sqlite3.connect(raw_db_str, timeout=15.0, check_same_thread=False, uri=is_uri)
+        if is_file_db and resolved_path is not None and not ro_enforce:
             harden_sqlite_file_permissions(resolved_path)
         conn.row_factory = sqlite3.Row
+        if ro_enforce:
+            conn.execute("PRAGMA query_only=ON;")
         conn.execute("PRAGMA busy_timeout=10000;")
-        conn.execute("PRAGMA journal_mode=WAL;")
-        if is_file_db:
-            harden_sqlite_file_permissions(resolved_path)
-        conn.execute("PRAGMA synchronous=NORMAL;")
+        if not ro_enforce:
+            conn.execute("PRAGMA journal_mode=WAL;")
+            if is_file_db and resolved_path is not None:
+                harden_sqlite_file_permissions(resolved_path)
+            conn.execute("PRAGMA synchronous=NORMAL;")
         conn.execute("PRAGMA foreign_keys=ON;")
         conn.create_function("EB_LOWER", 1, normalize_text_key, deterministic=True)
         conn.create_function("EB_NORM_CAT", 1, sql_normalize_category_key, deterministic=True)

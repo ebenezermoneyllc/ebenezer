@@ -418,6 +418,13 @@ def test_acyclic_import_dag_zero_deferred_circular_imports_and_zero_private_acce
         "ebenezer.reports.builtin.payee_summary",
         "ebenezer.reports.builtin.tax_deductions_and_contributions",
         "ebenezer.reports.builtin.capital_gains",
+        "ebenezer.mcp.protocol",
+        "ebenezer.mcp.schemas",
+        "ebenezer.mcp.resources_and_prompts",
+        "ebenezer.mcp.tools_read",
+        "ebenezer.mcp.tools_simulate_and_clone",
+        "ebenezer.mcp.tools_import_assist",
+        "ebenezer.mcp.server",
     ]
     deferred_violations: List[str] = []
     for mod in strict_no_deferred:
@@ -502,6 +509,8 @@ def test_sourceless_bytecode_packaging_includes_db_finance_and_nested_js_syntax(
     assert (pkg_copy / "network_access.pyc").is_file(), "Missing network_access.pyc"
     assert (pkg_copy / "__main__.pyc").is_file(), "Missing __main__.pyc"
     assert (pkg_copy / "markdown_renderer.pyc").is_file(), "Missing markdown_renderer.pyc"
+    for mcp_mod in ("__init__", "protocol", "schemas", "resources_and_prompts", "tools_read", "tools_simulate_and_clone", "tools_import_assist", "server"):
+        assert (pkg_copy / "mcp" / f"{mcp_mod}.pyc").is_file(), f"Missing mcp/{mcp_mod}.pyc"
     for fin_mod in (
         "beneficiary_sepp_engine",
         "decumulation_step",
@@ -541,6 +550,7 @@ def test_sourceless_bytecode_packaging_includes_db_finance_and_nested_js_syntax(
         "tab_projections.js",
         "tab_reports.js",
         "settings/settings_tax_and_deductions.js",
+        "settings/settings_mcp_connect.js",
         "tab_settings.js",
         "accounts/register_filter_sort.js",
         "accounts/accounts_and_register_render.js",
@@ -1944,6 +1954,7 @@ def test_bundle_package_dir_single_owner_and_logging_leaf_dag() -> None:
         "ebenezer/market_data.py",
         "ebenezer/ticker_metadata.py",
         "ebenezer/finance/historical_data.py",
+        "ebenezer/mcp/resources_and_prompts.py",
     }
 
     bundle_fn_defs: List[str] = []

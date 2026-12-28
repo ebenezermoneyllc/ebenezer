@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 import struct
 import threading
-from typing import Any, Dict, FrozenSet, Iterable, List, Mapping, Optional, Set, Tuple, Union
+from typing import Any, Dict, FrozenSet, Iterable, List, Mapping, Optional, Sequence, Set, Tuple, Union
 import numpy as np
 import pandas as pd
 
@@ -46,7 +46,7 @@ from ebenezer.finance.trade_engine import (
     calculate_first_valid_index, simulate_backtest, simulate_ensemble_backtest,
 )
 from ebenezer.finance.wash_sale_engine import compute_wash_sale_exposure
-from ebenezer.db.connection import get_db_connection
+from ebenezer.db.connection import get_db_connection, is_mcp_readonly_mode
 from ebenezer.market_data import (
     REQUIRED_COLD_BOOT_EOD_TICKERS, compute_market_price_freshness, ensure_market_data_seeded,
     get_market_db_coherence_sig, list_distinct_raw_market_price_tickers, load_aligned_price_matrix,
@@ -249,7 +249,8 @@ def get_valid_eod_tickers_set(
     Seeds any configured offline fixture (zero network calls) and returns the set of
     uppercase ticker symbols in `market_prices` that have at least 30 settled `'eod'` bars.
     """
-    seed_offline_market_data_if_available(db_path=db_path, extra_tickers=extra_tickers)
+    if not is_mcp_readonly_mode():
+        seed_offline_market_data_if_available(db_path=db_path, extra_tickers=extra_tickers)
     if db_path is not None:
         resolved = Path(db_path)
         if not resolved.is_file() or resolved.stat().st_size == 0:
@@ -502,10 +503,11 @@ def _load_defensive_sweep_eod_bars(
     sorted `(price_date, open_price, adj_close)` rows with `COALESCE(source, 'eod') = 'eod'`,
     raising `ValueError` if fewer than 30 valid bars exist.
     """
-    if allow_network:
-        ensure_market_data_seeded(db_path=db_path, extra_tickers=[def_sym])
-    else:
-        seed_offline_market_data_if_available(db_path=db_path, extra_tickers=[def_sym])
+    if not is_mcp_readonly_mode():
+        if allow_network:
+            ensure_market_data_seeded(db_path=db_path, extra_tickers=[def_sym])
+        else:
+            seed_offline_market_data_if_available(db_path=db_path, extra_tickers=[def_sym])
     with get_db_connection(db_path=db_path, write=False) as conn:
         cur = conn.cursor()
         cur.row_factory = None
@@ -545,7 +547,8 @@ def _build_defensive_sweep_maps(
     if cache is not None and cache_key in cache:
         return cache[cache_key]
 
-    seed_offline_market_data_if_available(db_path=db_path, extra_tickers=[def_sym])
+    if not is_mcp_readonly_mode():
+        seed_offline_market_data_if_available(db_path=db_path, extra_tickers=[def_sym])
     coh_sig = get_market_db_coherence_sig(db_path)
     global_key = (coh_sig, *cache_key) if coh_sig is not None else None
     if global_key is not None:
@@ -905,7 +908,7 @@ def _simulate_sleeves_daily_series(
     local_def_maps_cache = def_maps_cache if def_maps_cache is not None else {}
     target_tickers = sorted({s["ticker"] for s in sleeves if s["ticker"] != "CASH"})
     if target_tickers:
-        if seed_offline_tickers:
+        if seed_offline_tickers and not is_mcp_readonly_mode():
             seed_offline_market_data_if_available(db_path=db_path, extra_tickers=target_tickers)
         target_dates, target_close, target_open, target_rf, target_sample_meta = (
             load_aligned_price_matrix(target_tickers, db_path=db_path)
@@ -1095,7 +1098,7 @@ def _simulate_target_and_benchmarks(
             if str(s["ticker"]).strip().upper() != "CASH"
         }
     )
-    if bench_tickers_all:
+    if bench_tickers_all and not is_mcp_readonly_mode():
         seed_offline_market_data_if_available(db_path=db_path, extra_tickers=bench_tickers_all)
 
     target_res = _simulate_sleeves_daily_series(
@@ -1639,7 +1642,7 @@ def evaluate_retirement_return_basis(
     options = sel["options"]
 
     non_cash_syms = sorted({s["ticker"] for s in chosen_sleeves if s["ticker"] != "CASH"})
-    if non_cash_syms:
+    if non_cash_syms and not is_mcp_readonly_mode():
         seed_offline_market_data_if_available(db_path=db_path, extra_tickers=non_cash_syms)
 
     clean_hc = return_haircut_label if return_haircut_label in VALID_RETURN_HAIRCUTS else "0%"
@@ -2262,6 +2265,7 @@ def evaluate_all_portfolios(
     db_path: Optional[Union[str, Path]] = None,
     as_of_date: Optional[str] = None,
     now_utc: Optional[datetime] = None,
+    in_memory_portfolio_sleeves: Optional[Mapping[str, Sequence[Mapping[str, Any]]]] = None,
 ) -> Dict[str, Any]:
     """
     Evaluates every Named Tracked Portfolio against its assigned investment accounts (`by_portfolio`)
@@ -2291,8 +2295,13 @@ def evaluate_all_portfolios(
     for p in portfolios:
         pid = str(p["id"])
         p_bucket = by_portfolio.get(pid) or {}
+        raw_saved = (
+            list(in_memory_portfolio_sleeves[pid])
+            if in_memory_portfolio_sleeves is not None and pid in in_memory_portfolio_sleeves
+            else (p.get("sleeves") or [])
+        )
         eff_sleeves, is_user_def = resolve_effective_portfolio_sleeves(
-            saved_sleeves=p.get("sleeves") or [],
+            saved_sleeves=raw_saved,
             buckets=p_bucket,
             default_trend_rule=default_trend_rule,
             db_path=db_path,

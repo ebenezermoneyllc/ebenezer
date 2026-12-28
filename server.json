@@ -1,0 +1,70 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.ebenezermoneyllc/ebenezer",
+  "title": "Ebenezer Money",
+  "description": "Local read-only SQLite finance register, portfolio backtester & US retirement tax MCP server.",
+  "version": "0.12.0",
+  "websiteUrl": "https://ebenezermoney.com",
+  "repository": {
+    "url": "https://github.com/ebenezermoneyllc/ebenezer",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/ebenezermoneyllc/ebenezer:0.12.0",
+      "runtimeHint": "docker",
+      "transport": {
+        "type": "stdio"
+      },
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "-v",
+          "value": "ebenezer_data:/data",
+          "description": "Mount the local SQLite household data volume at /data."
+        }
+      ],
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "python"
+        },
+        {
+          "type": "positional",
+          "value": "-m"
+        },
+        {
+          "type": "positional",
+          "value": "ebenezer"
+        },
+        {
+          "type": "positional",
+          "value": "--mcp"
+        },
+        {
+          "type": "named",
+          "name": "--mcp-redact-details",
+          "description": "Mask payees, memos, CapEx notes, person names, and 4+ digit account numbers.",
+          "isRequired": false
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "EBENEZER_DATA_DIR",
+          "description": "Directory storing local SQLite household files (defaults to /data in Docker).",
+          "default": "/data",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "EBENEZER_OFFLINE_MARKET_DATA",
+          "description": "Set to 1 to disable all outbound Yahoo Finance quote requests.",
+          "default": "0",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}

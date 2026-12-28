@@ -134,6 +134,27 @@ HOST=100.64.0.12 PORT=8080 docker compose up -d
 
 ---
 
+## 4b. Local Read-Only MCP Server (`--mcp` & `--mcp-redact-details`)
+
+Ebenezer Money ships a built-in stdio JSON-RPC 2.0 MCP server (`15` tools, `31` resources, `7` prompts; see [`docs/MCP_SERVER_SPEC.md`](MCP_SERVER_SPEC.md)) that runs concurrently with the desktop/Docker web server under SQLite WAL mode without acquiring `ebenezer.lock`:
+
+```bash
+# 1. Local Python .venv
+.venv/bin/python -m ebenezer --mcp --mcp-redact-details
+
+# 2. Running Docker Compose container
+docker exec -i ebenezer python -m ebenezer --mcp --mcp-redact-details
+
+# 3. Standalone OCI container mounting the named ebenezer_data volume
+docker run -i --rm -v ebenezer_data:/data -e EBENEZER_DATA_DIR=/data \
+  ghcr.io/ebenezermoneyllc/ebenezer:0.12.0 python -m ebenezer --mcp --mcp-redact-details
+```
+
+* **SQLite Safety & Privacy**: `--mcp` enforces `PRAGMA query_only=ON` on all existing household `.db` files (permitting writes strictly on newly created scenario clones in `create_scenario_datafile` or empty-dir startup initialization), skips intraday warmup threads, and exposes zero delete tools or `secrets.json` access. Passing `--mcp-redact-details` masks `person_1_name`/`person_2_name`, `capex_items.notes`, `payee_rules`, `gdrive_sync_path`, host `db_path`, `payee`, `memo`, `external_id`, and `4+`-digit account numbers to `"••••"` while preserving `$0.01` numeric parity.
+* **1-Click Client Config**: From `127.0.0.1`, **Settings → Data Files, Backups & Portability → Connect AI Assistant (Local Read-Only MCP)** renders copyable configs for Claude Desktop, Claude Code CLI, Cursor/Windsurf, and Generic MCP JSON.
+
+---
+
 ## 5. Backups, Open Data Portability & Upgrade Verification
 
 1. **Routine Household Backups**:
@@ -169,17 +190,18 @@ git pull
 
 ---
 
-## 6. Maintainer Release Checklist (GitHub Release, Multi-Arch GHCR Container & Cloudflare Pages)
+## 6. Maintainer Release Checklist (GitHub Release, Multi-Arch GHCR Container, MCP Registry & Cloudflare Pages)
 
-Every runtime push to `main` (`ebenezer/**`, [`Dockerfile`](../Dockerfile), [`.dockerignore`](../.dockerignore), [`docker-compose.yml`](../docker-compose.yml), [`pyproject.toml`](../pyproject.toml), [`requirements.lock`](../requirements.lock), [`LICENSE`](../LICENSE), or [`.github/workflows/docker-publish.yml`](../.github/workflows/docker-publish.yml)) automatically triggers GitHub Actions `docker-publish.yml` to build native `linux/amd64` and `linux/arm64` images, verify `HEALTHCHECK` + `--print-passcode` + `POST /api/auth/unlock`, and update `ghcr.io/ebenezermoneyllc/ebenezer:latest` and `:sha-<7char>` (never push local single-arch builds manually to GHCR). Watch `gh run list --workflow=docker-publish.yml` / `gh run watch <run-id> --exit-status` after pushing to `main` to confirm `:latest` stays synchronized with `main`.
+Every runtime push to `main` (`ebenezer/**`, [`Dockerfile`](../Dockerfile), [`.dockerignore`](../.dockerignore), [`docker-compose.yml`](../docker-compose.yml), [`server.json`](../server.json), `docs/**`, [`pyproject.toml`](../pyproject.toml), [`requirements.lock`](../requirements.lock), [`LICENSE`](../LICENSE), or [`.github/workflows/docker-publish.yml`](../.github/workflows/docker-publish.yml)) automatically triggers GitHub Actions `docker-publish.yml` to build native `linux/amd64` and `linux/arm64` images, verify `HEALTHCHECK` + `--print-passcode` + `POST /api/auth/unlock` + container stdio MCP JSON-RPC (`--mcp --mcp-redact-details`), and update `ghcr.io/ebenezermoneyllc/ebenezer:latest` and `:sha-<7char>` (never push local single-arch builds manually to GHCR). Watch `gh run list --workflow=docker-publish.yml` / `gh run watch <run-id> --exit-status` after pushing to `main` to confirm `:latest` stays synchronized with `main`.
 
 Follow this checklist whenever publishing a new tagged release to `github.com/ebenezermoneyllc/ebenezer` and updating `ebenezermoney.com`:
 
-1. **Bump Version & Update Changelog**:
-   - Update `__version__` in [`ebenezer/__init__.py`](../ebenezer/__init__.py) (strict numeric `MAJOR.MINOR.PATCH` SemVer) and add release notes at the top of [`CHANGELOG.md`](../CHANGELOG.md).
-2. **Run Full Verification, Tag Release & Watch Multi-Arch GHCR Publish**:
-   - Run `autoflake --check`, `.venv/bin/python scripts/build_brand_assets.py --check`, and `.venv/bin/python scripts/run_affected_tests.py --release` across `N − 2` cores.
-   - Commit, create annotated tag `v<version>`, push `git push origin main v<version>`, publish the GitHub Release notes, and watch [`.github/workflows/docker-publish.yml`](../.github/workflows/docker-publish.yml) finish green (`gh run watch --exit-status`) so `ghcr.io/ebenezermoneyllc/ebenezer` publishes `:latest`, `:<version>`, and `:<major>.<minor>` across `linux/amd64` and `linux/arm64`.
+1. **Bump Version, `server.json` & Update Changelog**:
+   - Update `__version__` in [`ebenezer/__init__.py`](../ebenezer/__init__.py) (strict numeric `MAJOR.MINOR.PATCH` SemVer), sync [`server.json`](../server.json) (`version` and `ghcr.io/ebenezermoneyllc/ebenezer:<version>`), and add release notes at the top of [`CHANGELOG.md`](../CHANGELOG.md).
+2. **Run Full Verification, Tag Release, Watch Multi-Arch GHCR & Verify MCP Registry**:
+   - Run `autoflake --check`, `.venv/bin/python scripts/build_brand_assets.py --check`, `.venv/bin/python scripts/run_affected_tests.py --release` across `N − 2` cores, and a live `docker build` + `docker run -i --rm ... python -m ebenezer --mcp --mcp-redact-details` JSON-RPC smoke check.
+   - Commit, create annotated tag `v<version>`, push `git push origin main v<version>`, publish the GitHub Release notes, and watch [`.github/workflows/docker-publish.yml`](../.github/workflows/docker-publish.yml) finish green (`gh run watch --exit-status`) so `ghcr.io/ebenezermoneyllc/ebenezer` publishes `:latest`, `:<version>`, and `:<major>.<minor>` (with `index:io.modelcontextprotocol.server.name=io.github.ebenezermoneyllc/ebenezer`) and `publish-mcp-registry` publishes `io.github.ebenezermoneyllc/ebenezer` to `registry.modelcontextprotocol.io` via GitHub OIDC (`mcp-publisher`).
+   - Verify the live `registry.modelcontextprotocol.io` API entry and pull/test `ghcr.io/ebenezermoneyllc/ebenezer:<version>` via `docker run -i --rm ... python -m ebenezer --mcp --mcp-redact-details`.
 3. **Rebuild & Publish Static Showcase (`ebenezermoney.com`)**:
    - Rebuild the zero-backend Cloudflare Pages bundle into `dist/static_demo/` and deploy to the `ebenezermoney` Pages project (always passing `--branch main` when deploying from a non-`main` local branch so Cloudflare updates production rather than only a preview URL):
 

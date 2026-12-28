@@ -36,7 +36,8 @@ from ebenezer.config import (
     INTRADAY_POLL_INTERVALS, ColumnNames, get_bundle_package_dir, get_default_db_path,
 )
 from ebenezer.db.connection import (
-    bump_state_revision, get_db_connection, get_system_state, update_polling_timestamp, utc_now_iso,
+    bump_state_revision, get_db_connection, get_system_state, is_mcp_readonly_mode,
+    update_polling_timestamp, utc_now_iso,
 )
 from ebenezer.finance.date_utils import (
     NYSE_TZ, compute_daily_eod_session_target_local, count_trading_days_after, eastern_today,
@@ -1621,6 +1622,8 @@ def seed_offline_market_data_if_available(
     `is_offline_market_mode()` has an active offline test fixture, performing zero network
     downloads and zero writes in production or `0`-EOD cold-boot tests.
     """
+    if is_mcp_readonly_mode():
+        return False
     if not is_offline_market_mode():
         return False
     offline_bundle = get_offline_eod_bundle()

@@ -125,17 +125,19 @@
         activeActualKey
       );
 
+      const hasActualHistory = Boolean(arScopeObj.has_history && activeWin);
+      const actualInfoBtnHtml = `<button type="button" class="info-popover-btn" popovertarget="actual-returns-info-popover" aria-label="How TWR, Personal XIRR, and cash-flow-matched benchmarks work">ⓘ</button>`;
       const actualInfoPopoverHtml = `
-        <button type="button" class="info-popover-btn" popovertarget="actual-returns-info-popover" aria-label="How TWR, XIRR, and cash-flow-matched benchmarks work">ⓘ</button>
+        ${hasActualHistory ? "" : actualInfoBtnHtml}
         <div id="actual-returns-info-popover" popover="auto" class="eb-popover" aria-label="Personal returns methodology">
           <strong>Time-Weighted Return (TWR) vs. Personal Return (XIRR)</strong>
           <p style="margin:0.35rem 0 0;"><strong>Time-Weighted Return (TWR):</strong> Chains daily sub-period returns removing external deposits and withdrawals, measuring pure investment selection.</p>
-          <p style="margin:0.35rem 0 0;"><strong>Personal Return (XIRR):</strong> Solves for the exact dollar-weighted return across your starting value, dated deposits/withdrawals, and ending balance. Windows shorter than 1 year (such as YTD) report unannualized period return rather than extrapolating part-year moves.</p>
+          <p style="margin:0.35rem 0 0;"><strong>Personal Return (XIRR):</strong> Solves for the exact dollar-weighted return across your starting value, dated deposits/withdrawals, and ending balance. For example, depositing $50,000 right before a market rally or drop changes Personal Return (XIRR) more than Time-Weighted Return (TWR) because more of your dollars were invested during that move. Windows shorter than 1 year (such as YTD) report unannualized period return rather than extrapolating part-year moves.</p>
           <p style="margin:0.35rem 0 0;"><strong>Cash-Flow-Matched Benchmarks &amp; Rollovers:</strong> Invests your starting balance and every external deposit or withdrawal on the exact same date into S&amp;P 500 (SPY) and Classic 60/40 (60% SPY / 40% AGG). Closed rollover accounts (such as a former 401(k) rolled into an IRA) stay chained across active dates with $0 external cash flow on paired rollovers.</p>
         </div>`;
 
       let actualContentHtml = "";
-      if (!arScopeObj.has_history || !activeWin) {
+      if (!hasActualHistory) {
         actualContentHtml = `
           <div class="actual-returns-empty-state" id="actual-returns-empty-state">
             No dated investment entries or balances recorded in ${escapeHtml(
@@ -190,8 +192,8 @@
                   <th class="num-col">Net Contributions</th>
                   <th class="num-col">Ending Value</th>
                   <th class="num-col">Dollar Gain</th>
-                  <th class="num-col">Time-Weighted Return (TWR, ${retTag})</th>
-                  <th class="num-col">Personal Return (XIRR, ${retTag})</th>
+                  <th class="num-col">TWR (${retTag})</th>
+                  <th class="num-col">Personal XIRR (${retTag}) ${actualInfoBtnHtml}</th>
                   <th class="num-col">Volatility σ (Ann.)</th>
                   <th class="num-col">Worst Drop</th>
                 </tr>

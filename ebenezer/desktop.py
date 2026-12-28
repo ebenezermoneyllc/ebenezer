@@ -26,6 +26,7 @@ from ebenezer.logging_setup import (
     stream_is_writable, stream_supports_ansi,
 )
 from ebenezer.main import app, install_uvicorn_access_log_filters, signal_app_shutdown, trust_proxy_headers_enabled
+from ebenezer.mcp.server import run_mcp_stdio_server
 from ebenezer.network_access import resolve_desktop_bind_host, set_active_listener_binding
 from ebenezer.server_control import (
     clear_desktop_lifecycle_handlers, create_desktop_lifecycle_callbacks,
@@ -721,23 +722,14 @@ def run_desktop(
             with contextlib.suppress(OSError, ValueError):
                 signal.signal(sig, prev_handler)
     respawn_target = respawn_box[0]
-    if (
-        respawn_target is not None
-        and actual_port is not None
-        and respawn_target.is_file()
-        and os.access(respawn_target, os.X_OK)
-    ):
+    if respawn_target is not None and actual_port is not None and respawn_target.is_file() and os.access(respawn_target, os.X_OK):
         child_env = build_sanitized_respawn_env()
         if data_dir is not None:
             child_env["EBENEZER_DATA_DIR"] = str(resolved_data_dir)
             for dep_key in ("EBENEZER_DB_PATH", "EBENEZER_SNAPSHOT_PATH"):
                 if dep_key in child_env and not _path_within_dir(child_env[dep_key], resolved_data_dir):
                     child_env.pop(dep_key, None)
-        spawn_detached_replacement(
-            respawn_target, host=clean_host if explicit_host_override else None, port=actual_port,
-            log_level=norm_level_lower, env=child_env, is_python_module=bool(respawn_is_module_box[0]),
-            stderr_log_path=resolved_data_dir / "logs" / "launcher-stderr.log",
-        )
+        spawn_detached_replacement(respawn_target, host=clean_host if explicit_host_override else None, port=actual_port, log_level=norm_level_lower, env=child_env, is_python_module=bool(respawn_is_module_box[0]), stderr_log_path=resolved_data_dir / "logs" / "launcher-stderr.log")
     return 0
 
 
@@ -768,6 +760,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--log-level", type=lambda s: str(s).strip().lower(), choices=VALID_LOG_LEVELS, default=default_level, help="Diagnostic and Uvicorn log verbosity (default: 'info').")
     parser.add_argument("--log-path", action="store_true", help="Print the local diagnostic log file path (ebenezer.log) and exit.")
     parser.add_argument("--print-passcode", action="store_true", help="Print the local/Docker network access passcode from secrets.json (initializing if absent) and exit.")
+    parser.add_argument("--mcp", action="store_true", help="Run the read-only local Model Context Protocol (MCP) server over stdio.")
+    parser.add_argument("--mcp-redact-details", action="store_true", help="Mask household names, 4+ digit account identifiers, payees, and memos in --mcp output.")
     return parser
 
 
@@ -777,6 +771,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     eff_argv = list(argv) if argv is not None else sys.argv[1:]
     host_overridden = bool(os.environ.get("HOST", "").strip()) or any(a == "--host" or a.startswith("--host=") for a in eff_argv)
     args = build_arg_parser().parse_args(eff_argv)
+    if bool(getattr(args, "mcp", False)):
+        return run_mcp_stdio_server(redact_details=bool(getattr(args, "mcp_redact_details", False)))
     if bool(getattr(args, "log_path", False)):
         log_file = resolve_diagnostic_log_path()
         if stream_is_writable(sys.stdout):
@@ -789,9 +785,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             sys.stdout.write(f"{passcode}\n")
             sys.stdout.flush()
         return 0
-    return run_with_windowless_error_capture(
-        lambda: run_desktop(host=args.host if host_overridden else None, port=args.port, no_browser=bool(args.no_browser), log_level=args.log_level)
-    )
+    return run_with_windowless_error_capture(lambda: run_desktop(host=args.host if host_overridden else None, port=args.port, no_browser=bool(args.no_browser), log_level=args.log_level))
 
 
 if __name__ == "__main__":

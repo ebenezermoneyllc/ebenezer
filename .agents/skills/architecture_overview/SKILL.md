@@ -43,7 +43,9 @@ graph TD
 
     DB --> REP["Declarative Built-In Reports Engine (ebenezer/reports/* + reports_repository.py)"]:::engine
     SNAP --> WEB["FastAPI 7-Tab App (main.py + api_profile_and_rules.py + api_exports_and_imports.py + api_reports.py)"]:::ui
+    SNAP --> MCP["Read-Only Stdio MCP Server (ebenezer/mcp/* via --mcp / --mcp-redact-details)"]:::ui
     REP --> WEB
+    REP --> MCP
     SNAP --> JSON["dashboard_snapshot.json (Local & Google Drive Sync)"]:::db
 ```
 
@@ -71,6 +73,9 @@ graph TD
 6. **Multi-User SQLite WAL & Optimistic Concurrency (Decision 15)**:
    - [`ebenezer/db/connection.py`](../../../ebenezer/db/connection.py) defines the clean `0.10.0` public baseline DDL (including `accounts.is_deductible_mortgage`, `14` `user_profile` tax, relocation, Schedule A, and asset-location columns, `report_configs`, and pure-SQLite view `v_cashflow_entries`, with `DB_SCHEMA_MIGRATIONS = ()` at launch and the atomic `.bak.<stored_version>` pre-migration snapshot runner preserved for post-launch releases) across `12` backup-exported user tables (`system_state`, `user_profile`, `portfolios`, `accounts`, `transactions`, `transaction_splits`, `capex_items`, `portfolio_sleeves`, `saved_strategies`, `category_rules`, `payee_rules`, `report_configs`) and `market_prices` (paired with `market_ticker_backfill_status` and isolated 7-day rolling `intraday_quotes` + `intraday_session_bars`).
    - Write transactions hold `DB_WRITE_LOCK`, execute atomic row-level SQL, enforce `expected_version` (`ConflictError` -> `HTTP 409 Conflict`), and bump `system_state.state_revision` for live cross-device sync (`GET /api/state/revision`, `GET /api/events/stream`), while `GET /api/dashboard` supports stateless in-memory query overrides (`optimization_goal`, `retirement_return_basis`, `return_haircut`).
+7. **Acyclic Read-Only Stdio MCP Server (`ebenezer/mcp/*`, `docs/MCP_SERVER_SPEC.md`)**:
+   - `python -m ebenezer --mcp` (with optional `--mcp-redact-details`) exposes `15` tools, `31` resources, and `7` prompts over newline-delimited stdout JSON-RPC 2.0 (auto-accepting newline or `Content-Length:` stdin framing, `< 32 KB` response ceiling) using strictly Python stdlib dependencies (`0` new PyPI packages).
+   - Enforces `PRAGMA query_only=ON` on existing SQLite files inside [`ebenezer/db/connection.py`](../../../ebenezer/db/connection.py) (exempting only isolated clone paths in `mcp_clone_write_scope` and empty-dir initialization in `mcp_first_boot_scope`), skips background warmup threads and `ebenezer.lock`, exposes zero delete tools or `secrets.json` access, sandboxes file diagnostics outside `<data_dir>` and dotfiles, and pairs with [`server.json`](../../../server.json) (`io.github.ebenezermoneyllc/ebenezer`) and loopback-only Settings 1-click config generation (`ebenezer/server_control.py`, `ebenezer/static/js/settings/settings_mcp_connect.js`).
 
 ---
 
@@ -81,6 +86,8 @@ Consult this authoritative module map before searching the filesystem or creatin
 ```text
 Ebenezer Money/
 ├── DESIGN.md                       # Architecture & product design specification (Decisions 1–16)
+├── CLAUDE.md / AGENTS.md           # Concise repo-root assistant pointers -> .agents/AGENTS.md & docs/MCP_SERVER_SPEC.md
+├── server.json                     # Official MCP Registry metadata (2025-12-11/server.schema.json)
 ├── README.md / CHANGELOG.md / LICENSE / TRADEMARKS.md / SECURITY.md / CONTRIBUTING.md
 ├── pyproject.toml / requirements.lock / Dockerfile / .dockerignore / docker-compose.yml
 ├── .github/                        # GitHub Actions CI & GHCR multi-arch publish (workflows/ci.yml, docker-publish.yml) + templates
@@ -94,6 +101,7 @@ Ebenezer Money/
 │   ├── CSV_IMPORT_SPEC.md          # Bank/brokerage/multi-account CSV & TSV spec & Zero-PII prompt
 │   ├── CUSTOM_REPORTS_SPEC.md      # Declarative built-in Python reports contract, presets & test spec
 │   ├── DEPLOYMENT_OPERATIONS.md    # Local operations, Docker Compose, Tailscale/LAN & release runbook
+│   ├── MCP_SERVER_SPEC.md          # Read-only stdio MCP server (15 tools, 31 resources, 7 prompts) & privacy contract
 │   ├── THIRD_PARTY_LICENSES.md     # Permissive SPDX allowlist, lockfile closure & vendored-asset ledger
 │   ├── dp-optimizer-precision-and-caching.md # Tight DP grid envelopes, sticky Stage-1 caching & high-precision pass
 │   └── ex-dividend-gap-handling.md # Fund ex-dividend adjustment-lag detector & pre-open re-poll design
@@ -139,7 +147,8 @@ Ebenezer Money/
 │   ├── logging_setup.py            # Windowless-safe 0o600 rotating Zero-PII diagnostic log (<data_dir>/logs/ebenezer.log, 2 MiB x 3 backups) & Uvicorn log_config builder
 │   ├── network_access.py           # 0o600 network_config.json, stdlib Tailscale/LAN IPv4 auto-detection, non-loopback HMAC-SHA256 passcode session middleware, sliding-window throttling & strict CSP
 │   ├── server_control.py           # Loopback-only POST /api/server/restart & /api/server/stop lifecycle controller, detached respawn helper & windowless startup error logger
-│   ├── desktop.py                  # Native desktop launcher: single-instance OS lock (<data_dir>/ebenezer.lock + 0o600 runtime_instance.json), network_config.json bind resolution, live handoff & free-port fallback
+│   ├── desktop.py                  # Native desktop launcher: single-instance OS lock (<data_dir>/ebenezer.lock + 0o600 runtime_instance.json), network_config.json bind resolution, live handoff, --mcp dispatch & free-port fallback
+│   ├── mcp/                        # Acyclic stdlib stdio MCP server (`protocol`, `schemas`, `tools_read`, `tools_simulate_and_clone`, `tools_import_assist`, `resources_and_prompts`, `server`)
 │   ├── models.py                   # Finite Pydantic v2 schemas & single-owner build_user_input_bounds_payload()
 │   ├── moneydance_import.py        # Moneydance JSON previewer, verbatim Parent: Subcategory mapper & selective converter
 │   ├── quicken_import.py           # Multi-account Quicken Mac/Windows & Monarch/YNAB CSV/TSV previewer & transfer linker
@@ -181,7 +190,7 @@ Ebenezer Money/
 │           ├── accounts/*.js + tab_accounts.js
 │           ├── portfolios/*.js + tab_portfolios.js
 │           ├── projections/*.js + tab_projections.js
-│           ├── settings/settings_tax_and_deductions.js + tab_settings.js
+│           ├── settings/settings_tax_and_deductions.js + settings/settings_mcp_connect.js + tab_settings.js
 │           └── tab_overview.js & tab_reports.js
 └── tests/                          # Complete financial, statutory tax, DP, SQLite WAL, GUI & E2E verification suite
     ├── conftest.py                 # Hermetic tmp_path SQLite sandbox, offline market mode & live_gui_server fixture

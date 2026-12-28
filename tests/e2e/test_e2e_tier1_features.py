@@ -946,6 +946,7 @@ def test_t1_f09_01_modular_js_load_order_and_legacy_app_js_removed(e2e_live_serv
         "/static/js/tab_projections.js",
         "/static/js/tab_reports.js",
         "/static/js/eb_settings_network.js",
+        "/static/js/settings/settings_mcp_connect.js",
         "/static/js/settings/settings_tax_and_deductions.js",
         "/static/js/tab_settings.js",
     ]

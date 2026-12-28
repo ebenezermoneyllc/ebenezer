@@ -21,7 +21,7 @@ from typing import Any, BinaryIO, Callable, Dict, List, Optional, Tuple, Union
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 
-from ebenezer.config import APP_NAME, get_default_data_dir
+from ebenezer.config import APP_NAME, APP_VERSION, get_default_data_dir
 from ebenezer.logging_setup import resolve_diagnostic_log_path
 from ebenezer.secrets_store import (
     ensure_private_directory,
@@ -59,6 +59,54 @@ def clear_desktop_lifecycle_handlers() -> None:
         _DESKTOP_RESTART_HANDLER = None
 
 
+def get_mcp_setup_info(*, is_local_request: bool) -> Optional[Dict[str, Any]]:
+    """Returns loopback-only local MCP client setup metadata, or `None` for non-local sessions."""
+    if not bool(is_local_request):
+        return None
+    python_cmd = str(Path(os.path.abspath(sys.executable))) if sys.executable else "python3"
+    is_frozen = bool(getattr(sys, "frozen", False))
+    local_args = ["--mcp"] if is_frozen else ["-m", "ebenezer", "--mcp"]
+    image_ref = f"ghcr.io/ebenezermoneyllc/ebenezer:{APP_VERSION}"
+    return {
+        "server_name": "ebenezer-money",
+        "python_command": python_cmd,
+        "is_frozen": is_frozen,
+        "docker_container_name": "ebenezer",
+        "docker_volume": "ebenezer_data:/data",
+        "docker_image": image_ref,
+        "default_redact_details": True,
+        "redact_flag": "--mcp-redact-details",
+        "launch_modes": {
+            "local_venv": {
+                "label": "Local Python (.venv)",
+                "command": python_cmd,
+                "args": local_args,
+            },
+            "docker_exec": {
+                "label": "Running Docker container (docker exec -i)",
+                "command": "docker",
+                "args": ["exec", "-i", "ebenezer", "python", "-m", "ebenezer", "--mcp"],
+            },
+            "docker_run_standalone": {
+                "label": "Standalone Docker (docker run -i --rm)",
+                "command": "docker",
+                "args": [
+                    "run",
+                    "-i",
+                    "--rm",
+                    "-v",
+                    "ebenezer_data:/data",
+                    image_ref,
+                    "python",
+                    "-m",
+                    "ebenezer",
+                    "--mcp",
+                ],
+            },
+        },
+    }
+
+
 def get_desktop_lifecycle_status(
     *,
     is_local_request: bool,
@@ -80,6 +128,7 @@ def get_desktop_lifecycle_status(
         "can_view_logs": bool(is_local_request and log_path_str is not None),
         "diagnostic_log_path": log_path_str,
         "server_boot_id": SERVER_BOOT_ID,
+        "mcp_setup": get_mcp_setup_info(is_local_request=bool(is_local_request)),
     }
 
 

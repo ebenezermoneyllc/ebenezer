@@ -247,9 +247,9 @@
 
     if (!HAS_UNSAVED_DRAFT) syncPasscodeDisplay();
     renderServerControlState(status);
+    WC.ui.renderSettingsMcpConnect?.(status);
     if (WC.isStaticDemo?.()) WC.ui.applyStaticDemoSettingsLock?.();
   }
-
   async function fetchPlaintextPasscode() {
     if (REVEALED_PASSCODE) return REVEALED_PASSCODE;
     const data = await WC.api.fetchJson("/api/network-access/passcode");

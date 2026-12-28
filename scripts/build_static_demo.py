@@ -1087,6 +1087,7 @@ def build_static_demo(
                         "can_view_logs": False,
                         "diagnostic_log_path": "~/.ebenezer/logs/ebenezer.log",
                         "server_boot_id": "static-demo",
+                        "mcp_setup": None,
                     },
                 },
             )
@@ -1453,12 +1454,16 @@ def build_static_demo(
                         "description": home_desc,
                         "keywords": (
                             "local-first personal finance, self-hosted personal finance, offline personal finance software, "
+                            "mcp-server, model-context-protocol, local read-only MCP server, "
+                            "roth-conversion, portfolio-backtesting, tax-calculator, monte-carlo-simulation, "
+                            "fire, ofx, simplefin, "
                             "source-available fair source personal finance, extensible python sqlite register, no subscription retirement planner, "
-                            "docker tailscale finance app, simplefin ofx sqlite, OBBBA Roth conversion calculator, "
+                            "docker tailscale finance app, OBBBA Roth conversion calculator, "
                             "Quicken alternative, Moneydance alternative, Boldin alternative, ProjectionLab alternative, Actual Budget alternative"
                         ),
                         "featureList": [
                             "Local-first, offline-capable SQLite household register with zero cloud accounts",
+                            "Local read-only stdio MCP server (model-context-protocol, mcp-server) with 15 tools, 31 resources, 7 prompts, and privacy redaction",
                             "Self-hosted Docker Compose and Tailscale private-network support",
                             "Read-only CSV/TSV, OFX/QFX, Quicken, Moneydance, and SimpleFIN Bridge imports",
                             "Portfolio tracking and empirical Next-Day Open trend rule backtesting (Buy & Hold, MA, SMA, MMA)",

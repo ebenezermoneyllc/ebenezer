@@ -123,8 +123,8 @@ All accounts live in a single unified SQLite `accounts` table supporting ten can
 
 ### Decision 14: Zero-Backend Static Web Showcase & Public Fair Source GitHub Release
 
-* **Zero-Backend Static Web Showcase (`ebenezermoney.com`)**: Pre-renders 6 fictional household case studies across Stages 1–5, 27 standalone interactive financial guides, and open JSON/CSV sample exports into a static web bundle deployed to Cloudflare Pages (`$0/month`, strict CSP headers, zero server database, and zero personal data collection; operational runbook in [`docs/DEPLOYMENT_OPERATIONS.md`](docs/DEPLOYMENT_OPERATIONS.md)).
-* **Free Fair Source Public GitHub Release (`FSL-1.1-ALv2`)**: Ships on `github.com/ebenezermoneyllc/ebenezer` (`Public Beta v0.10.0`) as a clean, self-contained Python + SQLite WAL + zero-build vanilla JS codebase (`python -m ebenezer`, local native desktop launcher `scripts/install_launcher.py --setup`, and source-preserving non-root `Dockerfile` / `docker-compose.yml`) accompanied by `.agents/AGENTS.md`, domain skills (`.agents/skills/*/SKILL.md`), GitHub Actions CI (`.github/workflows/ci.yml`), and the automated `pytest` verification suite so users and contributors can run locally across `macOS`, `Windows`, `Linux`, and private home servers, upgrade via `git pull`, and verify edits offline.
+* **Zero-Backend Static Web Showcase (`ebenezermoney.com`)**: Pre-renders 6 fictional household case studies across Stages 1–5, 27 financial guides, and JSON/CSV sample exports to Cloudflare Pages (`$0/month`, strict CSP, zero server DB or personal data collection; see [`docs/DEPLOYMENT_OPERATIONS.md`](docs/DEPLOYMENT_OPERATIONS.md)).
+* **Free Fair Source Public GitHub Release (`FSL-1.1-ALv2`) & Local Read-Only MCP Server**: Ships on `github.com/ebenezermoneyllc/ebenezer` as a self-contained Python + SQLite WAL + vanilla JS codebase (`python -m ebenezer`, local desktop launcher, non-root `Dockerfile`/`docker-compose.yml`, `.agents/AGENTS.md`, skills, GitHub Actions CI, and `pytest` suite). `python -m ebenezer --mcp` exposes a stdlib-only stdio JSON-RPC 2.0 MCP server (`15` tools, `31` resources, `7` prompts, `< 32 KB` response budget) enforcing `PRAGMA query_only=ON`, clone-only write scopes (`create_scenario_datafile`), zero delete tools or `secrets.json` access, warmup thread suppression, optional `--mcp-redact-details` (`"Person 1/2"`, `"••••"` masking with `$0.01` numeric parity), and loopback-only Settings 1-click config generation, registered via [`server.json`](server.json) (`io.github.ebenezermoneyllc/ebenezer`, OCI `io.modelcontextprotocol.server.name`) and documented in [`docs/MCP_SERVER_SPEC.md`](docs/MCP_SERVER_SPEC.md).
 
 ### Decision 15: Multi-User & Multi-Device Concurrency (Host + VPN / LAN Clients)
 
@@ -143,47 +143,46 @@ All accounts live in a single unified SQLite `accounts` table supporting ten can
 * **No `scheduled_transactions` Forward Bill Calendars or YNAB Zero-Based Envelope Rollovers**: High-maintenance deterministic bill calendars drift on unexpected life shocks; empirical monthly cash surplus, seasonal monthly bars, `Projections` liability trajectories, **Checking Cushion**, and **Big Purchases & Replacements** solve the underlying need directly from register history.
 * **No Specific Share Tax Lots (`SpecID` / `FIFO` in live ledger), Duplicate ETF `ER %` Deductions, or Niche State Credit Sub-Forms**: `< 0.2%` impact inside `σ ≈ 16%` market variance; ETF `adj_close` histories are already net of fund expense ratios, Average Cost basis governs single-register accounting (while the Capital Gains starter report simulates FIFO/LIFO/Average Cost read-only), and 50-state + DC progressive brackets (`state_tax_tables.py`), retirement/SS exemptions, and pure-register Schedule A + `$40,000` SALT coupling cover material state differences cleanly.
 * **No Prescriptive Per-Account Trade Sheets, Write/ACH APIs, or Paid Cloud Bank Aggregators (`Plaid` / `Finicity` / `MX`)**.
-* **No Live SQLite `.db` Encryption (`SQLCipher` or Application-Layer Column Encryption)**: OS full-disk encryption (`FileVault`, `BitLocker`, `LUKS`) paired with owner-only `0o700` / `0o600` POSIX permissions protects at-rest storage against physical theft and other local OS accounts, whereas passphrase-encrypting active SQLite WAL files stops zero same-user malware while the local server runs, blocks unattended `scheduler.py` polls and headless Docker/Tailscale startups, breaks stdlib `sqlite3` / `ATTACH DATABASE` tooling, and introduces unrecoverable self-lockout risk when a household loses a local password with zero cloud account recovery.
+* **No Live SQLite `.db` Encryption (`SQLCipher` or Column Encryption)**: OS disk encryption (`FileVault`, `BitLocker`, `LUKS`) + `0o700`/`0o600` POSIX permissions protect at-rest storage, whereas live `.db` encryption stops zero same-user malware, breaks unattended `scheduler.py`/Docker/Tailscale/stdio `sqlite3` tooling, and risks unrecoverable password loss.
 
 ---
 
 ## 4. Future Security & Portability Candidates
 
-* **Optional Passphrase-Encrypted Backup Archives & Non-Loopback HTTP Gate**: Add an optional passphrase-encrypted export/import envelope (`AES-256-GCM` authenticated encryption with `scrypt` key derivation via permissive `cryptography` wheels) around `ebenezer_backup_v1` in `GET /api/backup/export` and `POST /api/backup/import`—paired with optional HTTP passcode/token gating on non-loopback `0.0.0.0` / LAN binds—so off-machine backups stored in cloud drives (`Google Drive`, `iCloud`, `Dropbox`), NAS shares, or USB media stay encrypted end-to-end without locking or risking the live local SQLite WAL register.
+* **Optional Passphrase-Encrypted Backup Archives**: Add optional `AES-256-GCM` + `scrypt` archive encryption around `ebenezer_backup_v1` in `GET /api/backup/export` and `POST /api/backup/import` for off-machine cloud/NAS/USB backups without locking the live SQLite WAL register.
 
 ---
 
 ## 5. Repository Directory Overview
 
-For the complete submodule-level repository and key-files map, consult [`.agents/skills/architecture_overview/SKILL.md`](.agents/skills/architecture_overview/SKILL.md).
+For the complete submodule-level repository map, consult [`.agents/skills/architecture_overview/SKILL.md`](.agents/skills/architecture_overview/SKILL.md).
 
 ```text
 Ebenezer Money/
-├── DESIGN.md                       # Architecture & product design specification (Decisions 1–16)
+├── DESIGN.md / CLAUDE.md / AGENTS.md / server.json
 ├── LICENSE / TRADEMARKS.md / SECURITY.md / CONTRIBUTING.md
 ├── pyproject.toml / requirements.lock / Dockerfile / docker-compose.yml
-├── .github/                        # GitHub Actions CI (ci.yml) + issue & pull request templates
+├── .github/                        # GitHub Actions CI (ci.yml, docker-publish.yml) + templates
 ├── .agents/
 │   ├── AGENTS.md                   # Universal repository guardrails (< 15 KB)
-│   └── skills/*/SKILL.md           # Domain-scoped architecture, math, tax, UI, testing & ops specifications
+│   └── skills/*/SKILL.md           # Domain-scoped architecture, math, tax, UI, testing & ops specs
 ├── docs/
-│   ├── BACKUP_JSON_SPEC.md         # Open ebenezer_backup_v1 JSON archive specification
-│   ├── CSV_IMPORT_SPEC.md          # Bank, brokerage & multi-account CSV/TSV spec
-│   ├── CUSTOM_REPORTS_SPEC.md      # Declarative built-in Python reports contract & test spec
-│   ├── DEPLOYMENT_OPERATIONS.md    # Local runtime, Docker Compose, Tailscale/LAN & release runbook
+│   ├── BACKUP_JSON_SPEC.md / CSV_IMPORT_SPEC.md / CUSTOM_REPORTS_SPEC.md
+│   ├── DEPLOYMENT_OPERATIONS.md    # Local, Docker, Tailscale/LAN, MCP & release runbook
+│   ├── MCP_SERVER_SPEC.md          # Stdio MCP server (15 tools, 31 resources, 7 prompts) & privacy contract
 │   ├── THIRD_PARTY_LICENSES.md     # Permissive SPDX allowlist, lockfile closure & vendored-asset ledger
-│   ├── dp-optimizer-precision-and-caching.md # Tight DP grid envelopes, sticky Stage-1 caching & high-precision pass
-│   └── ex-dividend-gap-handling.md # Fund ex-dividend adjustment-lag detector & pre-open re-poll design
-├── scripts/                        # Brand asset generator, guide chart builders, static demo builder, sample/golden builders & 3-tier test runner
+│   └── dp-optimizer-precision-and-caching.md / ex-dividend-gap-handling.md
+├── scripts/                        # Brand, guide chart, static demo, sample/golden builders & 3-tier test runner
 ├── ebenezer/
-│   ├── config.py / viz_config.py   # Declarative constants, MODEL_PORTFOLIOS & single-source visual tokens
-│   ├── reports/                    # Declarative Python reports contract, registry & 5 built-in accounting/tax reports
+│   ├── config.py / viz_config.py / models.py / snapshot_sync.py
+│   ├── mcp/                        # Acyclic stdlib stdio MCP server (protocol, schemas, tools_*, resources_and_prompts, server)
+│   ├── reports/                    # Declarative Python reports contract, registry & 5 built-in reports
 │   ├── text_keys.py / tx_type_inference.py / canonical_import.py / csv_profiles.py
 │   ├── database.py & db/*          # Public facade + acyclic 15-submodule SQLite WAL repository package
 │   ├── finance/*                   # Standalone 64-bit return, trend (MA/SMA/MMA), statutory tax, Bellman DP & MC engines
-│   ├── main.py & api_*.py          # Single-worker FastAPI app, security middleware & REST routes (`api_reports.py`)
+│   ├── main.py & api_*.py          # Single-worker FastAPI app, security middleware & REST routes
 │   ├── templates/index.html        # 7-tab single-page HTML shell & native <dialog> modals
-│   ├── static/{brand,vendor,css,js}/ # Generated brand marks, vendored Plotly, token CSS & modular vanilla JS (eb_core.js, tab_*.js, domain modules)
-│   └── data/{guides,legal,samples}/  # Curated guides, legal Markdown, strategies.json, ticker metadata & 6 sample scenarios
-└── tests/                          # Hermetic unit, importer/golden, statutory/DP, GUI & Playwright/CDP e2e suites
+│   ├── static/{brand,vendor,css,js}/ # Brand marks, vendored Plotly, token CSS & modular vanilla JS
+│   └── data/{guides,legal,samples}/  # Guides, legal Markdown, strategies.json, ticker metadata & 6 sample scenarios
+└── tests/                          # Hermetic unit, MCP, importer/golden, statutory/DP, GUI & Playwright/CDP e2e suites
 ```

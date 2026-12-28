@@ -14,16 +14,19 @@ I maintain this runbook to document the operational commands, environment variab
 Execute all Python and test commands using the workspace virtual environment (`.venv`):
 
 ```bash
-# 1. Start the local single-instance Ebenezer Money application (or print log path / access passcode)
+# 1. Start the local single-instance Ebenezer Money application (or print log path / access passcode / start MCP)
 .venv/bin/python -m ebenezer
 .venv/bin/python -m ebenezer --no-browser
 .venv/bin/python -m ebenezer --log-path
 .venv/bin/python -m ebenezer --print-passcode
+.venv/bin/python -m ebenezer --mcp --mcp-redact-details
 
 # 1b. Run or upgrade the pre-built multi-arch GHCR Docker Compose container (named volume `ebenezer_data:/data`;
 #     uncomment `build: .` in docker-compose.yml and pass `--build` only when testing uncommitted local edits)
 docker compose up -d
 docker exec ebenezer python -m ebenezer --print-passcode
+docker exec -i ebenezer python -m ebenezer --mcp --mcp-redact-details
+docker run -i --rm -v ebenezer_data:/data -e EBENEZER_DATA_DIR=/data ghcr.io/ebenezermoneyllc/ebenezer:0.12.0 python -m ebenezer --mcp --mcp-redact-details
 docker compose pull && docker compose up -d
 docker compose down
 
@@ -87,6 +90,14 @@ Ebenezer Money is strictly read-only with respect to financial institutions and 
 * `GET/POST /api/datafiles`, `POST /api/datafiles/switch`, `POST /api/datafiles/duplicate`, `PATCH/DELETE /api/datafiles/{slug}`, `POST /api/datafiles/load-demo`, and `GET /api/samples*`: Manage household SQLite files under `files/<slug>.db` and isolated `Demo: …` sample scenarios.
 * `GET /api/market-feed/eod`, `POST /api/poll/trigger`, and `POST /api/market-data/refresh`: Serve SQLite `'eod'` closes (`Cache-Control: no-cache`) and run incremental `~14d` (`Daily` / `Manual`, evaluating `daily_update_time` in `user_profile.user_timezone` after `16:20 ET` / `13:20 ET` NYSE settlement) or full-history settled NYSE refreshes behind `yahoo_live_requests_allowed()`.
 * `GET /api/backup/export`, `POST /api/backup/import`, and `POST /api/snapshot/export`: Export/restore `ebenezer_backup_v1` JSON archives and write `dashboard_snapshot.json` atomically.
+
+---
+
+## 4b. Local Read-Only Stdio MCP Server (`--mcp` & `--mcp-redact-details`)
+
+* Launch `.venv/bin/python -m ebenezer --mcp [--mcp-redact-details]`, `docker exec -i ebenezer python -m ebenezer --mcp [--mcp-redact-details]`, or standalone `docker run -i --rm -v ebenezer_data:/data ...` (see [`docs/MCP_SERVER_SPEC.md`](../../../docs/MCP_SERVER_SPEC.md)).
+* Runs concurrently with the FastAPI web server under SQLite WAL without acquiring `ebenezer.lock`, enforces `PRAGMA query_only=ON` on existing SQLite files (permitting writes strictly on newly minted clones in `create_scenario_datafile` or empty-dir boot), skips warmup threads, and never accesses `secrets.json`.
+* On `127.0.0.1`, **Settings → Data Files, Backups & Portability → Connect AI Assistant (Local Read-Only MCP)** renders copyable client snippets for Claude Desktop, Claude Code CLI, Cursor/Windsurf, and Generic MCP JSON.
 
 ---
 

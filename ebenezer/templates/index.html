@@ -1240,6 +1240,19 @@
             </div>
             <p class="field-hint">Single-account CSV, TSV, OFX, and QFX statement imports live on the Accounts tab.</p>
           </fieldset>
+          <details class="eb-accordion settings-subcard" id="settings-mcp-connect-accordion" hidden>
+            <summary><span>Connect AI Assistant (Local Read-Only MCP)</span><span class="badge-muted" id="mcp-connect-mode-badge">Read-only · Masked PII</span></summary>
+            <div class="eb-accordion-body">
+              <p class="field-hint" style="margin:0;">Generate a local read-only MCP config for Claude Desktop, Claude Code CLI, Cursor/Windsurf, or any MCP client on this computer.</p>
+              <div class="form-grid form-grid-wide-selects">
+                <div class="form-field"><label for="mcp-connect-client-select">AI client</label><select id="mcp-connect-client-select"><option value="claude_desktop">Claude Desktop</option><option value="claude_code">Claude Code CLI</option><option value="cursor_windsurf">Cursor / Windsurf</option><option value="generic_mcp">Generic MCP JSON</option></select></div>
+                <div class="form-field"><label for="mcp-connect-launch-select">Launch mode</label><select id="mcp-connect-launch-select"><option value="local_venv">Local Python (.venv)</option><option value="docker_exec">Running Docker container</option><option value="docker_run_standalone">Standalone Docker</option></select></div>
+              </div>
+              <label class="checkbox-row" for="mcp-connect-redact-checkbox"><input type="checkbox" id="mcp-connect-redact-checkbox" checked><span>Hide names, payees, memos, notes &amp; account numbers (<code>--mcp-redact-details</code>)</span></label>
+              <pre class="eb-diagnostic-log-pre" id="mcp-connect-snippet-pre" tabindex="0" aria-label="Generated MCP client configuration"><code id="mcp-connect-snippet-code"></code></pre>
+              <div class="button-row"><button type="button" class="btn btn-primary btn-sm" id="btn-mcp-connect-copy">Copy config</button><span class="field-hint" id="mcp-connect-path-hint" role="status" aria-live="polite"></span></div>
+            </div>
+          </details>
         </div>
       </article>
 
@@ -3027,6 +3040,7 @@
   <script src="/static/js/tab_projections.js"></script>
   <script src="/static/js/tab_reports.js"></script>
   <script src="/static/js/eb_settings_network.js"></script>
+  <script src="/static/js/settings/settings_mcp_connect.js"></script>
   <script src="/static/js/settings/settings_tax_and_deductions.js"></script>
   <script src="/static/js/tab_settings.js"></script>
 </body>

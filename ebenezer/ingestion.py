@@ -489,7 +489,7 @@ def _compute_share_warnings(
     return warnings
 
 
-def _parse_and_validate_csv_rows(
+def parse_and_validate_csv_rows(
     csv_text: str,
     account_id: Optional[int] = None,
     column_mapping: Optional[Dict[str, Any]] = None,
@@ -1214,7 +1214,7 @@ def inspect_csv_headers_and_preview(
         warnings,
         detected_delimiter,
         preamble_rows_skipped,
-    ) = _parse_and_validate_csv_rows(
+    ) = parse_and_validate_csv_rows(
         csv_text=csv_text,
         account_id=account_id,
         column_mapping=column_mapping,
@@ -1287,7 +1287,7 @@ def _import_csv_transactions_impl(
         warnings,
         detected_delimiter,
         preamble_rows_skipped,
-    ) = _parse_and_validate_csv_rows(
+    ) = parse_and_validate_csv_rows(
         csv_text=csv_text,
         account_id=account_id,
         column_mapping=column_mapping,
@@ -1605,6 +1605,7 @@ __all__ = [
     "infer_category",
     "inspect_csv_headers_and_preview",
     "normalize_imported_account_type",
+    "parse_and_validate_csv_rows",
     "preview_simplefin_accounts",
     "resolve_imported_payee_and_category",
     "scrub_claim_url",

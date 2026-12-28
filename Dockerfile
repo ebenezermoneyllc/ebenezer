@@ -22,7 +22,8 @@ LABEL org.opencontainers.image.title="Ebenezer Money" \
       org.opencontainers.image.url="https://ebenezermoney.com/" \
       org.opencontainers.image.source="https://github.com/ebenezermoneyllc/ebenezer" \
       org.opencontainers.image.vendor="Ebenezer Money LLC" \
-      org.opencontainers.image.licenses="FSL-1.1-ALv2"
+      org.opencontainers.image.licenses="FSL-1.1-ALv2" \
+      io.modelcontextprotocol.server.name="io.github.ebenezermoneyllc/ebenezer"
 
 WORKDIR /app
 
@@ -34,6 +35,7 @@ ENV PATH="/opt/venv/bin:$PATH" \
 
 COPY --from=builder /opt/venv /opt/venv
 COPY --from=builder /build/ebenezer ./ebenezer
+COPY docs ./docs
 COPY LICENSE ./LICENSE
 
 RUN groupadd --gid 1000 ebenezer \

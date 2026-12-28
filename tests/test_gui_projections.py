@@ -1332,10 +1332,10 @@ def test_portfolios_projections_capex_whatif_wizard_and_sync_oracles(
         await doc.flush();
         const maxHead = doc.querySelector("#portfolio-performance-section thead")?.textContent || "";
         checks.actualReturnsPeriodVsAnnualizedHeaders =
-          ytdHead.includes("(TWR, Period)") &&
-          ytdHead.includes("(XIRR, Period)") &&
-          maxHead.includes("(TWR, Ann.)") &&
-          maxHead.includes("(XIRR, Ann.)");
+          ytdHead.includes("TWR (Period)") &&
+          ytdHead.includes("Personal XIRR (Period)") &&
+          maxHead.includes("TWR (Ann.)") &&
+          maxHead.includes("Personal XIRR (Ann.)");
         doc.querySelector('[data-portfolio-perf-view="backtest"]').click();
         await doc.flush();
 

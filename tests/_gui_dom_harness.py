@@ -554,6 +554,10 @@ REGISTERED_APP_CONTROLS: Set[str] = {
     "app:#backup-json-import-input",
     "app:#btn-load-demo-data",
     "app:#btn-reopen-welcome-wizard",
+    "app:#mcp-connect-client-select",
+    "app:#mcp-connect-launch-select",
+    "app:#mcp-connect-redact-checkbox",
+    "app:#btn-mcp-connect-copy",
     "app:#btn-settings-consolidate-categories",
     # Dedicated Categories, Tax Schedules & Budget Caps Settings Card
     "app:#settings-category-add-form",

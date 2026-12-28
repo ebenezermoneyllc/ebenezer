@@ -9,6 +9,8 @@ on:
       - "Dockerfile"
       - ".dockerignore"
       - "docker-compose.yml"
+      - "server.json"
+      - "docs/**"
       - "pyproject.toml"
       - "requirements.lock"
       - "LICENSE"
@@ -173,6 +175,37 @@ jobs:
               assert dash_payload.get("system_state", {}).get("app_version") == APP_VERSION
           PY
 
+      - name: Verify container stdio MCP JSON-RPC handshake, counts & privacy redaction
+        run: |
+          set -euo pipefail
+          printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-smoke","version":"1.0"}}}' \
+            '{"jsonrpc":"2.0","method":"notifications/initialized","params":{}}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
+            '{"jsonrpc":"2.0","id":3,"method":"resources/list","params":{}}' \
+            '{"jsonrpc":"2.0","id":4,"method":"prompts/list","params":{}}' \
+            '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_user_input_bounds_and_tax_rules","arguments":{}}}' \
+          | docker run -i --rm \
+              -e EBENEZER_DATA_DIR=/data \
+              -e EBENEZER_OFFLINE_MARKET_DATA=1 \
+              -v ebenezer_ci_smoke_data:/data \
+              ebenezer:ci-smoke \
+              python -m ebenezer --mcp --mcp-redact-details \
+          | python - <<'PY'
+          import json
+          import sys
+
+          raw_lines = [ln for ln in sys.stdin.read().splitlines() if ln.strip()]
+          assert len(raw_lines) == 5, f"Expected 5 JSON-RPC lines on stdout, got {len(raw_lines)}: {raw_lines}"
+          msgs = [json.loads(ln) for ln in raw_lines]
+          by_id = {m["id"]: m for m in msgs}
+          assert by_id[1]["result"]["serverInfo"]["name"] == "Ebenezer Money"
+          assert len(by_id[2]["result"]["tools"]) == 15
+          assert len(by_id[3]["result"]["resources"]) == 31
+          assert len(by_id[4]["result"]["prompts"]) == 7
+          assert by_id[5]["result"]["isError"] is False
+          PY
+
   build-native:
     name: Build Native Digest (${{ matrix.platform }})
     needs: verify
@@ -310,6 +343,7 @@ jobs:
             --annotation "index:org.opencontainers.image.source=https://github.com/ebenezermoneyllc/ebenezer" \
             --annotation "index:org.opencontainers.image.vendor=Ebenezer Money LLC" \
             --annotation "index:org.opencontainers.image.licenses=FSL-1.1-ALv2" \
+            --annotation "index:io.modelcontextprotocol.server.name=io.github.ebenezermoneyllc/ebenezer" \
             "${digest_refs[@]}"
 
       - name: Inspect merged manifest for linux/amd64 and linux/arm64
@@ -319,3 +353,31 @@ jobs:
           echo "${manifest_out}"
           echo "${manifest_out}" | grep -Fq "linux/amd64"
           echo "${manifest_out}" | grep -Fq "linux/arm64"
+
+  publish-mcp-registry:
+    name: Publish to Official MCP Registry
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: merge-manifest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install mcp-publisher
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error \
+            "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" \
+            | tar -xz mcp-publisher
+          chmod +x mcp-publisher
+
+      - name: Validate and publish server.json via GitHub OIDC
+        run: |
+          set -euo pipefail
+          ./mcp-publisher validate server.json
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish server.json

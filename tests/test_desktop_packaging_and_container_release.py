@@ -310,6 +310,8 @@ def test_dockerfile_non_root_runtime_and_live_healthcheck_execution() -> None:
     assert label_map.get("org.opencontainers.image.source") == "https://github.com/ebenezermoneyllc/ebenezer"
     assert label_map.get("org.opencontainers.image.vendor") == "Ebenezer Money LLC"
     assert label_map.get("org.opencontainers.image.licenses") == "FSL-1.1-ALv2"
+    assert label_map.get("io.modelcontextprotocol.server.name") == "io.github.ebenezermoneyllc/ebenezer"
+    assert ("COPY", "docs ./docs") in instrs
 
     user_vals = [arg for op, arg in instrs if op == "USER"]
     assert len(user_vals) == 1
@@ -444,6 +446,7 @@ def test_container_files_route_to_packaging_suite() -> None:
     for container_trigger in (
         "Dockerfile",
         "docker-compose.yml",
+        "server.json",
         ".github/workflows/docker-publish.yml",
     ):
         sel = select_affected_tests(REPO_ROOT, files=[container_trigger], gui=False)
@@ -522,6 +525,8 @@ def test_ghcr_docker_publish_workflow_multi_arch_contract() -> None:
         "Dockerfile",
         ".dockerignore",
         "docker-compose.yml",
+        "server.json",
+        "docs/**",
         "pyproject.toml",
         "requirements.lock",
         "LICENSE",
@@ -536,6 +541,8 @@ def test_ghcr_docker_publish_workflow_multi_arch_contract() -> None:
     assert "--print-passcode" in verify_runs
     assert "/api/auth/unlock" in verify_runs
     assert "/api/dashboard" in verify_runs
+    assert "--mcp --mcp-redact-details" in verify_runs
+    assert "tools/list" in verify_runs
 
     build_job = jobs["build-native"]
     assert build_job["needs"] == "verify"
@@ -555,5 +562,39 @@ def test_ghcr_docker_publish_workflow_multi_arch_contract() -> None:
     assert merge_job["permissions"] == {"contents": "read", "packages": "write"}
     merge_runs = "\n".join(str(step.get("run") or "") for step in merge_job["steps"])
     assert "docker buildx imagetools create" in merge_runs
+    assert "index:io.modelcontextprotocol.server.name=io.github.ebenezermoneyllc/ebenezer" in merge_runs
     assert "docker buildx imagetools inspect" in merge_runs
     assert "linux/amd64" in merge_runs and "linux/arm64" in merge_runs
+
+    mcp_job = jobs["publish-mcp-registry"]
+    assert mcp_job["if"] == "startsWith(github.ref, 'refs/tags/v')"
+    assert mcp_job["needs"] == "merge-manifest"
+    assert mcp_job["permissions"] == {"id-token": "write", "contents": "read"}
+    mcp_runs = "\n".join(str(step.get("run") or "") for step in mcp_job["steps"])
+    assert "mcp-publisher" in mcp_runs
+    assert "github-oidc" in mcp_runs
+    assert "publish server.json" in mcp_runs
+
+
+def test_server_json_mcp_registry_metadata_matches_app_version() -> None:
+    server_json_path = REPO_ROOT / "server.json"
+    assert server_json_path.is_file()
+    data = json.loads(server_json_path.read_text(encoding="utf-8"))
+    assert data["$schema"] == "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json"
+    assert data["name"] == "io.github.ebenezermoneyllc/ebenezer"
+    assert data["version"] == APP_VERSION
+    assert data["websiteUrl"] == "https://ebenezermoney.com"
+    assert data["repository"] == {
+        "url": "https://github.com/ebenezermoneyllc/ebenezer",
+        "source": "github",
+    }
+    assert isinstance(data["description"], str) and 10 <= len(data["description"]) <= 100
+    pkgs = data["packages"]
+    assert isinstance(pkgs, list) and len(pkgs) == 1
+    oci_pkg = pkgs[0]
+    assert oci_pkg["registryType"] == "oci"
+    assert oci_pkg["identifier"] == f"ghcr.io/ebenezermoneyllc/ebenezer:{APP_VERSION}"
+    assert oci_pkg["transport"] == {"type": "stdio"}
+    pkg_arg_vals = [a.get("value") or a.get("name") for a in oci_pkg["packageArguments"]]
+    assert "--mcp" in pkg_arg_vals
+    assert "--mcp-redact-details" in pkg_arg_vals

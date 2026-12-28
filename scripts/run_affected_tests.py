@@ -1049,6 +1049,9 @@ def select_affected_tests(
 
     seed_modules: Dict[str, str] = {}
     main_or_models_changed_directly = False
+    mcp_entry_changed_directly = any(
+        rel in {"ebenezer/mcp/server.py", "ebenezer/desktop.py"} for rel in changed_files
+    )
     ui_spine_all_gui = False
     backend_ui_spine_reached = False
     only_e2e_files_changed = bool(changed_files) and all(
@@ -1077,6 +1080,38 @@ def select_affected_tests(
         if eff_gui and tab_gui_suites is not None:
             for gui_suite in tab_gui_suites:
                 _add_test(gui_suite, f"tab-scoped --gui suite for {rel}", allow_gui=True)
+
+        if (
+            rel.startswith("ebenezer/mcp/")
+            or rel
+            in {
+                "server.json",
+                "docs/MCP_SERVER_SPEC.md",
+                "CLAUDE.md",
+                "AGENTS.md",
+                "ebenezer/server_control.py",
+                "ebenezer/desktop.py",
+                "ebenezer/db/connection.py",
+                "ebenezer/snapshot_sync.py",
+                "ebenezer/templates/index.html",
+                "ebenezer/static/js/eb_settings_network.js",
+                "ebenezer/static/js/settings/settings_mcp_connect.js",
+                "Dockerfile",
+                "README.md",
+                "DESIGN.md",
+                "docs/DEPLOYMENT_OPERATIONS.md",
+            }
+        ):
+            _add_test("tests/test_mcp_server.py", f"MCP server / contract check: {rel}")
+
+        if rel == "server.json":
+            _add_test(
+                "tests/test_desktop_packaging_and_container_release.py",
+                f"MCP registry metadata check: {rel}",
+            )
+            _add_test("tests/test_standalone_boundary.py", f"MCP metadata boundary check: {rel}")
+            _add_test("tests/test_reports_docs_and_prompts.py", f"MCP metadata sync check: {rel}")
+            continue
 
         if rel in {"pyproject.toml", "pytest.ini", "requirements.lock"}:
             reason = (
@@ -1566,10 +1601,14 @@ def select_affected_tests(
             _add_test("tests/test_sample_files.py", f"{curr_reason} (sample/export route coverage)")
             continue
 
+        if curr == "ebenezer.mcp.server" and not mcp_entry_changed_directly:
+            _add_test("tests/test_mcp_server.py", f"{curr_reason} (MCP entrypoint coverage)")
+            continue
+
         for dep in sorted(graph.reverse_deps.get(curr, ())):
             if dep in BACKEND_UI_SPINE_MODULES:
                 backend_ui_spine_reached = True
-            if dep in {"tests.conftest", _STATIC_DEMO_SCRIPT_MOD}:
+            if dep in {"tests.conftest", _STATIC_DEMO_SCRIPT_MOD, "scripts.build_sample_fixtures"}:
                 continue
             if dep in DEFERRED_GUI_MODULES and not eff_gui:
                 continue
@@ -1588,6 +1627,9 @@ def select_affected_tests(
             } and not main_or_models_changed_directly:
                 _add_test("tests/test_api_and_snapshot.py", f"{curr_reason} -> {dep} (API route coverage)")
                 _add_test("tests/test_sample_files.py", f"{curr_reason} -> {dep} (sample/export route coverage)")
+                continue
+            if dep == "ebenezer.mcp.server" and not mcp_entry_changed_directly:
+                _add_test("tests/test_mcp_server.py", f"{curr_reason} -> {dep} (MCP entrypoint coverage)")
                 continue
             if dep not in visited_reason:
                 visited_reason[dep] = f"{curr_reason} -> {dep}"

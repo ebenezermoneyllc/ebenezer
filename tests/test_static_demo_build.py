@@ -310,6 +310,22 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
         )
     assert "self-hosted" in llms_txt.lower() and "no subscription" in llms_txt.lower()
     assert GITHUB_REPO_URL in llms_txt and "fsl-1.1-alv2" in llms_txt.lower()
+    for llms_tok in (
+        "/self-hosted/#local-mcp-server",
+        "/architecture/#fork-vs-vibe-code",
+        "io.github.ebenezermoneyllc/ebenezer",
+        "--mcp-redact-details",
+        "mcp-server",
+        "model-context-protocol",
+        "roth-conversion",
+        "portfolio-backtesting",
+        "tax-calculator",
+        "monte-carlo-simulation",
+        "fire",
+        "ofx",
+        "simplefin",
+    ):
+        assert llms_tok in llms_txt, f"Missing {llms_tok!r} in llms.txt"
 
     metrics = collect_release_metrics(REPO_ROOT)
     assert len(home_html.encode("utf-8")) < 40_960, "Static landing page / must remain lightweight (< 40 KB)"
@@ -529,8 +545,23 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
             assert sw_node["offers"]["availability"] == "https://schema.org/InStock"
             assert sw_node["license"] == "https://ebenezermoney.com/terms/"
             assert sw_node["softwareHelp"] == "https://ebenezermoney.com/self-hosted/"
-            assert isinstance(sw_node.get("featureList"), list) and len(sw_node["featureList"]) >= 5
-            assert "self-hosted" in str(sw_node.get("keywords") or "").lower()
+            assert isinstance(sw_node.get("featureList"), list) and len(sw_node["featureList"]) >= 6
+            sw_keywords_l = str(sw_node.get("keywords") or "").lower()
+            sw_features_l = " ".join(str(f) for f in sw_node["featureList"]).lower()
+            assert "self-hosted" in sw_keywords_l
+            for req_tag in (
+                "mcp-server",
+                "model-context-protocol",
+                "roth-conversion",
+                "portfolio-backtesting",
+                "tax-calculator",
+                "monte-carlo-simulation",
+                "fire",
+                "ofx",
+                "simplefin",
+            ):
+                assert req_tag in sw_keywords_l, f"Missing SoftwareApplication keyword {req_tag!r}"
+            assert "mcp-server" in sw_features_l and "model-context-protocol" in sw_features_l
             assert '<h1 class="brand-title">' not in html_doc
             assert len(re.findall(r"<h1\b", html_doc)) == 1
             for kw in ("self-hosted", "local-first", "source-available", "no subscription", "offline", "extensible"):
@@ -548,7 +579,25 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
             assert "docker" in unescaped_title.lower() and "sqlite" in unescaped_title.lower()
             assert '<h1 class="brand-title">' not in html_doc
             assert len(re.findall(r"<h1\b", html_doc)) == 1
-            for kw in ("self-hosted", "local-first", "offline", "no subscription", "docker", "tailscale", "simplefin", "ofx"):
+            for kw in (
+                "self-hosted",
+                "local-first",
+                "offline",
+                "no subscription",
+                "docker",
+                "tailscale",
+                "simplefin",
+                "ofx",
+                "local-mcp-server",
+                "--mcp-redact-details",
+                "strict read-only database mode",
+                "pragma query_only=on",
+                "gemini cli",
+                "google antigravity",
+                "openai codex cli",
+                "ollama",
+                "no tcp port",
+            ):
                 assert kw in html_doc.lower(), f"Missing long-tail term {kw!r} on /self-hosted/"
         elif label == "compare/index.html":
             assert "WebPage" in ld_types and "BreadcrumbList" in ld_types
@@ -791,8 +840,14 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     assert 'id="feedback-poll"' not in home_html
     assert "Share Your Feedback" not in home_html
     assert "50% off early-supporter discount code" not in home_html
-    for arch_id in ("overview", "dp-simulator", "verification", "ai-and-upgrades"):
+    for arch_id in ("overview", "dp-simulator", "verification", "ai-and-upgrades", "fork-vs-vibe-code"):
         assert f'id="{arch_id}"' in arch_html, f"Missing #{arch_id} on /architecture/"
+    assert "Why Fork Ebenezer Money Instead of Vibe-Coding a Finance App From Scratch" in arch_html
+    assert 'id="local-mcp-server"' in self_hosted_html
+    assert "/self-hosted/#local-mcp-server" in home_html
+    assert "strict read-only access to your existing data files" in home_html.lower()
+    assert "pragma" not in home_html.lower(), "Keep raw SQLite PRAGMA jargon off home page /"
+    assert "/self-hosted/#local-mcp-server" in compare_html
     assert 'id="core-subsystems"' not in arch_html, "Redundant #core-subsystems re-list should be omitted from /architecture/"
     assert 'id="case-studies"' not in arch_html, "Duplicate #case-studies section should be omitted from /architecture/"
     assert ".dmg" not in home_html and ".dmg" not in arch_html
@@ -852,6 +907,7 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     assert net_cfg["bind_mode"] == "loopback"
     assert net_cfg["active_bind_host"] == "127.0.0.1"
     assert net_cfg["tailscale_ip"] is None and net_cfg["lan_ip"] is None
+    assert net_cfg["server_control"]["mcp_setup"] is None
 
     accounts_list = parse_strict_json_str((bundle_dir / "api" / "accounts.json").read_text(encoding="utf-8"))
     assert isinstance(accounts_list, list) and len(accounts_list) >= 6

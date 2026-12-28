@@ -3214,5 +3214,165 @@ def test_settings_relocation_schedule_a_and_asset_location_constant_controls_and
         assert ok is True, f"Step 4 Settings GUI check {k!r} failed: {res['checks']}"
 
 
+def test_settings_mcp_connect_generator_loopback_non_local_and_static_demo(
+    live_gui_server: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Verifies Milestone M2 (`Connect AI Assistant (Local Read-Only MCP)`):
+      1. `get_mcp_setup_info` and `GET /api/network-access` return full MCP setup metadata on
+         loopback and `None` on non-local (`EBENEZER_TRUST_PROXY_HEADERS=1`) requests.
+      2. Settings accordion renders all 4 clients × 3 launch modes × `--mcp-redact-details` toggle
+         on loopback, copies snippets cleanly, and hides on non-loopback and static demo sessions.
+    """
+    from fastapi.testclient import TestClient
+    from ebenezer.main import app
+    from ebenezer.network_access import AUTH_SESSION_COOKIE_NAME, issue_session_cookie_token
+    from ebenezer.server_control import get_mcp_setup_info
+
+    assert get_mcp_setup_info(is_local_request=False) is None
+    local_info = get_mcp_setup_info(is_local_request=True)
+    assert local_info is not None
+    assert local_info["server_name"] == "ebenezer-money"
+    assert local_info["docker_container_name"] == "ebenezer"
+    assert local_info["docker_volume"] == "ebenezer_data:/data"
+    assert local_info["default_redact_details"] is True
+    assert set(local_info["launch_modes"].keys()) == {
+        "local_venv",
+        "docker_exec",
+        "docker_run_standalone",
+    }
+
+    client = TestClient(app)
+    local_ctrl = client.get("/api/network-access").json()["server_control"]
+    assert local_ctrl["is_local_request"] is True
+    assert local_ctrl["mcp_setup"]["server_name"] == "ebenezer-money"
+
+    monkeypatch.setenv("EBENEZER_TRUST_PROXY_HEADERS", "1")
+    token = issue_session_cookie_token()
+    remote_ctrl = client.get(
+        "/api/network-access",
+        headers={"Cookie": f"{AUTH_SESSION_COOKIE_NAME}={token}"},
+    ).json()["server_control"]
+    assert remote_ctrl["is_local_request"] is False
+    assert remote_ctrl["mcp_setup"] is None
+    monkeypatch.delenv("EBENEZER_TRUST_PROXY_HEADERS", raising=False)
+
+    res = _run_node_gui_scenario(
+        tmp_path,
+        live_gui_server,
+        r"""
+        const { doc, win, nav, httpErrors } = await bootAppPage("#settings");
+        await doc.flush();
+
+        const acc = doc.getElementById("settings-mcp-connect-accordion");
+        const clientSel = doc.getElementById("mcp-connect-client-select");
+        const launchSel = doc.getElementById("mcp-connect-launch-select");
+        const redactChk = doc.getElementById("mcp-connect-redact-checkbox");
+        const codeEl = doc.getElementById("mcp-connect-snippet-code");
+        const copyBtn = doc.getElementById("btn-mcp-connect-copy");
+        const badgeEl = doc.getElementById("mcp-connect-mode-badge");
+        const chEv = () => win.WC.ui.createSyntheticDomEvent("change", { bubbles: true });
+
+        const visibleOnLoopback = acc.hidden === false;
+        const defaultRedactChecked = redactChk.checked === true;
+        const matrix = {};
+        for (const clientKey of ["claude_desktop", "claude_code", "cursor_windsurf", "generic_mcp"]) {
+          clientSel.value = clientKey;
+          clientSel.dispatchEvent(chEv());
+          for (const launchMode of ["local_venv", "docker_exec", "docker_run_standalone"]) {
+            launchSel.value = launchMode;
+            launchSel.dispatchEvent(chEv());
+            for (const redact of [true, false]) {
+              redactChk.checked = redact;
+              redactChk.dispatchEvent(chEv());
+              await doc.flush();
+              matrix[`${clientKey}:${launchMode}:${redact}`] = {
+                snippet: codeEl.textContent,
+                badge: badgeEl.textContent,
+              };
+            }
+          }
+        }
+
+        redactChk.checked = true;
+        redactChk.dispatchEvent(chEv());
+        clientSel.value = "claude_desktop";
+        clientSel.dispatchEvent(chEv());
+        launchSel.value = "local_venv";
+        launchSel.dispatchEvent(chEv());
+        await doc.flush();
+        copyBtn.click();
+        await doc.flush();
+        const copiedSnippet = nav.clipboard.copiedText;
+        const copyBtnLabelAfterClick = copyBtn.textContent;
+
+        win.WC.ui.renderSettingsMcpConnect({
+          server_control: { is_local_request: false, mcp_setup: null },
+        });
+        const hiddenWhenNonLocal = acc.hidden === true;
+
+        const origStaticDemo = win.WC.isStaticDemo;
+        win.WC.isStaticDemo = () => true;
+        win.WC.ui.renderSettingsMcpConnect({
+          server_control: { is_local_request: true, mcp_setup: { server_name: "ebenezer-money" } },
+        });
+        const hiddenInStaticDemo = acc.hidden === true;
+        win.WC.isStaticDemo = origStaticDemo;
+
+        process.stdout.write(JSON.stringify({
+          httpErrors,
+          visibleOnLoopback,
+          defaultRedactChecked,
+          matrix,
+          copiedSnippet,
+          copyBtnLabelAfterClick,
+          hiddenWhenNonLocal,
+          hiddenInStaticDemo,
+        }));
+        """,
+    )
+    assert res["httpErrors"] == []
+    assert res["visibleOnLoopback"] is True
+    assert res["defaultRedactChecked"] is True
+    assert res["hiddenWhenNonLocal"] is True
+    assert res["hiddenInStaticDemo"] is True
+    assert res["copyBtnLabelAfterClick"] == "Copied"
+    assert '"ebenezer-money"' in res["copiedSnippet"]
+
+    for client_key in ("claude_desktop", "claude_code", "cursor_windsurf", "generic_mcp"):
+        for launch_mode in ("local_venv", "docker_exec", "docker_run_standalone"):
+            for redact in (True, False):
+                entry = res["matrix"][f"{client_key}:{launch_mode}:{str(redact).lower()}"]
+                snippet = entry["snippet"]
+                assert ("Masked PII" in entry["badge"]) is redact
+                if client_key == "claude_code":
+                    assert snippet.startswith("claude mcp add --transport stdio --scope user ebenezer-money -- ")
+                    assert ("--mcp-redact-details" in snippet) is redact
+                    if launch_mode == "docker_exec":
+                        assert "docker exec -i ebenezer python -m ebenezer --mcp" in snippet
+                    elif launch_mode == "docker_run_standalone":
+                        assert "docker run -i --rm -v ebenezer_data:/data" in snippet
+                    else:
+                        assert "--mcp" in snippet
+                else:
+                    parsed = json.loads(snippet)
+                    srv = parsed["mcpServers"]["ebenezer-money"]
+                    args = srv["args"]
+                    assert ("--mcp-redact-details" in args) is redact
+                    if launch_mode == "docker_exec":
+                        assert srv["command"] == "docker"
+                        assert args[:3] == ["exec", "-i", "ebenezer"]
+                    elif launch_mode == "docker_run_standalone":
+                        assert srv["command"] == "docker"
+                        assert args[:4] == ["run", "-i", "--rm", "-v"]
+                        assert "ebenezer_data:/data" in args
+                    else:
+                        assert srv["command"] == local_info["python_command"]
+                        assert "--mcp" in args
+
+
+
 
 

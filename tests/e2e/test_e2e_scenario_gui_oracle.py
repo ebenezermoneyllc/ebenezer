@@ -1804,15 +1804,22 @@ def test_journey_5_what_if_evaluate_save_apply_and_revision_sync(
     cdp_browser.goto("/?skip_onboarding=1#projections", dismiss_onboarding=True)
     cdp_browser.assert_no_horizontal_overflow(f"j5:boot:{viewport.width}")
 
-    res1 = cdp_browser.eval_js(
+    res1a = cdp_browser.eval_js(
         f"""(async () => {{
             {_BROWSER_HELPERS_JS}
-            // 1. Working household What-If + haircut "-2%" propagation + stateless evaluation + Reset
+            // 1a. Set haircut "-2%" and verify payload propagation
             setVal(document.getElementById("haircut-select"), "-2%");
             await waitAppIdle("haircut set");
             const reqPayload = window.WC.projections.buildWhatIfRequestPayload();
-            const haircutPropagated = reqPayload.return_haircut === "-2%";
+            return {{ haircutPropagated: reqPayload.return_haircut === "-2%" }};
+        }})()""",
+        await_promise=True,
+    )
 
+    res1b = cdp_browser.eval_js(
+        f"""(async () => {{
+            {_BROWSER_HELPERS_JS}
+            // 1b. Open working What-If drawer & run stateless What-If
             const revBefore = Number((await window.WC.api.request("/api/state/revision")).state_revision);
             document.getElementById("btn-toggle-what-if-drawer").click();
             const wiDrawer = document.getElementById("what-if-drawer");
@@ -1834,6 +1841,19 @@ def test_journey_5_what_if_evaluate_save_apply_and_revision_sync(
             const accumHost = document.getElementById("accum-wealth-cone-chart");
             const hasWorkTrace = Array.isArray(accumHost?.data) && accumHost.data.some((t) => t.name === "What-If Median");
 
+            return {{
+              workingFieldCount,
+              statelessRevOk: revAfterRun === revBefore,
+              hasWorkTrace,
+            }};
+        }})()""",
+        await_promise=True,
+    )
+
+    res1c = cdp_browser.eval_js(
+        f"""(async () => {{
+            {_BROWSER_HELPERS_JS}
+            // 1c. Reset What-If trace and restore haircut "0%"
             document.getElementById("btn-what-if-reset").click();
             await waitUntil(() => !document.getElementById("what-if-delta-strip"), "what-if reset");
             await waitUntil(() => {{
@@ -1846,23 +1866,18 @@ def test_journey_5_what_if_evaluate_save_apply_and_revision_sync(
             setVal(document.getElementById("haircut-select"), "0%");
             await waitAppIdle("reset haircut before retired stage");
 
-            return {{
-              haircutPropagated,
-              workingFieldCount,
-              statelessRevOk: revAfterRun === revBefore,
-              hasWorkTrace,
-              clearedWorkTrace,
-            }};
+            return {{ clearedWorkTrace }};
         }})()""",
         await_promise=True,
     )
+    res1 = {**res1a, **res1b, **res1c}
 
-    res2 = cdp_browser.eval_js(
+    cdp_browser.eval_js(
         f"""(async () => {{
             {_BROWSER_HELPERS_JS}
             const curYr = {cur_yr};
 
-            // 2. Retired household What-If -> Save as New Data File
+            // 2a. Switch profile to retired household & refresh dashboard
             await window.WC.api.request("/api/profile", {{
               method: "PATCH",
               body: JSON.stringify({{
@@ -1876,7 +1891,17 @@ def test_journey_5_what_if_evaluate_save_apply_and_revision_sync(
             }});
             await window.WC.api.refreshDashboard({{ resetDirtyForms: true }});
             await waitAppIdle("retired profile refreshed");
+            return true;
+        }})()""",
+        await_promise=True,
+    )
 
+    res2a = cdp_browser.eval_js(
+        f"""(async () => {{
+            {_BROWSER_HELPERS_JS}
+            const curYr = {cur_yr};
+
+            // 2b. Retired household What-If evaluation
             if (document.getElementById("what-if-drawer").hidden) {{
               document.getElementById("btn-toggle-what-if-drawer").click();
               await waitUntil(() => !document.getElementById("what-if-drawer").hidden, "retired drawer open");
@@ -1896,7 +1921,15 @@ def test_journey_5_what_if_evaluate_save_apply_and_revision_sync(
             await waitAppIdle("retired what-if idle");
             const decumHost = document.getElementById("decum-cone-chart");
             const hasRetTrace = Array.isArray(decumHost?.data) && decumHost.data.some((t) => t.name === "What-If Plan");
+            return {{ retiredFieldCount, hasRetTrace }};
+        }})()""",
+        await_promise=True,
+    )
 
+    res2b = cdp_browser.eval_js(
+        f"""(async () => {{
+            {_BROWSER_HELPERS_JS}
+            // 2c. Save retired What-If scenario as New Data File
             const origSlug = window.WC.state.payload.datafiles.active_slug;
             document.getElementById("btn-what-if-save-datafile").click();
             const dfDlg = document.getElementById("datafile-manage-dialog");
@@ -1913,10 +1946,11 @@ def test_journey_5_what_if_evaluate_save_apply_and_revision_sync(
               window.WC.state.payload.user_profile.ss_claim_age === 70 &&
               copyCapex.some((c) => c.name === "Kitchen Remodel")
             );
-            return {{ origSlug, retiredFieldCount, hasRetTrace, copySavedOk }};
+            return {{ origSlug, copySavedOk }};
         }})()""",
         await_promise=True,
     )
+    res2 = {**res2a, **res2b}
 
     res3a = cdp_browser.eval_js(
         f"""(async () => {{

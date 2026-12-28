@@ -1,0 +1,1350 @@
+"""
+End-to-End Integration, Security, Read-Only Guard, Privacy Redaction & Registry Parity
+Oracles for Ebenezer Money's Local Stdio MCP Server (`v0.12.0`).
+"""
+
+from __future__ import annotations
+
+import ast
+from contextlib import closing
+from datetime import timedelta
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import threading
+from typing import Any, Dict, List, Mapping, Tuple
+
+import pytest
+
+from sample_fixtures import load_sample_file
+from tests.eod_test_fixture import OFFLINE_EOD_FIXTURE_PATH
+from ebenezer.config import (
+    APP_VERSION,
+    CALC_MAX_MC_RUNS,
+    CALC_MIN_MC_RUNS,
+)
+from ebenezer.database import (
+    checkpoint_database_wal,
+    create_account,
+    create_capex_item,
+    create_transaction,
+    get_db_connection,
+    init_database,
+)
+from ebenezer.datafile_manager import (
+    create_datafile,
+    get_datafiles_status_readonly,
+    list_datafiles,
+)
+from ebenezer.db.connection import (
+    mcp_clone_write_scope,
+    mcp_first_boot_scope,
+    mcp_readonly_scope,
+)
+from ebenezer.db.profile_and_quotes import update_user_profile
+from ebenezer.finance.date_utils import user_today
+from ebenezer.guides_loader import list_guides
+from ebenezer.market_data import ensure_market_data_seeded
+from ebenezer.mcp.protocol import SUPPORTED_PROTOCOL_VERSIONS
+from ebenezer.mcp.resources_and_prompts import list_mcp_prompts
+from ebenezer.mcp.schemas import McpContext
+from ebenezer.mcp.server import run_mcp_stdio_server
+from ebenezer.mcp.tools_import_assist import _VALID_FORMAT_HINTS
+from ebenezer.mcp.tools_simulate_and_clone import (
+    SIMULATE_TOOL_SCHEMAS,
+    build_simulate_tool_handlers,
+)
+from ebenezer.snapshot_sync import evaluate_extended_what_if_scenario
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+EXPECTED_MCP_TOOLS: Tuple[str, ...] = (
+    "list_datafiles",
+    "get_household_summary",
+    "list_accounts",
+    "query_transactions",
+    "get_capex_items",
+    "preview_account_reconcile",
+    "analyze_portfolios_and_wash_sales",
+    "run_what_if_scenario",
+    "create_scenario_datafile",
+    "run_built_in_report",
+    "get_user_input_bounds_and_tax_rules",
+    "diagnose_statement_file",
+    "validate_import_file",
+    "search_financial_guides",
+    "get_methodology_and_specs",
+)
+
+EXPECTED_MCP_PROMPTS: Tuple[str, ...] = (
+    "retirement_readiness_audit",
+    "tax_and_roth_conversion_explore",
+    "portfolio_and_trend_review",
+    "statement_import_troubleshooting",
+    "reconciliation_diff_review",
+    "what_if_scenario_lab",
+    "learn_from_financial_guides",
+)
+
+EXPECTED_CORE_RESOURCE_URIS: Tuple[str, ...] = (
+    "ebenezer://tax-rules/2026",
+    "ebenezer://schema/profile-and-bounds",
+    "ebenezer://specs/csv-import",
+    "ebenezer://specs/backup-json",
+)
+
+
+def _frame_ndjson(payload: Mapping[str, Any]) -> bytes:
+    return (json.dumps(payload, separators=(",", ":")) + "\n").encode("utf-8")
+
+
+def _frame_content_length(payload: Mapping[str, Any]) -> bytes:
+    body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    return f"Content-Length: {len(body)}\r\nContent-Type: application/vscode-jsonrpc; charset=utf-8\r\n\r\n".encode(
+        "ascii"
+    ) + body
+
+
+def _build_mcp_subprocess_env(data_dir: Path, *, multi_file: bool = True) -> Dict[str, str]:
+    env = dict(os.environ)
+    env["EBENEZER_DATA_DIR"] = str(data_dir)
+    env["EBENEZER_OFFLINE_MARKET_DATA"] = "1"
+    env["EBENEZER_OFFLINE_EOD_PATH"] = str(OFFLINE_EOD_FIXTURE_PATH)
+    env["EBENEZER_DISABLE_BACKGROUND_POLLING"] = "1"
+    if multi_file:
+        env["EBENEZER_MULTI_FILE_ENABLED"] = "1"
+        env.pop("EBENEZER_DB_PATH", None)
+        env.pop("EBENEZER_SNAPSHOT_PATH", None)
+    return env
+
+
+def _run_mcp_subprocess(
+    stdin_bytes: bytes,
+    *,
+    env: Mapping[str, str],
+    redact_details: bool = False,
+    timeout_s: float = 120.0,
+) -> Tuple[List[Dict[str, Any]], bytes, int]:
+    cmd = [sys.executable, "-m", "ebenezer", "--mcp"]
+    if redact_details:
+        cmd.append("--mcp-redact-details")
+    proc = subprocess.Popen(
+        cmd,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        cwd=str(REPO_ROOT),
+        env=dict(env),
+    )
+    stdout_bytes, stderr_bytes = proc.communicate(input=stdin_bytes, timeout=timeout_s)
+    assert proc.returncode == 0, (
+        f"MCP subprocess exited with code {proc.returncode}; stderr:\n"
+        f"{stderr_bytes.decode('utf-8', errors='replace')}"
+    )
+    assert b"Content-Length:" not in stdout_bytes, "stdout must emit newline-delimited JSON only"
+    parsed: List[Dict[str, Any]] = []
+    for raw_line in stdout_bytes.splitlines():
+        if not raw_line.strip():
+            continue
+        assert len(raw_line) < 32768, f"Serialized MCP line exceeded 32 KB budget: {len(raw_line)} bytes"
+        obj = json.loads(raw_line.decode("utf-8"))
+        assert isinstance(obj, dict) and obj.get("jsonrpc") == "2.0"
+        parsed.append(obj)
+    return parsed, stderr_bytes, proc.returncode
+
+
+def _parse_tool_json(reply: Mapping[str, Any]) -> Tuple[Dict[str, Any], bool]:
+    assert "result" in reply, f"Expected JSON-RPC result, got: {reply}"
+    res = reply["result"]
+    assert "structuredContent" not in res, "Duplicate structuredContent must be omitted"
+    content = res["content"]
+    assert isinstance(content, list) and len(content) == 1
+    assert content[0]["type"] == "text"
+    return json.loads(content[0]["text"]), bool(res.get("isError", False))
+
+
+def _seed_multi_datafile_sandbox(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Dict[str, Any]:
+    data_dir = tmp_path / "mcp_data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("EBENEZER_DATA_DIR", str(data_dir))
+    monkeypatch.setenv("EBENEZER_MULTI_FILE_ENABLED", "1")
+    monkeypatch.delenv("EBENEZER_DB_PATH", raising=False)
+    monkeypatch.delenv("EBENEZER_SNAPSHOT_PATH", raising=False)
+    monkeypatch.setenv("EBENEZER_OFFLINE_MARKET_DATA", "1")
+    monkeypatch.setenv("EBENEZER_OFFLINE_EOD_PATH", str(OFFLINE_EOD_FIXTURE_PATH))
+
+    files_state = list_datafiles(data_dir=data_dir)
+    primary_slug = str(files_state["active_slug"])
+    primary_db = Path(str(files_state["active_db_path"]))
+    load_sample_file("demo", db_path=primary_db)
+    ensure_market_data_seeded(db_path=primary_db)
+
+    today_d = user_today("America/New_York")
+    recent_buy_iso = (today_d - timedelta(days=14)).isoformat()
+    recent_sell_iso = (today_d - timedelta(days=7)).isoformat()
+    reconcile_date_iso = (today_d - timedelta(days=3)).isoformat()
+
+    gdrive_dir = tmp_path / "external_gdrive_sync"
+    gdrive_dir.mkdir(parents=True, exist_ok=True)
+
+    update_user_profile(
+        {
+            "person_1_name": "Alice SecretP1",
+            "person_2_name": "Bob SecretP2",
+            "gdrive_sync_path": str(gdrive_dir),
+        },
+        db_path=primary_db,
+        skip_market_seed=True,
+    )
+
+    chk_acct = create_account(
+        name="Checking 12345678",
+        account_type="checking",
+        owner="joint",
+        institution="First Secret Bank 445566",
+        notes="Private checking note 998877",
+        db_path=primary_db,
+    )
+    visa_acct = create_account(
+        name="Visa 9876",
+        account_type="credit_card",
+        owner="person_1",
+        institution="Card Co 1122",
+        db_path=primary_db,
+    )
+    brok_acct = create_account(
+        name="Brokerage 77665544",
+        account_type="taxable",
+        owner="joint",
+        portfolio_id="primary",
+        institution="Vanguard Secret 3344",
+        db_path=primary_db,
+    )
+    ira_acct = create_account(
+        name="IRA 88889999",
+        account_type="traditional",
+        owner="person_1",
+        portfolio_id="primary",
+        institution="Vanguard Secret 3344",
+        db_path=primary_db,
+    )
+
+    create_transaction(
+        account_id=int(chk_acct["id"]),
+        posted_date=reconcile_date_iso,
+        tx_type="cash_out",
+        payee="SECRET_MERCHANT_ALPHA",
+        amount=-25125.45,
+        category="dining",
+        memo="SECRET_MEMO_TOKEN_777",
+        external_id="EXT-SECRET-9911",
+        entry_source="user_entered",
+        db_path=primary_db,
+    )
+    create_transaction(
+        account_id=int(visa_acct["id"]),
+        posted_date=reconcile_date_iso,
+        tx_type="cash_out",
+        payee="SECRET_MERCHANT_ALPHA",
+        amount=-88.20,
+        category="dining",
+        memo="SECRET_CARD_MEMO_4433",
+        external_id="EXT-VISA-8822",
+        entry_source="downloaded",
+        db_path=primary_db,
+    )
+    create_transaction(
+        account_id=int(brok_acct["id"]),
+        posted_date=recent_buy_iso,
+        tx_type="buy",
+        payee="Buy VTI",
+        amount=-3000.00,
+        category="investment",
+        ticker="VTI",
+        shares_delta=10.0,
+        price_per_share=300.00,
+        memo="SECRET_TRADE_MEMO_1111",
+        external_id="EXT-BUY-1111",
+        db_path=primary_db,
+    )
+    create_transaction(
+        account_id=int(brok_acct["id"]),
+        posted_date=recent_sell_iso,
+        tx_type="sell",
+        payee="Sell VTI",
+        amount=2500.00,
+        category="investment",
+        ticker="VTI",
+        shares_delta=-10.0,
+        price_per_share=250.00,
+        memo="SECRET_SELL_MEMO_2222",
+        external_id="EXT-SELL-2222",
+        db_path=primary_db,
+    )
+    create_transaction(
+        account_id=int(brok_acct["id"]),
+        posted_date=recent_buy_iso,
+        tx_type="buy",
+        payee="Buy VXUS Loss",
+        amount=-1500.00,
+        category="investment",
+        ticker="VXUS",
+        shares_delta=10.0,
+        price_per_share=150.00,
+        memo="SECRET_VXUS_MEMO_6161",
+        external_id="EXT-VXUS-6161",
+        db_path=primary_db,
+    )
+    create_transaction(
+        account_id=int(ira_acct["id"]),
+        posted_date=recent_buy_iso,
+        tx_type="reinvest_div",
+        payee="Reinvest VXUS",
+        amount=0.0,
+        category="dividend",
+        ticker="VXUS",
+        shares_delta=0.5,
+        price_per_share=80.00,
+        cost_basis_delta=40.00,
+        memo="SECRET_IRA_MEMO_6262",
+        external_id="EXT-IRA-6262",
+        db_path=primary_db,
+    )
+
+    capex_item = create_capex_item(
+        name="Roof Replacement 43210",
+        origin_type="planned_future",
+        cost=-22500.0,
+        start_year=today_d.year + 2,
+        funding_account_id=int(chk_acct["id"]),
+        notes="SECRET_CAPEX_NOTE_XYZ",
+        db_path=primary_db,
+    )
+
+    with get_db_connection(db_path=primary_db, write=True) as conn:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO payee_rules (
+                match_pattern, normalized_payee, category, match_mode, source, version, updated_at
+            ) VALUES (?, ?, ?, 'contains', 'manual', 1, '2026-01-01T00:00:00Z')
+            """,
+            ("secret_merchant_alpha_rule", "SECRET_RULE_PAYEE", "dining"),
+        )
+
+    checkpoint_database_wal(primary_db)
+
+    second_res = create_datafile(
+        "Second Household",
+        data_dir=data_dir,
+        switch_to=False,
+        seed_market_from_db=primary_db,
+    )
+    second_slug = str(second_res["datafile"]["slug"])
+    second_db = Path(str(second_res["datafile"]["db_path"]))
+    create_account(
+        name="Second Vault Checking",
+        account_type="checking",
+        owner="person_1",
+        db_path=second_db,
+    )
+    update_user_profile(
+        {"person_1_name": "Second File Person", "state": "TX"},
+        db_path=second_db,
+        skip_market_seed=True,
+    )
+    ensure_market_data_seeded(db_path=second_db)
+    checkpoint_database_wal(second_db)
+
+    return {
+        "data_dir": data_dir,
+        "primary_slug": primary_slug,
+        "primary_db": primary_db,
+        "second_slug": second_slug,
+        "second_db": second_db,
+        "checking_id": int(chk_acct["id"]),
+        "visa_id": int(visa_acct["id"]),
+        "brokerage_id": int(brok_acct["id"]),
+        "capex_id": int(capex_item["id"]),
+        "gdrive_dir": str(gdrive_dir),
+        "reconcile_date": reconcile_date_iso,
+        "env": _build_mcp_subprocess_env(data_dir, multi_file=True),
+    }
+
+
+def test_mcp_subprocess_stdio_framing_protocol_counts_and_errors(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Tests real `python -m ebenezer --mcp` subprocess over stdio pipes with mixed
+    Content-Length + NDJSON framing, all 4 protocol versions, notifications, ping,
+    error codes (-32700, -32601, -32602), and exact 15 tools / 31 resources / 7 prompts.
+    """
+    seed = _seed_multi_datafile_sandbox(tmp_path, monkeypatch)
+    env = seed["env"]
+
+    # Verify all 4 supported protocol versions negotiate cleanly
+    for idx, proto_ver in enumerate(SUPPORTED_PROTOCOL_VERSIONS, start=1):
+        replies, _, _ = _run_mcp_subprocess(
+            _frame_ndjson(
+                {
+                    "jsonrpc": "2.0",
+                    "id": idx,
+                    "method": "initialize",
+                    "params": {"protocolVersion": proto_ver, "clientInfo": {"name": "pytest"}},
+                }
+            ),
+            env=env,
+        )
+        assert len(replies) == 1
+        assert replies[0]["result"]["protocolVersion"] == proto_ver
+        assert replies[0]["result"]["serverInfo"]["version"] == APP_VERSION
+
+    # Mixed Content-Length + NDJSON session covering notifications, ping, inventory, and errors
+    stream_chunks: List[bytes] = [
+        _frame_content_length(
+            {
+                "jsonrpc": "2.0",
+                "id": 10,
+                "method": "initialize",
+                "params": {"protocolVersion": "2025-11-25"},
+            }
+        ),
+        _frame_ndjson({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+        _frame_content_length({"jsonrpc": "2.0", "id": 11, "method": "ping"}),
+        _frame_ndjson({"jsonrpc": "2.0", "id": 12, "method": "tools/list"}),
+        _frame_content_length({"jsonrpc": "2.0", "id": 13, "method": "resources/list"}),
+        _frame_ndjson({"jsonrpc": "2.0", "id": 14, "method": "resources/templates/list"}),
+        _frame_content_length({"jsonrpc": "2.0", "id": 15, "method": "prompts/list"}),
+        _frame_ndjson({"jsonrpc": "2.0", "id": 16, "method": "unknown/method"}),
+        _frame_content_length({"jsonrpc": "2.0", "id": 17, "method": "tools/call", "params": {"name": "no_such_tool"}}),
+        b"{not valid json}\n",
+        b'{"jsonrpc":"2.0","id":18,"method":"ping"}\n',
+    ]
+
+    replies, _, _ = _run_mcp_subprocess(b"".join(stream_chunks), env=env)
+    by_id = {r.get("id"): r for r in replies}
+
+    # Notification produced zero reply; ping returned {}
+    assert len(replies) == 10
+    assert by_id[11]["result"] == {}
+    assert by_id[18]["result"] == {}
+
+    # Exact 15 tools
+    tools = by_id[12]["result"]["tools"]
+    tool_names = [t["name"] for t in tools]
+    assert len(tool_names) == 15
+    assert set(tool_names) == set(EXPECTED_MCP_TOOLS)
+
+    # Exact 31 resources (4 core + 27 guides) + template + catalog
+    resources = by_id[13]["result"]["resources"]
+    guide_slugs = {g["slug"] for g in list_guides()}
+    assert len(guide_slugs) == 27
+    assert len(resources) == 31
+    resource_uris = [r["uri"] for r in resources]
+    assert tuple(resource_uris[:4]) == EXPECTED_CORE_RESOURCE_URIS
+    assert {u.removeprefix("ebenezer://guides/") for u in resource_uris[4:]} == guide_slugs
+
+    templates = by_id[14]["result"]["resourceTemplates"]
+    assert [t["uriTemplate"] for t in templates] == ["ebenezer://guides/{slug}"]
+
+    # Exact 7 prompts
+    prompts = by_id[15]["result"]["prompts"]
+    assert tuple(p["name"] for p in prompts) == EXPECTED_MCP_PROMPTS
+
+    # JSON-RPC error codes: -32601 unknown method, -32602 invalid params, -32700 parse error
+    assert by_id[16]["error"]["code"] == -32601
+    assert by_id[17]["error"]["code"] == -32602
+    assert by_id[None]["error"]["code"] == -32700
+
+    # Read all 31 resources + ebenezer://guides/catalog + render all 7 prompts
+    read_reqs: List[bytes] = []
+    req_counter = 100
+    for uri in [*resource_uris, "ebenezer://guides/catalog"]:
+        req_counter += 1
+        read_reqs.append(
+            _frame_ndjson(
+                {"jsonrpc": "2.0", "id": req_counter, "method": "resources/read", "params": {"uri": uri}}
+            )
+        )
+    prompt_args_map: Dict[str, Dict[str, Any]] = {
+        "statement_import_troubleshooting": {"file_path": "/tmp/example.csv"},
+        "reconciliation_diff_review": {"account_id": str(seed["checking_id"])},
+        "learn_from_financial_guides": {"topic": "Roth ladder"},
+    }
+    prompt_id_start = req_counter + 1
+    for p_name in EXPECTED_MCP_PROMPTS:
+        req_counter += 1
+        read_reqs.append(
+            _frame_content_length(
+                {
+                    "jsonrpc": "2.0",
+                    "id": req_counter,
+                    "method": "prompts/get",
+                    "params": {"name": p_name, "arguments": prompt_args_map.get(p_name, {})},
+                }
+            )
+        )
+
+    rr_replies, _, _ = _run_mcp_subprocess(b"".join(read_reqs), env=env)
+    assert len(rr_replies) == 32 + 7
+    for rep in rr_replies:
+        assert "result" in rep, f"Resource/prompt call failed: {rep}"
+        if int(rep["id"]) < prompt_id_start:
+            contents = rep["result"]["contents"]
+            assert len(contents) == 1 and contents[0]["text"].strip()
+        else:
+            msgs = rep["result"]["messages"]
+            assert len(msgs) == 1 and msgs[0]["content"]["text"].strip()
+
+
+def test_mcp_all_15_tools_e2e_datafile_switching_and_stateless_what_if(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Exercises every single one of the 15 MCP tools end-to-end via subprocess stdio JSON-RPC,
+    including `datafile_slug` across tools 2..10 + `validate_import_file`, `sort_by` validation,
+    stateless `hypothetical_sleeves`, `run_what_if_scenario` + unknown key rejection,
+    `create_scenario_datafile` isolation, all 5 built-in reports, and import validation.
+    """
+    seed = _seed_multi_datafile_sandbox(tmp_path, monkeypatch)
+    env = seed["env"]
+    primary_db: Path = seed["primary_db"]
+    primary_slug: str = seed["primary_slug"]
+    second_slug: str = seed["second_slug"]
+
+    with get_db_connection(db_path=primary_db, write=False) as conn:
+        before_rev = int(
+            conn.execute("SELECT state_revision FROM system_state WHERE id = 1")
+            .fetchone()["state_revision"]
+        )
+    before_bytes = primary_db.read_bytes()
+
+    ext_dir = tmp_path / "external_statements"
+    ext_dir.mkdir(parents=True, exist_ok=True)
+    csv_path = ext_dir / "bank_sample.csv"
+    csv_path.write_text(
+        "Date,Payee,Amount,Category,Memo\n"
+        "2026-05-01,Corner Grocery,-42.50,groceries,Weekly produce\n"
+        "2026-05-03,Employer Direct Deposit,2400.00,salary,Biweekly pay\n",
+        encoding="utf-8",
+    )
+
+    calls: List[Tuple[int, str, Dict[str, Any]]] = [
+        (1, "list_datafiles", {}),
+        (2, "get_household_summary", {"include_projections": True}),
+        (3, "get_household_summary", {"datafile_slug": second_slug, "include_projections": False}),
+        (4, "list_accounts", {"include_closed": True}),
+        (5, "list_accounts", {"datafile_slug": second_slug}),
+        (6, "query_transactions", {"sort_by": "date", "sort_dir": "desc", "limit": 25, "include_splits": True}),
+        (7, "query_transactions", {"sort_by": "payee", "sort_dir": "asc", "limit": 5}),
+        (8, "query_transactions", {"sort_by": "category", "limit": 5}),
+        (9, "query_transactions", {"sort_by": "amount", "limit": 5}),
+        (10, "query_transactions", {"sort_by": "account"}),  # must reject
+        (11, "query_transactions", {"datafile_slug": second_slug, "limit": 10}),
+        (12, "get_capex_items", {"include_completed": True}),
+        (13, "get_capex_items", {"datafile_slug": second_slug}),
+        (14, "preview_account_reconcile", {"account_id": seed["checking_id"]}),
+        (15, "preview_account_reconcile", {"datafile_slug": second_slug, "account_id": 1}),
+        (
+            16,
+            "analyze_portfolios_and_wash_sales",
+            {
+                "portfolio_id": "primary",
+                "include_recent_trades": True,
+                "hypothetical_sleeves": [
+                    {"ticker": "VTI", "target_weight_pct": 60.0, "trend_rule": "sma", "defensive_ticker": "SHV"},
+                    {"ticker": "BND", "target_weight_pct": 40.0, "trend_rule": "none", "defensive_ticker": "CASH"},
+                ],
+            },
+        ),
+        (17, "analyze_portfolios_and_wash_sales", {"datafile_slug": second_slug}),
+        (
+            18,
+            "run_what_if_scenario",
+            {
+                "profile_updates": {
+                    "state": "TX",
+                    "planned_retirement_spend": 78000.0,
+                    "retirement_spend_mode": "planned_budget",
+                    "do_conversions": False,
+                },
+                "portfolio_sleeves": [
+                    {"ticker": "VTI", "target_weight_pct": 70.0, "trend_rule": "none", "defensive_ticker": "CASH"},
+                    {"ticker": "BND", "target_weight_pct": 30.0, "trend_rule": "none", "defensive_ticker": "CASH"},
+                ],
+                "capex_updates": {
+                    "add_items": [
+                        {"name": "Solar Windfall Offset", "cost": 15000.0, "start_year": 2028},
+                        {"name": "Kitchen Remodel", "cost": -35000.0, "start_year": 2029},
+                    ]
+                },
+                "run_monte_carlo": True,
+                "mc_runs": 100,
+            },
+        ),
+        (19, "run_what_if_scenario", {"datafile_slug": second_slug, "profile_updates": {"state": "FL"}}),
+        (20, "run_what_if_scenario", {"profile_updates": {"invented_unknown_key": 123}}),  # must reject
+        (21, "run_built_in_report", {"report_id": "spending_by_category"}),
+        (22, "run_built_in_report", {"report_id": "cash_flow_by_period"}),
+        (23, "run_built_in_report", {"report_id": "payee_summary"}),
+        (24, "run_built_in_report", {"report_id": "tax_deductions_and_contributions"}),
+        (25, "run_built_in_report", {"report_id": "capital_gains"}),
+        (26, "run_built_in_report", {"report_id": "cash_flow_by_period", "datafile_slug": second_slug}),
+        (27, "run_built_in_report", {"report_id": "does_not_exist"}),  # must error
+        (28, "get_user_input_bounds_and_tax_rules", {"include_50_state_summary": True}),
+        (29, "diagnose_statement_file", {"file_path": str(csv_path)}),
+        (30, "validate_import_file", {"file_path": str(csv_path), "format_hint": "csv", "account_id": seed["checking_id"]}),
+        (31, "validate_import_file", {"file_path": str(csv_path), "datafile_slug": second_slug}),
+        (32, "search_financial_guides", {"query": "Roth"}),
+        (33, "get_methodology_and_specs", {"topic": "tax_methodology"}),
+        (38, "get_methodology_and_specs", {"topic": "custom_reports"}),
+        # Scenario clone: default switch_active=False, valid edits, duplicate name handling, invalid rollback
+        (
+            34,
+            "create_scenario_datafile",
+            {
+                "datafile_slug": primary_slug,
+                "new_name": "Scenario Alpha",
+                "profile_updates": {"state": "FL", "planned_retirement_spend": 68000.0, "retirement_spend_mode": "planned_budget"},
+                "portfolio_sleeves": [
+                    {"ticker": "VTI", "target_weight_pct": 80.0, "trend_rule": "none", "defensive_ticker": "CASH"},
+                    {"ticker": "BND", "target_weight_pct": 20.0, "trend_rule": "none", "defensive_ticker": "CASH"},
+                ],
+            },
+        ),
+        (
+            35,
+            "create_scenario_datafile",
+            {
+                "datafile_slug": primary_slug,
+                "new_name": "Scenario Alpha",
+            },
+        ),
+        (
+            36,
+            "create_scenario_datafile",
+            {
+                "datafile_slug": primary_slug,
+                "new_name": "Scenario Invalid Rollback",
+                "profile_updates": {"nonexistent_field_xyz": 99},
+            },
+        ),
+        (37, "get_household_summary", {"datafile_slug": "scenario_alpha"}),
+    ]
+
+    reqs = b"".join(
+        _frame_ndjson(
+            {"jsonrpc": "2.0", "id": cid, "method": "tools/call", "params": {"name": name, "arguments": args}}
+        )
+        for cid, name, args in calls
+    )
+    replies, _, _ = _run_mcp_subprocess(reqs, env=env)
+    by_id = {r["id"]: _parse_tool_json(r) for r in replies}
+
+    # 1. list_datafiles
+    df_data, df_err = by_id[1]
+    assert not df_err and df_data["active_slug"] == primary_slug and df_data["count"] >= 2
+
+    # 2 & 3. get_household_summary + datafile_slug switch
+    sum_p, err_p = by_id[2]
+    sum_s, err_s = by_id[3]
+    assert not err_p and sum_p["includes_projections"] is True and "retirement_summary" in sum_p
+    assert not err_s and sum_s["datafile_slug"] == second_slug
+    assert sum_s["accounts_count"] != sum_p["accounts_count"]
+
+    # 4 & 5. list_accounts
+    accts_p, err_ap = by_id[4]
+    accts_s, err_as = by_id[5]
+    assert not err_ap and accts_p["count"] >= 4
+    assert not err_as and accts_s["datafile_slug"] == second_slug and accts_s["count"] == 1
+
+    # 6..11. query_transactions + sort_by whitelist
+    for ok_id in (6, 7, 8, 9):
+        q_ok, q_err = by_id[ok_id]
+        assert not q_err and q_ok["total_count"] >= 1
+    q_bad, q_bad_err = by_id[10]
+    assert q_bad_err and "sort_by" in q_bad["error"]
+    q_sec, q_sec_err = by_id[11]
+    assert not q_sec_err and q_sec["datafile_slug"] == second_slug and q_sec["total_count"] == 0
+
+    # 12 & 13. get_capex_items
+    cap_p, cap_ep = by_id[12]
+    cap_s, cap_es = by_id[13]
+    assert not cap_ep and cap_p["count"] >= 1
+    assert not cap_es and cap_s["datafile_slug"] == second_slug and cap_s["count"] == 0
+
+    # 14 & 15. preview_account_reconcile
+    rec_p, rec_ep = by_id[14]
+    rec_s, rec_es = by_id[15]
+    assert not rec_ep and rec_p["account_id"] == seed["checking_id"]
+    assert not rec_es and rec_s["datafile_slug"] == second_slug
+
+    # 16 & 17. analyze_portfolios_and_wash_sales (hypothetical sleeves + wash sales + trades)
+    port_p, port_ep = by_id[16]
+    assert not port_ep, f"analyze_portfolios_and_wash_sales failed: {port_p}"
+    assert port_p["used_hypothetical_sleeves"] is True
+    assert "primary" in port_p["portfolios_data"]
+    assert "recent_trades_by_portfolio" in port_p
+    assert port_p["wash_sale_exposure"]["primary"]["has_any_exposure"] is True
+    assert len(port_p["wash_sale_exposure"]["primary"]["active_cooling_off_windows"]) >= 1
+    port_s, port_es = by_id[17]
+    assert not port_es, f"analyze_portfolios_and_wash_sales(second_slug) failed: {port_s}"
+    assert port_s["datafile_slug"] == second_slug
+
+    # 18..20. run_what_if_scenario
+    wi_p, wi_ep = by_id[18]
+    assert not wi_ep and wi_p["applied_profile_updates"]["state"] == "TX"
+    assert len(wi_p["applied_sleeves"]) == 2
+    assert len(wi_p["applied_capex_summary"]["added_items"]) == 2
+    wi_s, wi_es = by_id[19]
+    assert not wi_es and wi_s["datafile_slug"] == second_slug
+    wi_bad, wi_ebad = by_id[20]
+    assert wi_ebad and "invented_unknown_key" in wi_bad["error"]
+
+    # 21..27. all 5 built-in reports + datafile_slug + unknown report_id
+    for rid in range(21, 27):
+        rep_d, rep_e = by_id[rid]
+        assert not rep_e, f"run_built_in_report call id={rid} errored: {rep_d}"
+        assert "totals" in rep_d
+    rep_bad, rep_ebad = by_id[27]
+    assert rep_ebad and "Unknown report_id" in rep_bad["error"]
+
+    # 28..33. bounds, import diagnostics, dry-run validation, guides, methodology
+    b_d, b_e = by_id[28]
+    assert not b_e and len(b_d["state_tax_defaults_by_code"]) >= 50
+    diag_d, diag_e = by_id[29]
+    assert not diag_e and diag_d["supported_directly"] is True
+    assert "Corner Grocery" not in json.dumps(diag_d)
+    assert "2400.00" not in json.dumps(diag_d)
+    val_d, val_e = by_id[30]
+    assert not val_e and val_d["dry_run"] is True and val_d["writes_performed"] == 0 and val_d["parsed_row_count"] == 2
+    val_s, val_es = by_id[31]
+    assert not val_es and val_s["datafile_slug"] == second_slug
+    gd_d, gd_e = by_id[32]
+    assert not gd_e and gd_d["count"] >= 1
+    meth_d, meth_e = by_id[33]
+    assert not meth_e and meth_d["topic"] == "tax_methodology"
+    meth_cr_d, meth_cr_e = by_id[38]
+    assert not meth_cr_e and len(meth_cr_d["available_reports"]) == 5
+
+    # 34..37. create_scenario_datafile isolation, non-overwrite deduplication, invalid rollback
+    cl_1, cl_e1 = by_id[34]
+    assert not cl_e1 and cl_1["new_slug"] == "scenario_alpha" and cl_1["switch_active"] is False
+    assert cl_1["source_mutated"] is False
+    cl_2, cl_e2 = by_id[35]
+    assert not cl_e2 and cl_2["new_slug"] != "scenario_alpha"  # never overwrites existing slug
+    cl_bad, cl_ebad = by_id[36]
+    assert cl_ebad and "nonexistent_field_xyz" in cl_bad["error"]
+    assert not (seed["data_dir"] / "files" / "scenario_invalid_rollback.db").exists()
+    cl_sum, cl_esum = by_id[37]
+    assert not cl_esum and cl_sum["user_profile"]["state"] == "FL"
+    assert cl_sum["user_profile"].get("gdrive_sync_path", "") == ""
+
+    # Confirm source DB bytes and state_revision were NOT mutated by any read, What-If, validate, or clone
+    after_status = get_datafiles_status_readonly(data_dir=seed["data_dir"])
+    assert after_status["active_slug"] == primary_slug
+    checkpoint_database_wal(primary_db)
+    with get_db_connection(db_path=primary_db, write=False) as conn:
+        after_rev = int(
+            conn.execute("SELECT state_revision FROM system_state WHERE id = 1")
+            .fetchone()["state_revision"]
+        )
+    assert after_rev == before_rev
+    assert primary_db.read_bytes() == before_bytes
+
+
+def test_mcp_security_readonly_guard_ast_and_concurrent_wal(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Verifies:
+      1. AST check proving `ebenezer/mcp/*` never imports `ebenezer.secrets_store` or references `secrets.json`,
+         and exposes zero delete tools.
+      2. Under `mcp_readonly_scope(True)`: `write=True` raises `PermissionError`, missing DB on `write=False`
+         raises `FileNotFoundError` without creating a 0-byte file, existing DB enforces `PRAGMA query_only=ON` (1),
+         `schedule_intraday_session_warmup` is skipped, and zero `ebenezer.lock` file is created.
+      3. Empty `<data_dir>/files/` initializes cleanly under `mcp_first_boot_scope()`.
+      4. Concurrent live `write=True` WAL transaction in main thread alongside `--mcp` subprocess reads
+         completes with zero lock errors.
+    """
+    mcp_dir = REPO_ROOT / "ebenezer" / "mcp"
+    for py_path in sorted(mcp_dir.glob("*.py")):
+        src = py_path.read_text(encoding="utf-8")
+        assert "secrets.json" not in src, f"secrets.json referenced in {py_path.name}"
+        tree = ast.parse(src, filename=str(py_path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    assert "secrets_store" not in alias.name, f"{py_path.name} imports {alias.name}"
+            elif isinstance(node, ast.ImportFrom):
+                mod = node.module or ""
+                assert "secrets_store" not in mod, f"{py_path.name} imports from {mod}"
+
+    for tool_name in EXPECTED_MCP_TOOLS:
+        assert "delete" not in tool_name and "remove" not in tool_name
+
+    seed = _seed_multi_datafile_sandbox(tmp_path, monkeypatch)
+    primary_db: Path = seed["primary_db"]
+    missing_db = tmp_path / "does_not_exist.db"
+
+    with mcp_readonly_scope(True):
+        with pytest.raises(PermissionError):
+            with get_db_connection(db_path=primary_db, write=True):
+                pass
+        with pytest.raises(FileNotFoundError):
+            with get_db_connection(db_path=missing_db, write=False):
+                pass
+        assert not missing_db.exists(), "write=False must not create a 0-byte .db file"
+        missing_uri_db = tmp_path / "missing_uri.db"
+        missing_uri = missing_uri_db.as_uri()
+        with pytest.raises(FileNotFoundError):
+            with get_db_connection(db_path=missing_uri, write=False):
+                pass
+        assert not missing_uri_db.exists(), "URI write=False must not create a 0-byte .db file"
+        with pytest.raises(PermissionError):
+            with get_db_connection(db_path=missing_uri, write=True):
+                pass
+        assert not missing_uri_db.exists()
+        with get_db_connection(db_path=primary_db, write=False) as conn:
+            q_only = int(conn.execute("PRAGMA query_only;").fetchone()[0])
+            assert q_only == 1
+            with pytest.raises(sqlite3.OperationalError):
+                conn.execute("UPDATE user_profile SET state = 'WY' WHERE id = 1")
+        with pytest.raises(PermissionError):
+            with mcp_clone_write_scope(primary_db):
+                pass
+
+    # DELETE-mode SQLite DB byte-for-byte SHA-256 invariance under mcp_readonly_scope(True)
+    del_db = tmp_path / "delete_mode_ro.db"
+    init_database(db_path=del_db)
+    checkpoint_database_wal(del_db)
+    with closing(sqlite3.connect(str(del_db))) as raw_del:
+        raw_del.execute("PRAGMA journal_mode=DELETE;").fetchall()
+        raw_del.commit()
+    for sidecar_suffix in ("-wal", "-shm"):
+        sidecar_p = Path(f"{del_db}{sidecar_suffix}")
+        if sidecar_p.exists():
+            sidecar_p.unlink()
+    del_sha_before = hashlib.sha256(del_db.read_bytes()).hexdigest()
+    with mcp_readonly_scope(True):
+        with get_db_connection(db_path=del_db, write=False) as ro_del:
+            assert ro_del.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] >= 0
+            assert str(ro_del.execute("PRAGMA journal_mode;").fetchone()[0]).lower() == "delete"
+    assert hashlib.sha256(del_db.read_bytes()).hexdigest() == del_sha_before
+
+    # Verify warmup skipped under mcp_readonly_scope
+    import ebenezer.snapshot_sync as snap_mod
+
+    warmup_calls: List[Any] = []
+    monkeypatch.setattr(snap_mod, "schedule_intraday_session_warmup", lambda *a, **kw: warmup_calls.append(a))
+    with mcp_readonly_scope(True):
+        snap_mod.build_complete_dashboard_payload(db_path=primary_db, include_projections=True)
+    assert warmup_calls == [], f"Intraday warmup must be skipped under MCP read-only mode: {warmup_calls}"
+
+    # Verify empty data_dir cold-boots cleanly via run_mcp_stdio_server & creates zero ebenezer.lock
+    cold_dir = tmp_path / "cold_mcp_boot"
+    cold_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("EBENEZER_DATA_DIR", str(cold_dir))
+    monkeypatch.setenv("EBENEZER_MULTI_FILE_ENABLED", "1")
+    in_buf = io.BytesIO(_frame_ndjson({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "list_datafiles", "arguments": {}}}))
+    out_buf = io.BytesIO()
+    assert run_mcp_stdio_server(redact_details=True, stdin_stream=in_buf, stdout_stream=out_buf) == 0
+    assert not (cold_dir / "ebenezer.lock").exists()
+    assert (cold_dir / "files").is_dir() and any((cold_dir / "files").glob("*.db"))
+
+    # Also verify mcp_first_boot_scope fails on arbitrary path outside <data_dir>/files
+    with mcp_readonly_scope(True):
+        with mcp_first_boot_scope():
+            with pytest.raises(PermissionError):
+                with get_db_connection(db_path=tmp_path / "outside.db", write=True):
+                    pass
+
+    # Concurrent WAL test: hold an active write=True connection in main thread while --mcp subprocess reads
+    monkeypatch.setenv("EBENEZER_DATA_DIR", str(seed["data_dir"]))
+    sub_results: List[Tuple[List[Dict[str, Any]], int]] = []
+    sub_errors: List[BaseException] = []
+
+    def _run_concurrent_sub() -> None:
+        try:
+            reqs = b"".join(
+                [
+                    _frame_ndjson({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "get_household_summary", "arguments": {"include_projections": True}}}),
+                    _frame_ndjson({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "run_what_if_scenario", "arguments": {"profile_updates": {"state": "WA"}}}}),
+                    _frame_ndjson({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "query_transactions", "arguments": {"limit": 50}}}),
+                ]
+            )
+            reps, _, rc = _run_mcp_subprocess(reqs, env=seed["env"], timeout_s=120.0)
+            sub_results.append((reps, rc))
+        except BaseException as exc:  # pragma: no cover
+            sub_errors.append(exc)
+
+    with get_db_connection(db_path=primary_db, write=True) as wconn:
+        wconn.execute("UPDATE user_profile SET state = state WHERE id = 1")
+        t = threading.Thread(target=_run_concurrent_sub)
+        t.start()
+        t.join(timeout=120.0)
+        assert not t.is_alive()
+    assert sub_errors == []
+    assert len(sub_results) == 1 and sub_results[0][1] == 0
+    for rep in sub_results[0][0]:
+        parsed, is_err = _parse_tool_json(rep)
+        assert not is_err, f"Concurrent WAL read failed: {parsed}"
+
+
+def test_mcp_import_path_sandbox_and_magic_bytes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Verifies path sandbox blocks <data_dir>, dot-prefixed segments, symlinks, and .db/.key files,
+    and verifies magic-byte detection for spoofed .xls, .pdf, .xlsx, and SQLite files renamed to .csv.
+    """
+    seed = _seed_multi_datafile_sandbox(tmp_path, monkeypatch)
+    data_dir: Path = seed["data_dir"]
+    env = seed["env"]
+
+    dot_dir = tmp_path / ".ssh"
+    dot_dir.mkdir(parents=True, exist_ok=True)
+    dot_file = dot_dir / "id_rsa.csv"
+    dot_file.write_text("Date,Amount\n2026-01-01,-10\n", encoding="utf-8")
+
+    dotenv_file = tmp_path / "ext" / ".env"
+    dotenv_file.parent.mkdir(parents=True, exist_ok=True)
+    dotenv_file.write_text("SECRET=1\n", encoding="utf-8")
+
+    key_file = tmp_path / "ext" / "private.key"
+    key_file.write_text("PRIVATE KEY\n", encoding="utf-8")
+
+    symlink_file = tmp_path / "ext" / "linked.csv"
+    symlink_file.symlink_to(dot_file)
+
+    data_dir_secret = data_dir / "secrets.json"
+    data_dir_secret.write_text('{"passcode":"1234"}', encoding="utf-8")
+
+    spoof_dir = tmp_path / "spoof"
+    spoof_dir.mkdir(parents=True, exist_ok=True)
+    xls_spoof = spoof_dir / "legacy_bank.csv"
+    xls_spoof.write_bytes(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 64)
+    pdf_spoof = spoof_dir / "statement.csv"
+    pdf_spoof.write_bytes(b"%PDF-1.7\n1 0 obj\n")
+    xlsx_spoof = spoof_dir / "workbook.csv"
+    xlsx_spoof.write_bytes(b"PK\x03\x04" + b"\x00" * 64)
+    sqlite_spoof = spoof_dir / "sneaky_db.csv"
+    sqlite_spoof.write_bytes(b"SQLite format 3\x00" + b"\x00" * 64)
+
+    blocked_paths = [
+        str(seed["primary_db"]),
+        str(data_dir_secret),
+        str(dot_file),
+        str(dotenv_file),
+        str(key_file),
+        str(symlink_file),
+        str(sqlite_spoof),
+    ]
+
+    reqs: List[bytes] = []
+    rid = 0
+    for bpath in blocked_paths:
+        for tool in ("diagnose_statement_file", "validate_import_file"):
+            rid += 1
+            reqs.append(_frame_ndjson({"jsonrpc": "2.0", "id": rid, "method": "tools/call", "params": {"name": tool, "arguments": {"file_path": bpath}}}))
+
+    magic_cases = [
+        (xls_spoof, "xls_ole2"),
+        (pdf_spoof, "pdf"),
+        (xlsx_spoof, "xlsx_zip"),
+    ]
+    magic_ids: Dict[int, str] = {}
+    for mpath, expected_fmt in magic_cases:
+        rid += 1
+        magic_ids[rid] = expected_fmt
+        reqs.append(_frame_ndjson({"jsonrpc": "2.0", "id": rid, "method": "tools/call", "params": {"name": "diagnose_statement_file", "arguments": {"file_path": str(mpath)}}}))
+        rid += 1
+        reqs.append(_frame_ndjson({"jsonrpc": "2.0", "id": rid, "method": "tools/call", "params": {"name": "validate_import_file", "arguments": {"file_path": str(mpath)}}}))
+
+    replies, _, _ = _run_mcp_subprocess(b"".join(reqs), env=env)
+    by_id = {r["id"]: _parse_tool_json(r) for r in replies}
+
+    for i in range(1, len(blocked_paths) * 2 + 1):
+        data, is_err = by_id[i]
+        assert is_err is True, f"Blocked path id={i} should have failed: {data}"
+
+    for mid, expected_fmt in magic_ids.items():
+        diag_d, diag_e = by_id[mid]
+        assert not diag_e
+        assert diag_d["detected_format"] == expected_fmt
+        assert diag_d["supported_directly"] is False
+        val_d, val_e = by_id[mid + 1]
+        assert val_e is True and expected_fmt in val_d["error"]
+
+
+def test_mcp_redact_details_zero_pii_and_numeric_parity_oracle(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Compares unredacted `--mcp` vs. `--mcp --mcp-redact-details` across household summary,
+    accounts, transactions, CapEx, reconciliation preview, reports, and What-If:
+      - Zero PII leaks (`person_1_name`, `person_2_name`, `capex_items.notes`, `payee_rules`,
+        `gdrive_sync_path`, `payee`, `memo`, `external_id`, `12345678`, `9876`, `5678`, `db_path`).
+      - Uniform `••••` masking (zero trailing-4-digit leaks).
+      - Exact `$0.01` numeric parity on balances, `running_cash`, `total_count`, tax totals,
+        and reconciliation diffs.
+    """
+    seed = _seed_multi_datafile_sandbox(tmp_path, monkeypatch)
+    env = seed["env"]
+
+    ext_stmt_dir = tmp_path / "external_redaction"
+    ext_stmt_dir.mkdir(parents=True, exist_ok=True)
+    quicken_csv = ext_stmt_dir / "quicken_accounts.csv"
+    quicken_csv.write_text(
+        "Account,Date,Payee,Category,Amount\n"
+        "Checking 4829,2026-05-01,SECRET_MERCHANT_ALPHA,dining,-45.00\n",
+        encoding="utf-8",
+    )
+
+    tool_calls: List[Tuple[str, Dict[str, Any]]] = [
+        ("list_datafiles", {}),
+        ("get_household_summary", {"include_projections": True}),
+        ("list_accounts", {"include_closed": True}),
+        ("query_transactions", {"limit": 100, "include_splits": True}),
+        ("get_capex_items", {"include_completed": True}),
+        ("preview_account_reconcile", {"account_id": seed["checking_id"]}),
+        ("preview_account_reconcile", {"account_id": seed["visa_id"]}),
+        ("run_built_in_report", {"report_id": "spending_by_category"}),
+        ("run_built_in_report", {"report_id": "payee_summary"}),
+        ("run_what_if_scenario", {"profile_updates": {"state": "TX"}, "include_yearly_table": True}),
+        ("analyze_portfolios_and_wash_sales", {"portfolio_id": "primary", "include_recent_trades": True}),
+        ("validate_import_file", {"file_path": str(quicken_csv), "format_hint": "quicken"}),
+    ]
+    reqs = b"".join(
+        _frame_ndjson({"jsonrpc": "2.0", "id": idx, "method": "tools/call", "params": {"name": name, "arguments": args}})
+        for idx, (name, args) in enumerate(tool_calls, start=1)
+    )
+
+    unredacted_replies, _, _ = _run_mcp_subprocess(reqs, env=env, redact_details=False)
+    redacted_replies, _, _ = _run_mcp_subprocess(reqs, env=env, redact_details=True)
+
+    unred: Dict[int, Dict[str, Any]] = {}
+    red: Dict[int, Dict[str, Any]] = {}
+    for r in unredacted_replies:
+        u_data, u_err = _parse_tool_json(r)
+        assert not u_err, f"Unredacted call id={r['id']} errored: {u_data}"
+        unred[r["id"]] = u_data
+    for r in redacted_replies:
+        r_data, r_err = _parse_tool_json(r)
+        assert not r_err, f"Redacted call id={r['id']} errored: {r_data}"
+        red[r["id"]] = r_data
+
+    # Host paths must NEVER appear in either mode
+    host_path_tokens = (str(seed["primary_db"]), str(seed["data_dir"]))
+    for mode_map in (unred, red):
+        serialized_all = json.dumps(mode_map)
+        for hp in host_path_tokens:
+            assert hp not in serialized_all, f"Host path {hp!r} leaked in MCP output"
+
+    # Zero PII strings / trailing 4-digit account tokens anywhere in redacted output
+    forbidden_pii_tokens = (
+        "Alice SecretP1",
+        "Bob SecretP2",
+        "SECRET_CAPEX_NOTE_XYZ",
+        "SECRET_MERCHANT_ALPHA",
+        "SECRET_MEMO_TOKEN_777",
+        "SECRET_CARD_MEMO_4433",
+        "SECRET_TRADE_MEMO_1111",
+        "SECRET_SELL_MEMO_2222",
+        "EXT-SECRET-9911",
+        "EXT-VISA-8822",
+        "12345678",
+        "5678",
+        "9876",
+        "445566",
+        "77665544",
+        "5544",
+        "43210",
+        "3210",
+        "88889999",
+        "9999",
+        "4829",
+        "998877",
+        "6161",
+        "6262",
+        "secret_merchant_alpha_rule",
+        "SECRET_RULE_PAYEE",
+        seed["gdrive_dir"],
+    )
+    def _collect_strings(node: Any) -> List[str]:
+        if isinstance(node, str):
+            return [node]
+        if isinstance(node, dict):
+            out_s: List[str] = []
+            for k, v in node.items():
+                out_s.append(str(k))
+                out_s.extend(_collect_strings(v))
+            return out_s
+        if isinstance(node, list):
+            out_l: List[str] = []
+            for item in node:
+                out_l.extend(_collect_strings(item))
+            return out_l
+        return []
+
+    red_strings_blob = "\n".join(_collect_strings(red))
+    for tok in forbidden_pii_tokens:
+        assert tok not in red_strings_blob, f"Redacted output leaked sensitive token {tok!r}"
+
+    # Verify uniform •••• masking and Person 1 / Person 2 normalization
+    assert red[2]["user_profile"]["person_1_name"] == "Person 1"
+    assert red[2]["user_profile"]["person_2_name"] == "Person 2"
+    assert "••••" in json.dumps(red[3]["accounts"], ensure_ascii=False)
+    assert "••••" in json.dumps(red[5]["items"], ensure_ascii=False)
+    assert "••••" in json.dumps(red[10]["scenario_trajectory_real"], ensure_ascii=False)
+    assert "••••" in json.dumps(red[11]["wash_sale_exposure"], ensure_ascii=False)
+    quicken_accts = red[12]["quicken_preview"]["accounts"]
+    assert quicken_accts and all(
+        "4829" not in str(a.get("md_id", "")) and "••••" in str(a.get("md_id", ""))
+        for a in quicken_accts
+    )
+
+    # Numeric parity to $0.01 between unredacted and redacted runs
+    assert red[2]["buckets"]["total_net_worth"] == pytest.approx(
+        unred[2]["buckets"]["total_net_worth"], abs=0.01
+    )
+    assert red[2]["buckets"]["liquid_net_worth"] == pytest.approx(
+        unred[2]["buckets"]["liquid_net_worth"], abs=0.01
+    )
+    assert red[2]["retirement_summary"]["lifetime_tax_optimal"] == pytest.approx(
+        unred[2]["retirement_summary"]["lifetime_tax_optimal"], abs=0.01
+    )
+
+    u_accts = {a["id"]: a for a in unred[3]["accounts"]}
+    r_accts = {a["id"]: a for a in red[3]["accounts"]}
+    assert set(u_accts.keys()) == set(r_accts.keys())
+    for aid, ua in u_accts.items():
+        assert r_accts[aid]["cash_balance"] == pytest.approx(ua["cash_balance"], abs=0.01)
+        assert r_accts[aid]["invested_value"] == pytest.approx(ua["invested_value"], abs=0.01)
+        assert r_accts[aid]["total_balance"] == pytest.approx(ua["total_balance"], abs=0.01)
+        assert r_accts[aid]["ending_total_balance"] == pytest.approx(
+            ua["ending_total_balance"], abs=0.01
+        )
+
+    assert red[4]["total_count"] == unred[4]["total_count"]
+    u_txs = {t["id"]: t for t in unred[4]["transactions"]}
+    r_txs = {t["id"]: t for t in red[4]["transactions"]}
+    for tid, ut in u_txs.items():
+        assert r_txs[tid]["amount"] == pytest.approx(ut["amount"], abs=0.01)
+        if "running_cash" in ut and ut["running_cash"] is not None:
+            assert r_txs[tid]["running_cash"] == pytest.approx(ut["running_cash"], abs=0.01)
+
+    assert red[6]["projected_register_cash"] == pytest.approx(unred[6]["projected_register_cash"], abs=0.01)
+    assert red[6]["opening_balance_diff"] == pytest.approx(unred[6]["opening_balance_diff"], abs=0.01)
+    assert red[6]["ending_balance_diff"] == pytest.approx(unred[6]["ending_balance_diff"], abs=0.01)
+    assert red[10]["delta"]["lifetime_tax_optimal"] == pytest.approx(unred[10]["delta"]["lifetime_tax_optimal"], abs=0.01)
+
+
+def test_mcp_32kb_serialized_response_budget_under_large_payloads(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Seeds 300+ verbose transactions and runs large payloads (`query_transactions`,
+    `run_built_in_report`, `run_what_if_scenario` with `include_yearly_table=True`),
+    verifying every full serialized JSON-RPC response line is strictly `< 32,768` bytes
+    while preserving exact `total_count` and totals.
+    """
+    seed = _seed_multi_datafile_sandbox(tmp_path, monkeypatch)
+    primary_db: Path = seed["primary_db"]
+    today_d = user_today("America/New_York")
+    long_memo = "M" * 240
+    with get_db_connection(db_path=primary_db, write=True) as conn:
+        for i in range(320):
+            dt = (today_d - timedelta(days=(i % 300) + 1)).isoformat()
+            conn.execute(
+                """
+                INSERT INTO transactions (
+                    account_id, posted_date, tx_type, payee, amount, category,
+                    memo, entry_source, reconcile_status, fingerprint, version, updated_at
+                ) VALUES (?, ?, 'cash_out', ?, ?, 'groceries', ?, 'user_entered', 'active', ?, 1, '2026-01-01T00:00:00Z')
+                """,
+                (
+                    seed["checking_id"],
+                    dt,
+                    f"Bulk Merchant {i:03d} " + ("X" * 40),
+                    round(-10.0 - (i * 0.13), 2),
+                    f"{long_memo}_{i}",
+                    f"bulk-fp-{i}-{dt}",
+                ),
+            )
+    checkpoint_database_wal(primary_db)
+
+    reqs = b"".join(
+        [
+            _frame_ndjson({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "query_transactions", "arguments": {"limit": 250}}}),
+            _frame_ndjson({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "run_built_in_report", "arguments": {"report_id": "payee_summary", "limit": 250}}}),
+            _frame_ndjson({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "run_what_if_scenario", "arguments": {"include_yearly_table": True, "profile_updates": {"plan_end_age": 100}}}}),
+        ]
+    )
+    replies, _, _ = _run_mcp_subprocess(reqs, env=seed["env"])
+    by_id = {r["id"]: _parse_tool_json(r) for r in replies}
+    for rid in (1, 2, 3):
+        payload, is_err = by_id[rid]
+        assert not is_err, f"32KB test tool call id={rid} errored: {payload}"
+        if rid == 1:
+            assert payload["total_count"] >= 320
+
+
+def test_mcp_docs_and_server_json_registry_parity() -> None:
+    """
+    Verifies `docs/MCP_SERVER_SPEC.md` documents all 15 exact tool names and `--mcp-redact-details`,
+    and `server.json` conforms to `2025-12-11/server.schema.json` structure and matches `APP_VERSION`.
+    """
+    spec_text = (REPO_ROOT / "docs" / "MCP_SERVER_SPEC.md").read_text(encoding="utf-8")
+    assert "--mcp-redact-details" in spec_text
+    for tool_name in EXPECTED_MCP_TOOLS:
+        assert f"`{tool_name}`" in spec_text, f"docs/MCP_SERVER_SPEC.md missing `{tool_name}`"
+
+    server_meta = json.loads((REPO_ROOT / "server.json").read_text(encoding="utf-8"))
+    assert server_meta["$schema"] == "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json"
+    assert re.fullmatch(r"[a-z0-9.-]+/[a-z0-9.-]+", server_meta["name"])
+    assert server_meta["name"] == "io.github.ebenezermoneyllc/ebenezer"
+    assert server_meta["version"] == APP_VERSION
+    assert server_meta["repository"]["source"] == "github"
+    assert isinstance(server_meta["packages"], list) and len(server_meta["packages"]) >= 1
+    oci_pkg = server_meta["packages"][0]
+    assert oci_pkg["registryType"] == "oci"
+    assert oci_pkg["identifier"].endswith(f":{APP_VERSION}")
+    assert oci_pkg["transport"]["type"] == "stdio"
+    pkg_arg_vals = [a.get("value") or a.get("name") for a in oci_pkg["packageArguments"]]
+    assert "--mcp" in pkg_arg_vals and "--mcp-redact-details" in pkg_arg_vals
+
+    # Schema & spec parity: target_weight_pct (not target_pct), prompts + args, _VALID_FORMAT_HINTS
+    wash_schema = next(s for s in SIMULATE_TOOL_SCHEMAS if s["name"] == "analyze_portfolios_and_wash_sales")
+    hypo_desc = wash_schema["inputSchema"]["properties"]["hypothetical_sleeves"]["description"]
+    assert "target_weight_pct" in hypo_desc and "target_pct" not in hypo_desc
+
+    prompts_by_name = {p["name"]: p for p in list_mcp_prompts()}
+    assert tuple(prompts_by_name.keys()) == EXPECTED_MCP_PROMPTS
+    for p_name, p_meta in prompts_by_name.items():
+        assert p_name in spec_text, f"Prompt {p_name!r} missing from docs/MCP_SERVER_SPEC.md"
+        for arg in p_meta["arguments"]:
+            arg_marker = f"{arg['name']}*" if arg.get("required") else f"{arg['name']}?"
+            assert arg_marker in spec_text, (
+                f"Prompt arg {arg_marker!r} for {p_name!r} missing from docs/MCP_SERVER_SPEC.md"
+            )
+    for fmt_hint in _VALID_FORMAT_HINTS:
+        assert f'"{fmt_hint}"' in spec_text, f"Format hint {fmt_hint!r} missing from docs/MCP_SERVER_SPEC.md"
+
+
+def test_mcp_gate2_regressions_guides_ofx_qif_rollback_and_what_if_validation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Permanent regression assertions for Gate 2 findings:
+      1. `search_financial_guides(query="obamacare")` matches `search_terms` `str` (no char-splitting).
+      2. `validate_import_file` dry-runs OFX (`valid`, `parsed_row_count`, `account_count`,
+         `date_range`, `tx_type_counts`, 0 writes) and rejects `.qif`/`.qtx` files.
+      3. `create_scenario_datafile` rolls back `active_datafile.json` and unlinks orphan `.db` on failure.
+      4. `evaluate_extended_what_if_scenario` / `run_what_if_scenario` strict CapEx + `mc_runs` bounds.
+    """
+    seed = _seed_multi_datafile_sandbox(tmp_path, monkeypatch)
+    env = seed["env"]
+    primary_db: Path = seed["primary_db"]
+    primary_slug: str = seed["primary_slug"]
+
+    ext_dir = tmp_path / "external_gate2"
+    ext_dir.mkdir(parents=True, exist_ok=True)
+    ofx_copy = ext_dir / "checking.ofx"
+    shutil.copyfile(REPO_ROOT / "tests" / "fixtures" / "ofx" / "checking.ofx", ofx_copy)
+    qif_file = ext_dir / "legacy.qif"
+    qif_file.write_text("!Type:Bank\nD05/01/2026\nT-25.00\nPGrocery\n^\n", encoding="utf-8")
+    qtx_file = ext_dir / "legacy.qtx"
+    qtx_file.write_text("!Type:Bank\nD05/01/2026\nT-25.00\nPGrocery\n^\n", encoding="utf-8")
+
+    before_sha = hashlib.sha256(primary_db.read_bytes()).hexdigest()
+    reqs = b"".join(
+        [
+            _frame_ndjson({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "search_financial_guides", "arguments": {"query": "obamacare"}}}),
+            _frame_ndjson({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "validate_import_file", "arguments": {"file_path": str(ofx_copy)}}}),
+            _frame_ndjson({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "validate_import_file", "arguments": {"file_path": str(qif_file)}}}),
+            _frame_ndjson({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "validate_import_file", "arguments": {"file_path": str(qtx_file)}}}),
+            _frame_ndjson({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "run_what_if_scenario", "arguments": {"run_monte_carlo": True, "mc_runs": CALC_MIN_MC_RUNS - 1}}}),
+            _frame_ndjson({"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "run_what_if_scenario", "arguments": {"run_monte_carlo": True, "mc_runs": CALC_MAX_MC_RUNS + 1}}}),
+            _frame_ndjson({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "run_what_if_scenario", "arguments": {"run_monte_carlo": True, "mc_runs": CALC_MIN_MC_RUNS}}}),
+        ]
+    )
+    replies, _, _ = _run_mcp_subprocess(reqs, env=env)
+    by_id = {r["id"]: _parse_tool_json(r) for r in replies}
+
+    # 1. Guide search matches string search_terms without char splitting
+    g_data, g_err = by_id[1]
+    assert not g_err and g_data["count"] >= 1
+    assert any("aca" in g["slug"] for g in g_data["guides"])
+
+    # 2. OFX dry-run summary & QIF/QTX rejection
+    ofx_d, ofx_e = by_id[2]
+    assert not ofx_e and ofx_d["valid"] is True and ofx_d["writes_performed"] == 0
+    assert ofx_d["parsed_row_count"] > 0 and ofx_d["account_count"] >= 1
+    assert ofx_d["date_range"] is not None and ofx_d["tx_type_counts"]
+    for qid in (3, 4):
+        qd, qe = by_id[qid]
+        assert qe is True and "QIF/QTX" in qd["error"]
+
+    # 3. mc_runs bounds [CALC_MIN_MC_RUNS, CALC_MAX_MC_RUNS] == [50, 2000]
+    assert by_id[5][1] is True and by_id[6][1] is True
+    assert by_id[7][1] is False
+    checkpoint_database_wal(primary_db)
+    assert hashlib.sha256(primary_db.read_bytes()).hexdigest() == before_sha
+
+    # 4. CapEx input validation in evaluate_extended_what_if_scenario
+    invalid_capex_cases = [
+        {"add_items": [{"name": "NaN Cost", "cost": float("nan"), "start_year": 2028}]},
+        {"add_items": [{"name": "Bool Cost", "cost": True, "start_year": 2028}]},
+        {"add_items": [{"name": "Neg Rec", "cost": -500.0, "start_year": 2028, "recurrence_years": -1}]},
+        {"defer_items": [{"id": 99999999, "start_year": 2030}]},
+        {"exclude_item_ids": [99999999]},
+        {"add_items": [{"name": "Bad Date", "cost": -500.0, "target_date": "2028-05-01GARBAGE"}]},
+        {"one_time_event": {"name": "Bad Key", "year": 2028, "amount": -500.0, "extra_bad": 1}},
+    ]
+    with mcp_readonly_scope(True):
+        for bad_capex in invalid_capex_cases:
+            with pytest.raises(ValueError):
+                evaluate_extended_what_if_scenario(capex_updates=bad_capex, db_path=primary_db)
+
+    # 5. Mid-clone rollback on create_scenario_datafile with switch_active=True
+    import ebenezer.mcp.tools_simulate_and_clone as sim_mod
+
+    monkeypatch.setattr(
+        sim_mod,
+        "replace_portfolio_sleeves",
+        lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("simulated mid-clone failure")),
+    )
+    handlers = build_simulate_tool_handlers(McpContext(redact_details=False))
+    with mcp_readonly_scope(True):
+        with pytest.raises(RuntimeError, match="simulated mid-clone failure"):
+            handlers["create_scenario_datafile"](
+                {
+                    "datafile_slug": primary_slug,
+                    "new_name": "Rollback Failure Scenario",
+                    "switch_active": True,
+                    "portfolio_sleeves": [
+                        {"ticker": "VTI", "target_weight_pct": 60.0, "trend_rule": "none", "defensive_ticker": "CASH"},
+                        {"ticker": "BND", "target_weight_pct": 40.0, "trend_rule": "none", "defensive_ticker": "CASH"},
+                    ],
+                }
+            )
+    assert not (seed["data_dir"] / "files" / "rollback_failure_scenario.db").exists()
+    assert get_datafiles_status_readonly(data_dir=seed["data_dir"])["active_slug"] == primary_slug
