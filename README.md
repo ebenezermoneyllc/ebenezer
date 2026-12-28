@@ -2,9 +2,9 @@
 
 I built Ebenezer Money because I got tired of choosing between cloud finance subscriptions that store my records on someone else's server and retirement spreadsheets that break once you add real tax cliffs.
 
-It is a free, local-first personal finance register, portfolio backtester, and U.S. retirement tax simulator written in Python and SQLite. Everything runs privately on hardware you own (`macOS`, `Windows`, `Linux`, or Docker — with optional remote access over Tailscale or home Wi-Fi) under the [Fair Source](https://ebenezermoney.com/fair-source/) [`FSL-1.1-ALv2`](LICENSE) license (converting each release to Apache 2.0 after two years) with no subscriptions and no cloud accounts.
+It is a free, local-first personal finance register, Financial Independence (`FIRE`) planner, portfolio backtester, and U.S. retirement tax planning & tax calculator simulator written in Python and SQLite. Everything runs privately on hardware you own (`macOS`, `Windows`, `Linux`, or Docker — with optional remote access over Tailscale or home Wi-Fi) under the [Fair Source](https://ebenezermoney.com/fair-source/) [`FSL-1.1-ALv2`](LICENSE) license (converting each release to Apache 2.0 after two years) with no subscriptions and no cloud accounts.
 
-* **Release status & scope:** Public Beta (`v0.12.4`) · U.S. federal and 50-state (+ D.C.) tax rules in U.S. dollars (`USD`)
+* **Release status & scope:** Public Beta (`v0.12.5`) · U.S. federal and 50-state (+ D.C.) tax rules in U.S. dollars (`USD`)
 * **Verification:** `2,400+` automated tests — more lines of test code than app code, `90%+` overall and `95%+` tax & Bellman DP code test coverage
 * **Website & live interactive demo (no signup, 6 sample households):** https://ebenezermoney.com/ · https://ebenezermoney.com/demo/
 * **27 plain-English financial guides & architecture notes:** https://ebenezermoney.com/guides/ · https://ebenezermoney.com/architecture/
@@ -25,7 +25,7 @@ Your checking, savings, credit card, loan, HSA, taxable brokerage, Traditional I
 
 From that same register, the app tracks actual Time-Weighted Return (`TWR`) and Personal Return (`XIRR`) across deposits and withdrawals, backtests Buy & Hold sleeves against Next-Day Open (`t + 1`) `MA` (50/200-Day Moving Average), `SMA` (Single Moving Average), and `MMA` (Multi-Moving Average) trend rules, and serves five built-in accounting and Capital Gains reports (`FIFO`, Specific-ID `LIFO` simulation, and `Average Cost`).
 
-Because the retirement planner reads straight from your register, you never re-type account totals into a browser form. It runs Time-to-FI Monte Carlo projection cones, Safe Withdrawal Rate tables, and a Two-Stage Bellman dynamic programming Roth conversion solver covering OBBBA federal and 50-state brackets, the $6,000 Senior Bonus, Schedule A SALT caps, pre-65 ACA healthcare cliffs, two-year Medicare IRMAA lookbacks, SECURE 2.0 RMDs, Rule 72(t) SEPP schedules, and 10-year Inherited IRAs.
+Because the retirement planner reads straight from your register, you never re-type account totals into a browser form. It runs Financial Independence (`FIRE`) / Time-to-FI Monte Carlo projection cones, Safe Withdrawal Rate (`SWR`) tables, and a Two-Stage Bellman dynamic programming Roth conversion solver covering OBBBA federal and 50-state brackets, the $6,000 Senior Bonus, Schedule A SALT caps, pre-65 ACA healthcare cliffs, two-year Medicare IRMAA lookbacks, SECURE 2.0 RMDs, Rule 72(t) SEPP schedules, and 10-year Inherited IRAs.
 
 ---
 
@@ -148,9 +148,9 @@ git pull
 
 Whenever a future release updates the SQLite schema, `init_database()` automatically creates an atomic `<datafile>.db.bak.<prior_version>` backup in your data folder before applying migrations. Click **Watch → Custom → Releases** on GitHub if you want notifications when new releases land.
 
-### Local AI Assistant (Read-Only MCP Server)
+### Local AI Assistant & Read-Only MCP Server (Retirement Tax Planning, FIRE & Personal Finance)
 
-Connect **Claude Desktop**, **Claude Code**, **Gemini CLI**, **Google Antigravity**, **OpenAI Codex CLI**, **Cursor**, **Windsurf**, **Zed**, and **local offline Ollama clients (LM Studio, Continue, Cline)** to your local household registers, portfolio backtester, and 2026 tax simulator (`15` read-only/stateless tools, `31` resources, `7` prompts, `< 32 KB` response budget) with zero cloud database uploads.
+Connect **Claude Desktop**, **Claude Code**, **Gemini CLI**, **Google Antigravity**, **OpenAI Codex CLI**, **Cursor**, **Windsurf**, **Zed**, and **local offline Ollama clients (LM Studio, Continue, Cline)** to your local household registers, Financial Independence (`FIRE`) & Safe Withdrawal Rate (`SWR`) projections, portfolio backtester, and 2026 U.S. retirement tax calculator (`15` read-only/stateless tools, `31` resources, `7` prompts, `< 32 KB` response budget) with zero cloud database uploads.
 
 No TCP port is used and you do **not** start `--mcp` manually in a terminal: register the command once below (or copy a ready-to-paste config from **Settings → Data Files, Backups & Portability → Connect AI Assistant**), and your AI app launches `python -m ebenezer --mcp` itself in the background over private local `stdio` pipes:
 
@@ -195,7 +195,7 @@ If you clone or fork the repository to customize reports, bank CSV profiles, or 
 .venv/bin/python scripts/run_affected_tests.py --release
 ```
 
-Ebenezer Money is in **Public Beta (`v0.12.4`)** — please double-check numbers before acting on them, and if you spot a bank CSV/OFX edge case or a tax rule discrepancy, open a GitHub Issue with a sample or IRS/state citation (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
+Ebenezer Money is in **Public Beta (`v0.12.5`)** — please double-check numbers before acting on them, and if you spot a bank CSV/OFX edge case or a tax rule discrepancy, open a GitHub Issue with a sample or IRS/state citation (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
 
 ---
 

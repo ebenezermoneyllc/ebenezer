@@ -6,6 +6,12 @@ I record notable user-facing changes for each public Ebenezer Money release in t
 
 ---
 
+## v0.12.5 — MCP Registry, Package & README Search Discovery Metadata (`FIRE`, `SWR` & Retirement Tax Planning)
+
+* **MCP & Package Search Discovery Metadata ([`README.md`](README.md), [`pyproject.toml`](pyproject.toml), [`server.json`](server.json), `tests/test_desktop_packaging_and_container_release.py`)**: Spells out `Financial Independence (FIRE)`, `Safe Withdrawal Rate (SWR)`, `retirement tax planning`, and `tax calculator` across `README.md`, `pyproject.toml`, and `server.json` (`title` and `description` bounded within the `<= 100`-character MCP Registry schema) while preserving the non-prescriptive, non-advisory vocabulary boundary.
+
+---
+
 ## v0.12.4 — Authenticated Remote Restart Server, MCP TDQS Tier-A Schemas, GHCR `:latest` MCP Snippets & Inline Fair Source Links
 
 * **Authenticated Remote `Restart Server` Over Tailscale & LAN (`ebenezer/server_control.py`, `ebenezer/static/js/eb_settings_network.js`, `tests/test_server_control.py`)**: Allows passcode-authenticated Tailscale and LAN sessions to trigger `POST /api/server/restart` on desktop/home-server (`python -m ebenezer`) installs (with a remote disconnect confirmation warning when `bind_mode` is set to `127.0.0.1`), while keeping `POST /api/server/stop`, diagnostic logs, and MCP host-path snippets strictly loopback-only (`127.0.0.1`).

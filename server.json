@@ -1,8 +1,8 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.ebenezermoneyllc/ebenezer",
-  "title": "Ebenezer Money",
-  "description": "Local read-only SQLite finance register, portfolio backtester & US retirement tax MCP server.",
+  "title": "Ebenezer Money — Local Personal Finance, FIRE & US Retirement Tax",
+  "description": "Read-only SQLite register, Roth conversion, ACA/IRMAA, Monte Carlo SWR & portfolio backtest MCP.",
   "version": "0.12.0",
   "websiteUrl": "https://ebenezermoney.com",
   "repository": {

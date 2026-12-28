@@ -593,7 +593,9 @@ def test_server_json_mcp_registry_metadata_matches_app_version() -> None:
         "url": "https://github.com/ebenezermoneyllc/ebenezer",
         "source": "github",
     }
+    assert isinstance(data["title"], str) and 10 <= len(data["title"]) <= 100
     assert isinstance(data["description"], str) and 10 <= len(data["description"]) <= 100
+    assert "FIRE" in data["title"] and "Roth conversion" in data["description"]
     pkgs = data["packages"]
     assert isinstance(pkgs, list) and len(pkgs) == 1
     oci_pkg = pkgs[0]
