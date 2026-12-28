@@ -4,7 +4,7 @@ I built Ebenezer Money because I got tired of choosing between cloud finance sub
 
 It is a free, local-first personal finance register, Financial Independence (`FIRE`) planner, portfolio backtester, and U.S. retirement tax planning & tax calculator simulator written in Python and SQLite. Everything runs privately on hardware you own (`macOS`, `Windows`, `Linux`, or Docker — with optional remote access over Tailscale or home Wi-Fi) under the [Fair Source](https://ebenezermoney.com/fair-source/) [`FSL-1.1-ALv2`](LICENSE) license (converting each release to Apache 2.0 after two years) with no subscriptions and no cloud accounts.
 
-* **Release status & scope:** Public Beta (`v0.12.5`) · U.S. federal and 50-state (+ D.C.) tax rules in U.S. dollars (`USD`)
+* **Release status & scope:** Public Beta (`v0.12.6`) · U.S. federal and 50-state (+ D.C.) tax rules in U.S. dollars (`USD`)
 * **Verification:** `2,400+` automated tests — more lines of test code than app code, `90%+` overall and `95%+` tax & Bellman DP code test coverage
 * **Website & live interactive demo (no signup, 6 sample households):** https://ebenezermoney.com/ · https://ebenezermoney.com/demo/
 * **27 plain-English financial guides & architecture notes:** https://ebenezermoney.com/guides/ · https://ebenezermoney.com/architecture/
@@ -148,7 +148,9 @@ git pull
 
 Whenever a future release updates the SQLite schema, `init_database()` automatically creates an atomic `<datafile>.db.bak.<prior_version>` backup in your data folder before applying migrations. Click **Watch → Custom → Releases** on GitHub if you want notifications when new releases land.
 
-### Local AI Assistant & Read-Only MCP Server (Retirement Tax Planning, FIRE & Personal Finance)
+---
+
+## Local AI Assistant & Read-Only MCP Server (Retirement Tax Planning, FIRE & Personal Finance)
 
 Connect **Claude Desktop**, **Claude Code**, **Gemini CLI**, **Google Antigravity**, **OpenAI Codex CLI**, **Cursor**, **Windsurf**, **Zed**, and **local offline Ollama clients (LM Studio, Continue, Cline)** to your local household registers, Financial Independence (`FIRE`) & Safe Withdrawal Rate (`SWR`) projections, portfolio backtester, and 2026 U.S. retirement tax calculator (`15` read-only/stateless tools, `31` resources, `7` prompts, `< 32 KB` response budget) with zero cloud database uploads.
 
@@ -168,7 +170,7 @@ claude mcp add ebenezer -- docker exec -i ebenezer python -m ebenezer --mcp --mc
 
 ---
 
-### Diagnostic Logs & Troubleshooting
+## Diagnostic Logs & Troubleshooting
 
 Ebenezer Money writes rotating (`2 MiB × 3`), owner-only (`0600`) diagnostic logs with automatic credential redaction to `<data_dir>/logs/ebenezer.log` (and early launcher startup errors to `<data_dir>/logs/launcher-stderr.log`):
 
@@ -195,7 +197,7 @@ If you clone or fork the repository to customize reports, bank CSV profiles, or 
 .venv/bin/python scripts/run_affected_tests.py --release
 ```
 
-Ebenezer Money is in **Public Beta (`v0.12.5`)** — please double-check numbers before acting on them, and if you spot a bank CSV/OFX edge case or a tax rule discrepancy, open a GitHub Issue with a sample or IRS/state citation (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
+Ebenezer Money is in **Public Beta (`v0.12.6`)** — please double-check numbers before acting on them, and if you spot a bank CSV/OFX edge case or a tax rule discrepancy, open a GitHub Issue with a sample or IRS/state citation (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
 
 ---
 

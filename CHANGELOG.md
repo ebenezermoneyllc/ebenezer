@@ -6,6 +6,12 @@ I record notable user-facing changes for each public Ebenezer Money release in t
 
 ---
 
+## v0.12.6 — Top-Level `README.md` Heading Hierarchy for MCP Server & Diagnostic Logs
+
+* **`README.md` Outline Hierarchy ([`README.md`](README.md))**: Promotes `## Local AI Assistant & Read-Only MCP Server (Retirement Tax Planning, FIRE & Personal Finance)` (with a section divider after `## Upgrading`) and `## Diagnostic Logs & Troubleshooting` from `###` to top-level `##` headings so GitHub's table of contents and external MCP directory parsers do not nest them under `## Upgrading`.
+
+---
+
 ## v0.12.5 — MCP Registry, Package & README Search Discovery Metadata (`FIRE`, `SWR` & Retirement Tax Planning)
 
 * **MCP & Package Search Discovery Metadata ([`README.md`](README.md), [`pyproject.toml`](pyproject.toml), [`server.json`](server.json), `tests/test_desktop_packaging_and_container_release.py`)**: Spells out `Financial Independence (FIRE)`, `Safe Withdrawal Rate (SWR)`, `retirement tax planning`, and `tax calculator` across `README.md`, `pyproject.toml`, and `server.json` (`title` and `description` bounded within the `<= 100`-character MCP Registry schema) while preserving the non-prescriptive, non-advisory vocabulary boundary.
