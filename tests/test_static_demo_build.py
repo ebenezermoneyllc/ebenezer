@@ -352,7 +352,14 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     assert 'href="https://fsl.software/"' in fair_source_html
     assert _BANNED_COPY_TERMS_RE.search(fair_source_html) is None
     assert _LATEX_DELIMITER_RE.search(fair_source_html) is None
+    assert 'href="/fair-source/"' in home_html
+    assert 'href="/fair-source/"' in compare_html
     assert 'href="/fair-source/"' in arch_html and 'href="/fair-source/"' in terms_html
+    sample_guide_html = (
+        bundle_dir / "guides" / "why-spreadsheets-fail-at-roth-conversions" / "index.html"
+    ).read_text(encoding="utf-8")
+    assert 'href="/fair-source/"' in sample_guide_html
+    assert 'href="/fair-source/"' not in "<footer" + home_html.split("<footer", 1)[1]
     assert 'href="https://www.linkedin.com/in/paulfdunn/"' in about_html
     assert "Principal Software Engineer" in about_html and "Zendesk" in about_html and "mid-1990s" in about_html
     assert 'rel="canonical" href="https://ebenezermoney.com/demo/"' in demo_html

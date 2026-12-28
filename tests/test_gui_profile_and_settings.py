@@ -3237,6 +3237,7 @@ def test_settings_mcp_connect_generator_loopback_non_local_and_static_demo(
     assert local_info["server_name"] == "ebenezer-money"
     assert local_info["docker_container_name"] == "ebenezer"
     assert local_info["docker_volume"] == "ebenezer_data:/data"
+    assert local_info["docker_image"] == "ghcr.io/ebenezermoneyllc/ebenezer:latest"
     assert local_info["default_redact_details"] is True
     assert set(local_info["launch_modes"].keys()) == {
         "local_venv",

@@ -78,6 +78,22 @@ class McpContext:
     redact_details: bool = False
 
 
+def build_mcp_tool_annotations(
+    title: str,
+    *,
+    read_only: bool = True,
+    idempotent: bool = True,
+) -> Dict[str, Any]:
+    """Builds standard MCP tool annotations declaring local non-destructive safety hints."""
+    return {
+        "title": title,
+        "readOnlyHint": bool(read_only),
+        "destructiveHint": False,
+        "idempotentHint": bool(idempotent),
+        "openWorldHint": False,
+    }
+
+
 def mask_digits_4plus(text: str) -> str:
     """Uniformly masks every run of 4+ consecutive digits to `'••••'` (zero trailing-4 leaks)."""
     return _FOUR_PLUS_DIGITS_RE.sub("••••", str(text))

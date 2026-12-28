@@ -1,6 +1,6 @@
 """
-Loopback-only desktop server lifecycle controls (`POST /api/server/restart`, `POST /api/server/stop`)
-and windowless startup-error logging (`<data_dir>/logs/launcher-stderr.log`).
+Desktop server lifecycle controls (`POST /api/server/restart` on loopback or passcode-authenticated
+remote sessions, loopback-only `POST /api/server/stop`) and windowless startup-error logging.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from typing import Any, BinaryIO, Callable, Dict, List, Optional, Tuple, Union
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 
-from ebenezer.config import APP_NAME, APP_VERSION, get_default_data_dir
+from ebenezer.config import APP_NAME, get_default_data_dir
 from ebenezer.logging_setup import resolve_diagnostic_log_path
 from ebenezer.secrets_store import (
     ensure_private_directory,
@@ -66,7 +66,7 @@ def get_mcp_setup_info(*, is_local_request: bool) -> Optional[Dict[str, Any]]:
     python_cmd = str(Path(os.path.abspath(sys.executable))) if sys.executable else "python3"
     is_frozen = bool(getattr(sys, "frozen", False))
     local_args = ["--mcp"] if is_frozen else ["-m", "ebenezer", "--mcp"]
-    image_ref = f"ghcr.io/ebenezermoneyllc/ebenezer:{APP_VERSION}"
+    image_ref = "ghcr.io/ebenezermoneyllc/ebenezer:latest"
     return {
         "server_name": "ebenezer-money",
         "python_command": python_cmd,
@@ -115,7 +115,8 @@ def get_desktop_lifecycle_status(
     """Returns server-control and loopback diagnostic-log capabilities for the current request."""
     with _DESKTOP_LIFECYCLE_LOCK:
         managed = bool(_DESKTOP_STOP_HANDLER is not None and _DESKTOP_RESTART_HANDLER is not None)
-    can_control = bool(managed and is_local_request)
+    can_restart = bool(managed)
+    can_stop = bool(managed and is_local_request)
     log_path_str: Optional[str] = None
     if is_local_request:
         with contextlib.suppress(OSError, ValueError):
@@ -123,8 +124,8 @@ def get_desktop_lifecycle_status(
     return {
         "managed_by_desktop": managed,
         "is_local_request": bool(is_local_request),
-        "can_restart": can_control,
-        "can_stop": can_control,
+        "can_restart": can_restart,
+        "can_stop": can_stop,
         "can_view_logs": bool(is_local_request and log_path_str is not None),
         "diagnostic_log_path": log_path_str,
         "server_boot_id": SERVER_BOOT_ID,
@@ -284,7 +285,7 @@ def create_desktop_lifecycle_callbacks(
                 respawn_box[0] = None
                 respawn_is_module_box[0] = False
             logger.info(
-                "Accepted loopback %s request for %s desktop server (pid=%d).",
+                "Accepted %s request for %s desktop server (pid=%d).",
                 "restart" if restart else "stop",
                 APP_NAME,
                 current_pid,
@@ -355,18 +356,17 @@ def register_server_control_routes(
     *,
     is_direct_loopback_fn: Callable[[Request], bool],
 ) -> None:
-    """Registers loopback-only `POST /api/server/restart` and `POST /api/server/stop` routes."""
+    """Registers `POST /api/server/restart` (loopback + authenticated remote) and loopback-only `POST /api/server/stop`."""
 
     def _dispatch_lifecycle_action(request: Request, action: str) -> JSONResponse:
-        if not bool(is_direct_loopback_fn(request)):
+        if action == "stop" and not bool(is_direct_loopback_fn(request)):
             logger.warning(
-                "Rejected non-loopback POST /api/server/%s request (client=%r).",
-                action,
+                "Rejected non-loopback POST /api/server/stop request (client=%r).",
                 request.scope.get("client"),
             )
             raise HTTPException(
                 status_code=403,
-                detail="Server stop and restart are allowed only from the host computer (127.0.0.1).",
+                detail="Server stop is allowed only from the host computer (127.0.0.1).",
             )
         with _DESKTOP_LIFECYCLE_LOCK:
             handler = _DESKTOP_RESTART_HANDLER if action == "restart" else _DESKTOP_STOP_HANDLER

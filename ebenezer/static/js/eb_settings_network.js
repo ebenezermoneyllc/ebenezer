@@ -138,10 +138,10 @@
       hintEl.textContent = "Server stopped. Relaunch Ebenezer Money from Applications, Desktop, or Start Menu to reconnect.";
     } else if (isStatic) {
       hintEl.textContent = "Server controls are disabled in the static web demo.";
-    } else if (ctrl && !ctrl.is_local_request) {
-      hintEl.textContent = "Server controls are available only from the host computer (127.0.0.1).";
     } else if (ctrl && !ctrl.managed_by_desktop) {
       hintEl.textContent = "Managed externally (Docker or custom uvicorn); restart or stop from your container or terminal.";
+    } else if (ctrl && !ctrl.is_local_request) {
+      hintEl.textContent = "Use Restart Server to load updates or network changes remotely; Stop Server is allowed only on the host computer (127.0.0.1).";
     } else {
       hintEl.textContent = "Use Restart Server to reload edited Python code or apply a new network binding, or Stop Server to shut down cleanly.";
     }
@@ -169,27 +169,22 @@
   }
 
   async function handleRestartServerClick() {
-    const confirmed = await WC.ui.confirmDestructiveAction({
-      title: "Restart Ebenezer Money server?",
-      message:
-        "This cleanly restarts the local Python server to load edited code or apply a new network binding. Your SQLite data is preserved and this page will reload automatically once ready.",
-      confirmLabel: "Restart Server",
-    });
-    if (!confirmed) return;
+    const isRemote = Boolean(NETWORK_STATUS?.server_control && !NETWORK_STATUS.server_control.is_local_request);
+    const pendingMode = String(document.getElementById("network-bind-mode-select")?.value || NETWORK_STATUS?.bind_mode || "");
+    const msg = isRemote && pendingMode === "loopback"
+      ? "Network binding is set to Local only (127.0.0.1). Restarting now will disconnect this remote session until Tailscale or LAN access is re-enabled on the host computer. Restart anyway?"
+      : "This cleanly restarts the Python server to load updated code or apply a new network binding. Your SQLite data is preserved and this page will reload automatically once ready.";
+    if (!(await WC.ui.confirmDestructiveAction({ title: "Restart Ebenezer Money server?", message: msg, confirmLabel: "Restart Server" }))) return;
 
-    const prevBoot = String((NETWORK_STATUS && NETWORK_STATUS.server_control && NETWORK_STATUS.server_control.server_boot_id) || "");
+    const prevBoot = String(NETWORK_STATUS?.server_control?.server_boot_id || "");
     await WC.ui.withGlobalBusy("Restarting Ebenezer Money server…", async () => {
       const res = await WC.api.fetchJson("/api/server/restart", { method: "POST" });
       setServerControlStatus("Restarting Ebenezer Money server…", false);
-      const backOnline = await waitForServerRestart(String((res && res.previous_boot_id) || prevBoot));
-      if (backOnline) {
-        if (typeof window !== "undefined" && window.location && typeof window.location.reload === "function") window.location.reload();
+      if (await waitForServerRestart(String((res && res.previous_boot_id) || prevBoot))) {
+        window.location?.reload?.();
         return;
       }
-      setServerControlStatus(
-        "Ebenezer Money did not finish restarting within 15 seconds. If you recently edited Python code, check logs/launcher-stderr.log or run .venv/bin/python -m ebenezer in a terminal.",
-        true
-      );
+      setServerControlStatus("Ebenezer Money did not finish restarting within 15 seconds. Check logs/launcher-stderr.log or run .venv/bin/python -m ebenezer on the host.", true);
     });
   }
 

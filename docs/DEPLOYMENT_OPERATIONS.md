@@ -32,7 +32,7 @@ py -3 scripts\install_launcher.py --setup
 ```
 
 * **Zero Gatekeeper / SmartScreen Warnings & Live Source**: Because `scripts/install_launcher.py` creates `/Applications/Ebenezer Money.app` (falling back to `~/Applications` on non-admin macOS accounts), Start Menu/Desktop `.lnk` shortcuts (Windows), or `~/.local/share/applications/ebenezer-money.desktop` (Linux) locally on your computer, it never triggers downloaded-binary malware prompts and always runs directly against your live Python source checkout.
-* **In-App Restart & Stop Controls (`127.0.0.1` Only)**: When launched locally via the desktop launcher (`python -m ebenezer`), **Settings → Network Access & Passcode** exposes 1-click **Restart Server** (reloads edited Python files or applies updated Tailscale/LAN bindings and refreshes the page automatically) and **Stop Server** (cleanly checkpoints SQLite WAL and exits).
+* **In-App Restart & Stop Controls**: When launched via `python -m ebenezer`, **Settings → Network Access & Passcode** exposes 1-click **Restart Server** on both `127.0.0.1` and passcode-authenticated Tailscale/LAN sessions (reloads updated Python files or network bindings and refreshes automatically, warning before restarting into `127.0.0.1`-only mode remotely) alongside `127.0.0.1`-only **Stop Server** (cleanly checkpoints SQLite WAL and exits).
 
 ### Option B: Direct Command-Line Execution
 

@@ -44,6 +44,7 @@ from ebenezer.finance.portfolio_engine import (
 from ebenezer.finance.strategy_config import validate_and_merge_trend_strategies
 from ebenezer.mcp.schemas import (
     McpContext,
+    build_mcp_tool_annotations,
     redact_payload,
     reject_unknown_arg_keys,
     require_optional_bool,
@@ -70,20 +71,40 @@ _HEAVY_PORTFOLIO_CURVE_KEYS = frozenset({
 SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {
         "name": "analyze_portfolios_and_wash_sales",
+        "title": "Analyze Portfolio Returns, Trend Backtests & 30-Day Wash Sales",
+        "annotations": build_mcp_tool_annotations("Analyze Portfolio Returns, Trend Backtests & 30-Day Wash Sales"),
         "description": (
-            "Evaluate portfolio backtests (Buy & Hold vs. MA, SMA, MMA), allocation drift, "
-            "30-day wash-sale flags, optional trade history, and optional hypothetical sleeve changes statelessly."
+            "Evaluate household investment portfolios returning actual Time-Weighted Return (TWR) and Personal "
+            "Return (XIRR), Buy & Hold vs. Next-Day Open (t+1) MA/SMA/MMA backtest metrics over the common "
+            "historical overlap, target allocation_drift, 30-day IRC Section 1091 wash_sale_exposure pairs, and "
+            "optional recent_trades. Use this for portfolio performance, trend-rule backtesting, and wash-sale "
+            "checks (including stateless hypothetical_sleeves comparisons); to see how sleeve changes alter "
+            "multi-year retirement taxes and survival cones, use run_what_if_scenario instead. Performs zero "
+            "SQLite writes and raises LookupError on an unknown portfolio_id."
         ),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "properties": {
-                "datafile_slug": {"type": "string"},
-                "portfolio_id": {"type": "string", "description": "Optional portfolio ID (defaults to evaluating all portfolios)."},
-                "include_recent_trades": {"type": "boolean", "default": False},
+                "datafile_slug": {
+                    "type": "string",
+                    "description": "Household datafile slug from list_datafiles; omit to evaluate the active datafile.",
+                },
+                "portfolio_id": {
+                    "type": "string",
+                    "description": "Single portfolio ID (such as 'primary') to evaluate; omit to evaluate all tracked portfolios.",
+                },
+                "include_recent_trades": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Set true to attach simulated trend-rule signal transitions and recent trade history.",
+                },
                 "hypothetical_sleeves": {
                     "type": "array",
-                    "description": "Optional stateless sleeve rows [{ticker, target_weight_pct, trend_rule, ...}] evaluated without writing SQLite.",
+                    "description": (
+                        "Optional stateless sleeve rows [{ticker, target_weight_pct, trend_rule ('none'|'ma'|'sma'|'mma'), "
+                        "defensive_ticker}] summing to 100.0, evaluated in memory without writing SQLite."
+                    ),
                     "items": {"type": "object"},
                 },
             },
@@ -91,43 +112,123 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     },
     {
         "name": "run_what_if_scenario",
+        "title": "Run Stateless In-Memory Retirement & Tax What-If Scenario",
+        "annotations": build_mcp_tool_annotations("Run Stateless In-Memory Retirement & Tax What-If Scenario"),
         "description": (
-            "Run a stateless in-memory What-If comparison modifying profile assumptions, "
-            "portfolio sleeves, CapEx/QCD schedules, and optional Monte Carlo wealth cones with zero SQLite writes."
+            "Evaluate a stateless in-memory retirement, tax, and spending What-If comparison, returning baseline "
+            "vs. scenario summary metrics, dollar and lifetime-tax deltas, optional Monte Carlo survival "
+            "percentiles, and optional year-by-year trajectory rows with zero SQLite writes. Use this to test "
+            "retirement age, spending, state relocation, Roth conversion goals, portfolio_sleeves, or "
+            "big-purchase/QCD changes ephemerally; to persist a scenario as a new separate datafile on disk, "
+            "use create_scenario_datafile instead. Rejects unknown or out-of-bounds keys with ValueError "
+            "(check get_user_input_bounds_and_tax_rules for valid fields and bounds)."
         ),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "properties": {
-                "datafile_slug": {"type": "string"},
-                "profile_updates": {"type": "object"},
-                "portfolio_sleeves": {"type": "array", "items": {"type": "object"}},
-                "portfolio_id": {"type": "string", "default": PRIMARY_PORTFOLIO_ID},
-                "capex_updates": {"type": "object"},
-                "run_monte_carlo": {"type": "boolean", "default": False},
-                "mc_runs": {"type": "integer", "minimum": CALC_MIN_MC_RUNS, "maximum": CALC_MAX_MC_RUNS},
-                "include_yearly_table": {"type": "boolean", "default": False},
+                "datafile_slug": {
+                    "type": "string",
+                    "description": "Baseline household datafile slug from list_datafiles; omit to simulate against the active datafile.",
+                },
+                "profile_updates": {
+                    "type": "object",
+                    "description": (
+                        "In-memory user_profile field overrides (such as retirement_age, annual_spend, state, "
+                        "future_state, future_state_year, filing_status, optimization_goal, or return_haircut_pct)."
+                    ),
+                },
+                "portfolio_sleeves": {
+                    "type": "array",
+                    "description": "Optional in-memory sleeve overrides [{ticker, target_weight_pct, trend_rule, defensive_ticker}] summing to 100.0.",
+                    "items": {"type": "object"},
+                },
+                "portfolio_id": {
+                    "type": "string",
+                    "default": PRIMARY_PORTFOLIO_ID,
+                    "description": "Target portfolio ID receiving portfolio_sleeves overrides ('primary' by default).",
+                },
+                "capex_updates": {
+                    "type": "object",
+                    "description": (
+                        "Optional ephemeral big-purchase, windfall, or QCD schedule overrides supporting "
+                        "add_items, defer_items, exclude_item_ids, one_time_event, and qcd_overrides."
+                    ),
+                },
+                "run_monte_carlo": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Set true to run randomized Monte Carlo projection survival paths alongside the Bellman DP tax solver.",
+                },
+                "mc_runs": {
+                    "type": "integer",
+                    "minimum": CALC_MIN_MC_RUNS,
+                    "maximum": CALC_MAX_MC_RUNS,
+                    "description": "Number of Monte Carlo simulation paths when run_monte_carlo=true (50 to 2000).",
+                },
+                "include_yearly_table": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Set true to attach year-by-year real-dollar trajectory rows (trimmed automatically if needed for the 32 KB MCP budget).",
+                },
             },
         },
     },
     {
         "name": "create_scenario_datafile",
+        "title": "Clone Isolated Household Scenario SQLite Datafile",
+        "annotations": build_mcp_tool_annotations(
+            "Clone Isolated Household Scenario SQLite Datafile",
+            read_only=False,
+            idempotent=False,
+        ),
         "description": (
-            "Safely duplicate an existing household datafile into a NEW isolated scenario datafile "
-            "and optionally apply profile/sleeve edits to the clone only (live datafile stays untouched)."
+            "Duplicate an existing household SQLite datafile into a new isolated scenario datafile on disk and "
+            "optionally persist validated profile_updates or portfolio_sleeves to the clone only, returning "
+            "source_slug, created_datafile metadata, and applied overrides. Use this only when the user "
+            "explicitly asks to save a persistent scenario file to open in the Ebenezer Money UI; for fast "
+            "in-memory comparisons without creating files on disk, use run_what_if_scenario instead. Never "
+            "modifies or deletes the source datafile, clears gdrive_sync_path on the clone, and rolls back "
+            "the new file atomically if override validation fails."
         ),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "required": ["new_name"],
             "properties": {
-                "datafile_slug": {"type": "string", "description": "Source datafile slug to clone (defaults to active datafile)."},
-                "source_slug": {"type": "string", "description": "Alias for datafile_slug."},
-                "new_name": {"type": "string", "minLength": 1, "maxLength": 64},
-                "profile_updates": {"type": "object"},
-                "portfolio_sleeves": {"type": "array", "items": {"type": "object"}},
-                "portfolio_id": {"type": "string", "default": PRIMARY_PORTFOLIO_ID},
-                "switch_active": {"type": "boolean", "default": False},
+                "datafile_slug": {
+                    "type": "string",
+                    "description": "Source household datafile slug from list_datafiles to clone (defaults to active datafile).",
+                },
+                "source_slug": {
+                    "type": "string",
+                    "description": "Optional alias for datafile_slug specifying the source datafile slug to duplicate.",
+                },
+                "new_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Display name (1 to 64 characters) for the new scenario datafile; must not collide with an existing slug.",
+                },
+                "profile_updates": {
+                    "type": "object",
+                    "description": "Optional validated user_profile field overrides written exclusively to the newly created clone.",
+                },
+                "portfolio_sleeves": {
+                    "type": "array",
+                    "description": "Optional target sleeve rows [{ticker, target_weight_pct, trend_rule, defensive_ticker}] summing to 100.0 written to the clone.",
+                    "items": {"type": "object"},
+                },
+                "portfolio_id": {
+                    "type": "string",
+                    "default": PRIMARY_PORTFOLIO_ID,
+                    "description": "Portfolio ID inside the cloned datafile receiving portfolio_sleeves ('primary' by default).",
+                },
+                "switch_active": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Set true to switch active_datafile.json to the new clone (false by default so the live active file stays selected).",
+                },
             },
         },
     },

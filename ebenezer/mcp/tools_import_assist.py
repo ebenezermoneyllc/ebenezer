@@ -20,6 +20,7 @@ from ebenezer.ingestion import (
 )
 from ebenezer.mcp.schemas import (
     McpContext,
+    build_mcp_tool_annotations,
     redact_payload,
     reject_unknown_arg_keys,
     require_optional_int,
@@ -66,35 +67,70 @@ _VALID_FORMAT_HINTS = (
 IMPORT_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {
         "name": "diagnose_statement_file",
+        "title": "Diagnose External Bank or Brokerage Export File Structure",
+        "annotations": build_mcp_tool_annotations("Diagnose External Bank or Brokerage Export File Structure"),
         "description": (
-            "Inspect an external local bank/brokerage export file (CSV, TSV, OFX/QFX, Quicken CSV, or JSON) "
-            "and return a zero-PII structural diagnostic without mutating SQLite or reading internal Ebenezer data."
+            "Inspect an external local bank or brokerage export file (CSV, TSV, OFX/QFX, Quicken CSV, JSON, or "
+            "magic-byte .xls/.xlsx/.pdf up to 64 MiB) and return a zero-PII structural summary (detected format, "
+            "encoding, column headers, date/amount shapes, and conversion guidance) without exposing personal "
+            "values or touching SQLite. Use this to map unfamiliar statement headers or troubleshoot unrecognized "
+            "export formats with zero PII exposure; to dry-run full row-by-row parsing, duplicate counts, and "
+            "line-level parser errors, use validate_import_file instead. Blocks symlinks, '..' traversal, "
+            "dot-directories, sensitive extensions, and files inside the Ebenezer data directory."
         ),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "required": ["file_path"],
             "properties": {
-                "file_path": {"type": "string", "description": "Path to external statement export file (<= 64 MiB)."},
+                "file_path": {
+                    "type": "string",
+                    "description": "Filesystem path to an external statement export file (<= 64 MiB) outside dot-directories and the Ebenezer data directory.",
+                },
             },
         },
     },
     {
         "name": "validate_import_file",
+        "title": "Dry-Run Parse & Validate External Statement or Backup File",
+        "annotations": build_mcp_tool_annotations("Dry-Run Parse & Validate External Statement or Backup File"),
         "description": (
-            "Dry-run parse and validate an external CSV, TSV, OFX/QFX, Quicken CSV, Moneydance, or ebenezer_backup_v1 file "
-            "with zero SQLite writes, returning row counts, warnings, and parser errors."
+            "Dry-run parse and validate an external CSV, TSV, OFX/QFX, Quicken CSV, Moneydance JSON, or "
+            "ebenezer_backup_v1 JSON file with zero SQLite writes, returning valid status, parsed_row_count, "
+            "date_range, tx_type_counts, warnings, and line-level parser errors. Use this to verify an export "
+            "file parses cleanly before importing it in the UI; for a zero-PII header-only structural check on "
+            "an unfamiliar CSV or legacy .xls/.xlsx/.pdf file use diagnose_statement_file, and to reconcile "
+            "already-imported register rows use preview_account_reconcile. Rejects legacy QIF/QTX files and "
+            "enforces the 64 MiB path sandbox excluding dot-directories and internal Ebenezer datafiles."
         ),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "required": ["file_path"],
             "properties": {
-                "file_path": {"type": "string"},
-                "datafile_slug": {"type": "string"},
-                "account_id": {"type": "integer", "minimum": 1},
-                "format_hint": {"type": "string", "enum": list(_VALID_FORMAT_HINTS), "default": "auto"},
-                "column_mapping": {"type": "object"},
+                "file_path": {
+                    "type": "string",
+                    "description": "Filesystem path to the external CSV, TSV, OFX/QFX, Quicken, Moneydance, or ebenezer_backup_v1 file (<= 64 MiB).",
+                },
+                "datafile_slug": {
+                    "type": "string",
+                    "description": "Optional household datafile slug used for read-only account lookup or duplicate-fingerprint preview (defaults to active datafile).",
+                },
+                "account_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Optional target account ID from list_accounts for single-account CSV/OFX dry-run validation.",
+                },
+                "format_hint": {
+                    "type": "string",
+                    "enum": list(_VALID_FORMAT_HINTS),
+                    "default": "auto",
+                    "description": "Parser format override ('auto' infers format from magic bytes, headers, and file extension).",
+                },
+                "column_mapping": {
+                    "type": "object",
+                    "description": "Optional explicit CSV/TSV column mapping (such as {'date': 'Post Date', 'amount': 'Amount', 'payee': 'Description'}).",
+                },
             },
         },
     },

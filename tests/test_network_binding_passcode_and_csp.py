@@ -753,10 +753,50 @@ def test_settings_network_access_ui_controls_and_restart_badge(
           statusText: doc.getElementById("network-passcode-status").textContent,
         };
 
-        // Exercise Restart Server (cancelled via native dialog) and Stop Server (confirmed via mock fetch)
+        // Exercise remote Tailscale desktop Restart Server lockout warning (when bind_mode === "loopback")
         const confirmDlg = doc.getElementById("confirm-delete-dialog");
         const confirmCancelBtn = doc.getElementById("btn-cancel-confirm-delete");
         const confirmOkBtn = doc.getElementById("btn-confirm-delete-entity");
+        const confirmMsgEl = doc.getElementById("confirm-delete-message");
+        const origFetchJsonRef = win.WC.api.fetchJson;
+        win.WC.api.fetchJson = async (url, opts) => {
+          if (url === "/api/network-access" && (!opts || !opts.method)) {
+            return {
+              bind_mode: "loopback",
+              active_bind_host: "100.105.12.34",
+              active_port: 8080,
+              active_bind_mode: "tailscale",
+              restart_required: true,
+              passcode_masked: "••••-••••-••••",
+              server_control: {
+                managed_by_desktop: true,
+                is_local_request: false,
+                can_restart: true,
+                can_stop: false,
+                can_view_logs: false,
+                diagnostic_log_path: null,
+                server_boot_id: "remote-boot",
+                mcp_setup: null,
+              },
+            };
+          }
+          return origFetchJsonRef(url, opts);
+        };
+        await win.WC.ui.refreshSettingsNetworkAccess();
+        await doc.flush();
+        win.WC.api.fetchJson = origFetchJsonRef;
+        const remoteDesktopState = {
+          restartDisabled: Boolean(serverRestartBtn.disabled),
+          stopDisabled: Boolean(serverStopBtn.disabled),
+          hintText: serverHint.textContent,
+        };
+        serverRestartBtn.click();
+        await new Promise((r) => setTimeout(r, 10));
+        const remoteLockoutWarningText = confirmMsgEl ? confirmMsgEl.textContent : "";
+        confirmCancelBtn.click();
+        await doc.flush();
+
+        // Exercise Restart Server (cancelled via native dialog) and Stop Server (confirmed via mock fetch)
         serverRestartBtn.disabled = false;
         serverStopBtn.disabled = false;
         serverRestartBtn.click();
@@ -797,6 +837,8 @@ def test_settings_network_access_ui_controls_and_restart_badge(
           copiedLanUrl,
           regenerated,
           savedCustom,
+          remoteDesktopState,
+          remoteLockoutWarningText,
           restartDialogOpen,
           afterStop,
           httpErrors,
@@ -817,6 +859,10 @@ def test_settings_network_access_ui_controls_and_restart_badge(
     assert snap["initial"]["serverStopDisabled"] is True
     assert "Managed externally" in snap["initial"]["serverHintText"]
     assert snap["restartDialogOpen"] is True
+    assert snap["remoteDesktopState"]["restartDisabled"] is False
+    assert snap["remoteDesktopState"]["stopDisabled"] is True
+    assert "Stop Server is allowed only on the host computer" in snap["remoteDesktopState"]["hintText"]
+    assert "disconnect this remote session" in snap["remoteLockoutWarningText"]
     assert snap["afterStop"]["posts"] == [{"url": "/api/server/stop", "method": "POST"}]
     assert snap["afterStop"]["restartDisabled"] is True
     assert snap["afterStop"]["stopDisabled"] is True

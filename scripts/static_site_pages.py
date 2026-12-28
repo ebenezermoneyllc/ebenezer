@@ -728,7 +728,7 @@ def build_home_sections_html(
 
     return f"""    <section class="static-doc-card static-hero-card" id="hero">
       <h1>Free, Self-Hosted, Local-First Personal Finance &amp; US Retirement Tax Software</h1>
-      <p class="static-hero-lead">Ebenezer Money Public Beta (v{esc_ver}) combines a local account register, portfolio backtester, and US retirement tax simulator in one offline-capable Python and SQLite app — published free on GitHub under the Fair Source <strong>FSL-1.1-ALv2</strong> license (not a cloud SaaS rental, no subscription). Run it privately on macOS, Windows, Linux, or Docker (with optional remote access over Tailscale or home Wi-Fi), backed by <strong>{metrics["test_count"]:,} automated tests</strong> — more test code than app code, with <strong>{cov["dp_and_tax"]}</strong> coverage on Roth conversion and tax math — so you can verify every number and safely customize your own copy.</p>
+      <p class="static-hero-lead">Ebenezer Money Public Beta (v{esc_ver}) combines a local account register, portfolio backtester, and US retirement tax simulator in one offline-capable Python and SQLite app — published free on GitHub under the <a href="/fair-source/">Fair Source <strong>FSL-1.1-ALv2</strong></a> license (not a cloud SaaS rental, no subscription). Run it privately on macOS, Windows, Linux, or Docker (with optional remote access over Tailscale or home Wi-Fi), backed by <strong>{metrics["test_count"]:,} automated tests</strong> — more test code than app code, with <strong>{cov["dp_and_tax"]}</strong> coverage on Roth conversion and tax math — so you can verify every number and safely customize your own copy.</p>
 {hero_actions_html}
     </section>
 
@@ -868,7 +868,7 @@ def build_home_sections_html(
     <section class="static-doc-card" id="quick-answers">
       <h2>Quick Answers Before You Download</h2>
       <h3>Is Ebenezer Money free with no subscription or paid tiers?</h3>
-      <p>Yes. Every release ships free on <a href="{esc_github}" target="_blank" rel="noopener noreferrer">GitHub</a> under the Fair Source <strong>FSL-1.1-ALv2</strong> license, converting automatically to <strong>Apache 2.0</strong> two years after release (while the {metrics["guide_count"]} written guides use <code>CC BY-NC-ND 4.0</code>; see <a href="/terms/">Terms &amp; License</a>).</p>
+      <p>Yes. Every release ships free on <a href="{esc_github}" target="_blank" rel="noopener noreferrer">GitHub</a> under the <a href="/fair-source/">Fair Source <strong>FSL-1.1-ALv2</strong></a> license, converting automatically to <strong>Apache 2.0</strong> two years after release (while the {metrics["guide_count"]} written guides use <code>CC BY-NC-ND 4.0</code>; see <a href="/terms/">Terms &amp; License</a>).</p>
       <h3>Can I run it day-to-day without Git or an open terminal window?</h3>
       <p>Yes. Download the ZIP or clone once, run the one-time setup command to add a native macOS, Windows, or Linux app icon, and click it anytime to open the 7-tab <strong>Plotly</strong> browser interface locally, over home Wi-Fi, or remotely over <strong>Tailscale</strong> (<a href="/self-hosted/">Self-Hosted Setup</a>).</p>
       <h3>Which countries, currencies, and bank imports are supported?</h3>
@@ -983,7 +983,7 @@ codex mcp add ebenezer -- /path/to/ebenezer/.venv/bin/python -m ebenezer --mcp -
 claude mcp add ebenezer -- docker exec -i ebenezer python -m ebenezer --mcp --mcp-redact-details
 
 # Or paste into mcpServers JSON (Claude Desktop, Cursor, Windsurf, Zed, Antigravity, LM Studio, Continue, Cline)
-{{"mcpServers":{{"ebenezer-money":{{"command":"docker","args":["run","-i","--rm","-v","ebenezer_data:/data","ghcr.io/ebenezermoneyllc/ebenezer:{esc_ver}","python","-m","ebenezer","--mcp","--mcp-redact-details"]}}}}}}</code></pre>
+{{"mcpServers":{{"ebenezer-money":{{"command":"docker","args":["run","-i","--rm","-v","ebenezer_data:/data","ghcr.io/ebenezermoneyllc/ebenezer:latest","python","-m","ebenezer","--mcp","--mcp-redact-details"]}}}}}}</code></pre>
     </section>
 
     <section class="static-doc-card" id="self-hosted-next">
@@ -1029,7 +1029,7 @@ def build_compare_sections_html(
             <tr>
               <th scope="row"><strong>Ebenezer Money (Public Beta)</strong></th>
               <td data-label="Data Storage">Local SQLite on macOS, Windows, Linux, or Docker (optional Tailscale/LAN remote access)</td>
-              <td data-label="Pricing &amp; License">Free Fair Source (<code>FSL-1.1-ALv2</code> → Apache 2.0 after 2 yrs), no subscription</td>
+              <td data-label="Pricing &amp; License">Free <a href="/fair-source/">Fair Source</a> (<code>FSL-1.1-ALv2</code> → Apache 2.0 after 2 yrs), no subscription</td>
               <td data-label="Source Access">Public GitHub Python &amp; JS repo + {metrics["test_count"]:,} automated tests</td>
               <td data-label="Primary Architectural Scope">Unified register (Quicken, Moneydance, OFX, CSV, SimpleFIN) + portfolio backtester + US tax &amp; Bellman DP simulator + read-only local MCP server</td>
             </tr>
@@ -1534,7 +1534,7 @@ def build_guide_article_sections_html(
       <p class="static-doc-meta">By <a href="{html.escape(AUTHOR_LINKEDIN_URL, quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(AUTHOR_NAME)}</a> · Founder, {html.escape(APP_NAME)} (<a href="/about/">About &amp; Methodology</a>) · Updated {html.escape(CONTENT_PUBLISHED_DATE)}</p>
 {body_html}
       <p class="static-doc-meta"><strong>Educational guide only:</strong> All calculations and charts illustrate historical data or hypothetical mathematical models conditioned on stated assumptions — not personalized investment, legal, or tax advice. Consult a qualified CPA, tax attorney, or fiduciary advisor before acting.</p>
-      <p class="static-doc-meta">Run these models privately on your own machine with <a href="/">Ebenezer Money's free, local-first, self-hosted Python &amp; SQLite personal finance software</a> — explore the <a href="/retirement-tax-planner/">retirement tax &amp; backtester</a>, inspect the <a href="/architecture/">extensible architecture</a>, review <a href="/terms/">Fair Source FSL-1.1-ALv2 license terms</a>, or see <a href="/compare/">how local software compares to cloud subscriptions</a> (<a href="/self-hosted/">Docker &amp; offline setup</a>).</p>
+      <p class="static-doc-meta">Run these models privately on your own machine with <a href="/">Ebenezer Money's free, local-first, self-hosted Python &amp; SQLite personal finance software</a> — explore the <a href="/retirement-tax-planner/">retirement tax &amp; backtester</a>, inspect the <a href="/architecture/">extensible architecture</a>, read <a href="/fair-source/">why it is Fair Source</a> (<a href="/terms/">FSL-1.1-ALv2 license terms</a>), or see <a href="/compare/">how local software compares to cloud subscriptions</a> (<a href="/self-hosted/">Docker &amp; offline setup</a>).</p>
       <hr>
       <div class="static-doc-download-actions">
         {chr(10).join("        " + link for link in nav_links)}

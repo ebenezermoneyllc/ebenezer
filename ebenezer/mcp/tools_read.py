@@ -18,6 +18,7 @@ from ebenezer.db.accounts_and_portfolios import (
     compute_account_ledgers,
     list_accounts as db_list_accounts,
 )
+from ebenezer.db.categories_and_payees import VALID_REGISTER_BUCKETS
 from ebenezer.db.connection import list_capex_items as db_list_capex_items
 from ebenezer.db.reconcile_and_capex import preview_account_reconcile as db_preview_account_reconcile
 from ebenezer.db.transactions import (
@@ -29,6 +30,7 @@ from ebenezer.guides_loader import get_guide, list_guides
 from ebenezer.mcp.resources_and_prompts import read_bundled_doc_markdown
 from ebenezer.mcp.schemas import (
     McpContext,
+    build_mcp_tool_annotations,
     redact_payload,
     reject_unknown_arg_keys,
     require_optional_bool,
@@ -51,10 +53,20 @@ _VALID_METHODOLOGY_TOPICS = (
     "portfolio_trend_rules",
 )
 
+_VALID_REGISTER_BUCKET_ENUM = ["all", *sorted(VALID_REGISTER_BUCKETS)]
+
 READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {
         "name": "list_datafiles",
-        "description": "List available local household datafiles and active slug (host paths omitted).",
+        "title": "List Local Household SQLite Datafiles",
+        "annotations": build_mcp_tool_annotations("List Local Household SQLite Datafiles"),
+        "description": (
+            "List all local household SQLite datafiles returning active_slug, count, and per-file slug, "
+            "display_name, is_active, and size_bytes (host filesystem paths are always stripped). "
+            "Use this to discover valid datafile_slug identifiers when targeting non-active household or "
+            "scenario files; to inspect balances, accounts, or profile settings inside a datafile, use "
+            "get_household_summary or list_accounts instead."
+        ),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
@@ -63,130 +75,356 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     },
     {
         "name": "get_household_summary",
-        "description": "Get net worth, account totals, tax buckets, CapEx telemetry, profile assumptions, and optional retirement projections.",
+        "title": "Get Household Net Worth, Cash Flow & Retirement Summary",
+        "annotations": build_mcp_tool_annotations("Get Household Net Worth, Cash Flow & Retirement Summary"),
+        "description": (
+            "Retrieve a single-call household snapshot returning net worth tax buckets, 12-month cash-flow "
+            "run rates, 5-stage lifecycle status, user_profile assumptions, planned big-purchase reserve totals, "
+            "market_price_freshness, and optional retirement projections. Use this for household-wide status and "
+            "assumptions; for per-account balances use list_accounts, for individual register rows use "
+            "query_transactions, and for hypothetical parameter overrides use run_what_if_scenario. Under "
+            "--mcp-redact-details, personal names normalize to 'Person 1'/'Person 2' while all dollar totals "
+            "stay exact to $0.01; raises FileNotFoundError on an unknown datafile_slug."
+        ),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "properties": {
-                "datafile_slug": {"type": "string", "description": "Optional datafile slug (defaults to active datafile)."},
-                "include_projections": {"type": "boolean", "default": False, "description": "Include retirement projection summary and portfolio evaluation."},
+                "datafile_slug": {
+                    "type": "string",
+                    "description": "Household datafile slug from list_datafiles; omit to read the active datafile.",
+                },
+                "include_projections": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": (
+                        "Set true to compute and attach retirement_summary, trajectory_preview (first 3 years), "
+                        "and portfolios_comparison; keep false for fast balance and cash-flow lookups."
+                    ),
+                },
             },
         },
     },
     {
         "name": "list_accounts",
-        "description": "List accounts with ledger balances, cash/invested split, tax type, owner, and reconciliation dates.",
+        "title": "List Household Accounts, Balances & Reconciliation Dates",
+        "annotations": build_mcp_tool_annotations("List Household Accounts, Balances & Reconciliation Dates"),
+        "description": (
+            "List household accounts returning id, name, account_type, owner, tax bucket, cash_balance, "
+            "invested_value, total_balance, ending_total_balance, balance_after_capex, holdings positions, and "
+            "last reconciliation date. Use this to resolve account_id values or inspect per-account balances; "
+            "for household-wide net worth and profile settings use get_household_summary, and for register "
+            "entries use query_transactions. Closed accounts are included unless include_closed=false, and "
+            "4+-digit account numbers mask to '••••' when --mcp-redact-details is active."
+        ),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "properties": {
-                "datafile_slug": {"type": "string"},
-                "include_closed": {"type": "boolean", "default": True},
+                "datafile_slug": {
+                    "type": "string",
+                    "description": "Household datafile slug from list_datafiles; omit to inspect the active datafile.",
+                },
+                "include_closed": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": "Include closed accounts in the returned list (set false to return open accounts only).",
+                },
             },
         },
     },
     {
         "name": "query_transactions",
-        "description": "Filter, sort, and paginate register transactions read-only (capped at 250 rows per call; aggregate counts remain exact).",
+        "title": "Query, Filter & Paginate Household Register Transactions",
+        "annotations": build_mcp_tool_annotations("Query, Filter & Paginate Household Register Transactions"),
+        "description": (
+            "Filter, sort, and paginate household register rows, returning transactions (with running_cash and "
+            "optional split legs) plus untruncated SQL counts (total_count, superseded_transaction_count, "
+            "hidden_after_end_count). Use this for row-level register inspection and text/date/category search; "
+            "for aggregated category, payee, period cash-flow, or capital-gains rollups use run_built_in_report, "
+            "and for account-level totals use list_accounts. Each call returns at most 250 rows bounded by the "
+            "32 KB MCP budget (paginate via offset and limit), and --mcp-redact-details omits payee, memo, and "
+            "external_id strings while preserving exact dollar amounts."
+        ),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "properties": {
-                "datafile_slug": {"type": "string"},
-                "account_id": {"type": "integer", "minimum": 1},
-                "start_date": {"type": "string", "description": "ISO YYYY-MM-DD inclusive start date."},
-                "end_date": {"type": "string", "description": "ISO YYYY-MM-DD inclusive end date."},
-                "category": {"type": "string"},
-                "bucket": {"type": "string"},
-                "search": {"type": "string"},
-                "include_superseded": {"type": "boolean", "default": False},
-                "include_closed": {"type": "boolean", "default": True},
-                "sort_by": {"type": "string", "enum": ["date", "payee", "category", "amount"], "default": "date"},
-                "sort_dir": {"type": "string", "enum": ["asc", "desc"], "default": "desc"},
-                "offset": {"type": "integer", "minimum": 0, "default": 0},
-                "limit": {"type": "integer", "minimum": 1, "maximum": 250, "default": 100},
-                "include_splits": {"type": "boolean", "default": False},
+                "datafile_slug": {
+                    "type": "string",
+                    "description": "Household datafile slug from list_datafiles; omit to query the active datafile.",
+                },
+                "account_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Filter to a single account ID from list_accounts; omit to query across accounts.",
+                },
+                "start_date": {
+                    "type": "string",
+                    "description": "Inclusive ISO YYYY-MM-DD lower bound on posted_date.",
+                },
+                "end_date": {
+                    "type": "string",
+                    "description": "Inclusive ISO YYYY-MM-DD upper bound on posted_date (later rows increment hidden_after_end_count).",
+                },
+                "category": {
+                    "type": "string",
+                    "description": "Exact case-insensitive category slug filter (such as 'groceries' or 'dining').",
+                },
+                "bucket": {
+                    "type": "string",
+                    "enum": _VALID_REGISTER_BUCKET_ENUM,
+                    "description": "Canonical cash-flow or activity bucket filter evaluated across both top-level rows and split legs.",
+                },
+                "search": {
+                    "type": "string",
+                    "description": "Case-insensitive tokenized search matching payee, category, memo, ticker, or formatted dollar amount.",
+                },
+                "include_superseded": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Include historical entries superseded during prior statement reconciliations.",
+                },
+                "include_closed": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": "Include transactions from closed accounts when account_id is omitted.",
+                },
+                "sort_by": {
+                    "type": "string",
+                    "enum": ["date", "payee", "category", "amount"],
+                    "default": "date",
+                    "description": "Register column used to order returned transaction rows.",
+                },
+                "sort_dir": {
+                    "type": "string",
+                    "enum": ["asc", "desc"],
+                    "default": "desc",
+                    "description": "Sort direction for sort_by ('desc' newest/largest first; 'asc' oldest/smallest first).",
+                },
+                "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 0,
+                    "description": "Zero-based row offset for paginating through large result sets.",
+                },
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 250,
+                    "default": 100,
+                    "description": "Maximum rows returned in this page (1 to 250; total_count always reflects all matching SQL rows).",
+                },
+                "include_splits": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Attach multi-leg transaction_splits arrays to split parent transactions.",
+                },
             },
         },
     },
     {
         "name": "get_capex_items",
-        "description": "Inspect planned capital expenditure items and sinking-fund cash-coverage telemetry.",
+        "title": "List Planned Big Purchases & Sinking-Fund Reserves",
+        "annotations": build_mcp_tool_annotations("List Planned Big Purchases & Sinking-Fund Reserves"),
+        "description": (
+            "List planned big purchases, recurring replacements, and one-time windfalls, returning each item's "
+            "cost, start_year, recurrence_years, and funding_account_id alongside sinking-fund cash reserves, "
+            "monthly saving pace, and amortized annual run-rate impact. Use this to inspect item-level purchase "
+            "schedules and reserve coverage; for household-wide net worth and summary totals use "
+            "get_household_summary, and to simulate adding or deferring purchases in memory use "
+            "run_what_if_scenario with capex_updates. Under --mcp-redact-details, free-text item notes are "
+            "stripped and 4+-digit numbers in item names mask to '••••'."
+        ),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "properties": {
-                "datafile_slug": {"type": "string"},
-                "include_completed": {"type": "boolean", "default": True},
+                "datafile_slug": {
+                    "type": "string",
+                    "description": "Household datafile slug from list_datafiles; omit to read the active datafile.",
+                },
+                "include_completed": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": "Include already-completed historical purchase items alongside upcoming active items.",
+                },
             },
         },
     },
     {
         "name": "preview_account_reconcile",
-        "description": "Read-only statement reconciliation preview showing opening/closing balances, matched count, and unmatched transactions.",
+        "title": "Preview Account Statement Reconciliation Balance & Diffs",
+        "annotations": build_mcp_tool_annotations("Preview Account Statement Reconciliation Balance & Diffs"),
+        "description": (
+            "Compute a read-only Statement-as-Truth reconciliation preview for one account, returning "
+            "opening_balance_diff, projected_register_cash, ending_balance_diff, matched rows, downloaded_only "
+            "rows, user_entered_only rows, and planned_adjustments without modifying SQLite. Use this to audit "
+            "statement balance discrepancies or unlinked manual entries on an existing account; to validate an "
+            "unimported CSV or OFX statement file on disk before import, use validate_import_file instead. "
+            "Raises LookupError if account_id does not exist in the selected datafile."
+        ),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "required": ["account_id"],
             "properties": {
-                "datafile_slug": {"type": "string"},
-                "account_id": {"type": "integer", "minimum": 1},
-                "window_start": {"type": "string", "description": "ISO YYYY-MM-DD."},
-                "window_end": {"type": "string", "description": "ISO YYYY-MM-DD."},
-                "as_of_date": {"type": "string", "description": "ISO YYYY-MM-DD."},
-                "statement_opening_balance": {"type": "number"},
-                "target_cash_balance": {"type": "number"},
+                "datafile_slug": {
+                    "type": "string",
+                    "description": "Household datafile slug from list_datafiles; omit to preview against the active datafile.",
+                },
+                "account_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Target account ID from list_accounts to preview reconciliation for.",
+                },
+                "window_start": {
+                    "type": "string",
+                    "description": "Optional inclusive ISO YYYY-MM-DD statement period start date (defaults to day after last reconcile date).",
+                },
+                "window_end": {
+                    "type": "string",
+                    "description": "Optional inclusive ISO YYYY-MM-DD statement closing date (defaults to as_of_date or user_today).",
+                },
+                "as_of_date": {
+                    "type": "string",
+                    "description": "Optional ISO YYYY-MM-DD valuation cutoff date used when window_end is omitted.",
+                },
+                "statement_opening_balance": {
+                    "type": "number",
+                    "description": "Optional statement beginning cash balance in USD used to check prior_reconcile_drift.",
+                },
+                "target_cash_balance": {
+                    "type": "number",
+                    "description": "Optional statement ending cash balance in USD used to compute ending_balance_diff and adjustments.",
+                },
             },
         },
     },
     {
         "name": "run_built_in_report",
-        "description": "Run one of Ebenezer Money's built-in deterministic reports read-only.",
+        "title": "Run Deterministic Household Accounting or Tax Report",
+        "annotations": build_mcp_tool_annotations("Run Deterministic Household Accounting or Tax Report"),
+        "description": (
+            "Execute a built-in or user-installed deterministic report by report_id, returning summary totals, "
+            "subtotals, total_row_count, and up to limit detail rows (chart series omitted). Use this for "
+            "aggregated category spending, period cash flows, payee summaries, tax deductions/contributions, or "
+            "FIFO/LIFO/Average-Cost capital gains; for unaggregated register rows use query_transactions, and "
+            "for custom report plugin schemas use get_methodology_and_specs(topic='custom_reports'). Raises "
+            "ValueError listing all discovered report IDs if report_id is unknown."
+        ),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "required": ["report_id"],
             "properties": {
-                "datafile_slug": {"type": "string"},
-                "report_id": {"type": "string"},
-                "filters": {"type": "object"},
-                "limit": {"type": "integer", "minimum": 1, "maximum": 250, "default": 100},
+                "datafile_slug": {
+                    "type": "string",
+                    "description": "Household datafile slug from list_datafiles; omit to run against the active datafile.",
+                },
+                "report_id": {
+                    "type": "string",
+                    "description": (
+                        "Report ID to run: built-in options are 'spending_by_category', 'cash_flow_by_period', "
+                        "'payee_summary', 'tax_deductions_and_contributions', and 'capital_gains' (plus custom plugins)."
+                    ),
+                },
+                "filters": {
+                    "type": "object",
+                    "description": (
+                        "Optional report filter object (such as start_date, end_date, account_id, "
+                        "cost_basis_method 'fifo'|'lifo'|'avg_cost', or granularity 'monthly'|'quarterly'|'annual')."
+                    ),
+                },
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 250,
+                    "default": 100,
+                    "description": "Maximum detail rows returned in rows[] (1 to 250; summary totals and total_row_count stay exact).",
+                },
             },
         },
     },
     {
         "name": "get_user_input_bounds_and_tax_rules",
-        "description": "Inspect canonical profile input bounds, 2026 statutory tax rules, model portfolios, and optional 50-state tax defaults.",
+        "title": "Get Profile Input Bounds, Model Portfolios & 2026 Tax Rules",
+        "annotations": build_mcp_tool_annotations("Get Profile Input Bounds, Model Portfolios & 2026 Tax Rules"),
+        "description": (
+            "Return canonical user_input_bounds (min/max/enum constraints for every user_profile field), 2026 "
+            "OBBBA federal tax brackets/deductions/ACA/IRMAA/RMD thresholds, model_portfolios allocations, and "
+            "optional 50-state tax defaults. Use this to inspect valid field bounds and tax thresholds before "
+            "passing profile_updates to run_what_if_scenario or create_scenario_datafile; for narrative "
+            "specification docs on file formats or engine rules, use get_methodology_and_specs instead."
+        ),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "properties": {
-                "include_50_state_summary": {"type": "boolean", "default": False},
+                "include_50_state_summary": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Set true to attach state_tax_defaults_by_code (50 states plus DC) and retirement_exempt_income_tax_states.",
+                },
             },
         },
     },
     {
         "name": "search_financial_guides",
-        "description": "Search the 27 bundled plain-English financial guides by keyword, track, or exact slug.",
+        "title": "Search Bundled Plain-English Financial Education Guides",
+        "annotations": build_mcp_tool_annotations("Search Bundled Plain-English Financial Education Guides"),
+        "description": (
+            "Search or retrieve metadata for Ebenezer Money's 27 bundled plain-English financial guides, "
+            "returning count and matching guide entries (slug, title, track_id, track_title, reading_minutes, "
+            "summary, and ebenezer://guides/<slug> URI for full Markdown retrieval via resources/read). Use "
+            "this for household financial concepts such as Safe Withdrawal Rates, sequence-of-returns risk, "
+            "Roth conversions, ACA healthcare cliffs, TIPS ladders, and trend rules; for technical file-format "
+            "specs and software contracts, use get_methodology_and_specs instead."
+        ),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "properties": {
-                "query": {"type": "string"},
-                "track": {"type": "string"},
-                "slug": {"type": "string"},
+                "query": {
+                    "type": "string",
+                    "description": "Case-insensitive keyword or phrase matched against guide titles, summaries, headings, and search tags.",
+                },
+                "track": {
+                    "type": "string",
+                    "description": (
+                        "Optional case-insensitive track filter matching track_id or track_title "
+                        "('saving_and_compounding', 'safe_withdrawals_and_guardrails', "
+                        "'diversification_bonds_and_trend_rules', or 'taxes_roth_and_healthcare')."
+                    ),
+                },
+                "slug": {
+                    "type": "string",
+                    "description": "Exact guide slug (such as 'why-spreadsheets-fail-at-roth-conversions') for direct single-guide lookup.",
+                },
             },
         },
     },
     {
         "name": "get_methodology_and_specs",
-        "description": "Read concise specification excerpts and methodology contracts for imports, backups, custom reports, taxes, or portfolio trend rules.",
+        "title": "Get Import, Backup, Report, Tax & Trend Specification Docs",
+        "annotations": build_mcp_tool_annotations("Get Import, Backup, Report, Tax & Trend Specification Docs"),
+        "description": (
+            "Retrieve canonical technical specification excerpts and methodology contracts for CSV/TSV imports, "
+            "ebenezer_backup_v1 JSON backups, custom Python report plugins, 2026 dynamic-programming tax rules, "
+            "or Next-Day Open (t+1) portfolio trend rules. Use this for software schemas, file-format contracts, "
+            "and engine calculation details; for plain-English household financial education articles use "
+            "search_financial_guides, and for numeric user_profile min/max bounds use get_user_input_bounds_and_tax_rules."
+        ),
         "inputSchema": {
             "type": "object",
             "additionalProperties": False,
             "required": ["topic"],
             "properties": {
-                "topic": {"type": "string", "enum": list(_VALID_METHODOLOGY_TOPICS)},
+                "topic": {
+                    "type": "string",
+                    "enum": list(_VALID_METHODOLOGY_TOPICS),
+                    "description": "Specification topic to retrieve ('csv_import', 'backup_json', 'custom_reports', 'tax_methodology', or 'portfolio_trend_rules').",
+                },
             },
         },
     },

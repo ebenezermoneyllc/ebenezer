@@ -1,4 +1,4 @@
-"""Tests for loopback-only `POST /api/server/restart` and `POST /api/server/stop` controls."""
+"""Tests for `POST /api/server/restart` (loopback + authenticated remote) and loopback-only `POST /api/server/stop` controls."""
 
 from __future__ import annotations
 
@@ -147,20 +147,41 @@ def test_server_control_capabilities_and_security_guards(
         assert csrf_resp.status_code == 403
         assert calls == []
 
-        # Non-loopback proxy / remote authenticated session blocked (403) and marked disabled
+        # Non-loopback unauthenticated session blocked (401); authenticated session allows restart (202) but blocks stop/logs/mcp (403)
         monkeypatch.setenv("EBENEZER_TRUST_PROXY_HEADERS", "1")
+        assert client.post("/api/server/restart").status_code == 401
+        assert client.post("/api/server/stop").status_code == 401
+        assert calls == []
+
         token = issue_session_cookie_token()
         remote_headers = {"Cookie": f"{AUTH_SESSION_COOKIE_NAME}={token}"}
         net_remote = client.get("/api/network-access", headers=remote_headers)
         assert net_remote.status_code == 200
         ctrl_remote = net_remote.json()["server_control"]
         assert ctrl_remote["is_local_request"] is False
-        assert ctrl_remote["can_restart"] is False
+        assert ctrl_remote["can_restart"] is True
         assert ctrl_remote["can_stop"] is False
+        assert ctrl_remote["can_view_logs"] is False
+        assert ctrl_remote["diagnostic_log_path"] is None
+        assert ctrl_remote["mcp_setup"] is None
 
-        assert client.post("/api/server/restart", headers=remote_headers).status_code == 403
         assert client.post("/api/server/stop", headers=remote_headers).status_code == 403
+        assert client.get("/api/diagnostics/log", headers=remote_headers).status_code == 403
         assert calls == []
+
+        remote_csrf_restart = client.post(
+            "/api/server/restart",
+            headers={**remote_headers, "Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site"},
+        )
+        assert remote_csrf_restart.status_code == 403
+        assert calls == []
+
+        remote_restart_resp = client.post("/api/server/restart", headers=remote_headers)
+        assert remote_restart_resp.status_code == 202
+        assert remote_restart_resp.json()["accepted"] is True
+        assert remote_restart_resp.json()["action"] == "restart"
+        assert calls == ["restart"]
+        calls.clear()
 
         # Direct loopback succeeds (202 Accepted) and duplicate trigger returns 409 Conflict
         monkeypatch.delenv("EBENEZER_TRUST_PROXY_HEADERS", raising=False)

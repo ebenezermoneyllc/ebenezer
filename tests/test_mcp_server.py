@@ -440,11 +440,29 @@ def test_mcp_subprocess_stdio_framing_protocol_counts_and_errors(
     assert by_id[11]["result"] == {}
     assert by_id[18]["result"] == {}
 
-    # Exact 15 tools
+    # Exact 15 tools + TDQS Tier-A deterministic schema invariants (titles, annotations, 100% param descriptions)
     tools = by_id[12]["result"]["tools"]
     tool_names = [t["name"] for t in tools]
     assert len(tool_names) == 15
     assert set(tool_names) == set(EXPECTED_MCP_TOOLS)
+    for t_def in tools:
+        t_name = t_def["name"]
+        t_title = t_def.get("title")
+        assert isinstance(t_title, str) and t_title != t_name and len(t_title) > len(t_name), (
+            f"Tool {t_name} missing meaningful title > len(name): {t_title!r}"
+        )
+        ann = t_def.get("annotations")
+        assert isinstance(ann, dict) and ann.get("title") == t_title, f"Tool {t_name} missing annotations.title"
+        assert ann.get("destructiveHint") is False and ann.get("openWorldHint") is False
+        expected_ro = t_name != "create_scenario_datafile"
+        assert ann.get("readOnlyHint") is expected_ro, f"Tool {t_name} readOnlyHint mismatch"
+        assert ann.get("idempotentHint") is expected_ro, f"Tool {t_name} idempotentHint mismatch"
+        props = t_def["inputSchema"].get("properties") or {}
+        for p_key, p_schema in props.items():
+            p_desc = p_schema.get("description")
+            assert isinstance(p_desc, str) and len(p_desc.strip()) >= 12, (
+                f"Tool {t_name}.{p_key} missing substantive parameter description"
+            )
 
     # Exact 31 resources (4 core + 27 guides) + template + catalog
     resources = by_id[13]["result"]["resources"]

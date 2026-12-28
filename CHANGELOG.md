@@ -6,6 +6,15 @@ I record notable user-facing changes for each public Ebenezer Money release in t
 
 ---
 
+## v0.12.4 — Authenticated Remote Restart Server, MCP TDQS Tier-A Schemas, GHCR `:latest` MCP Snippets & Inline Fair Source Links
+
+* **Authenticated Remote `Restart Server` Over Tailscale & LAN (`ebenezer/server_control.py`, `ebenezer/static/js/eb_settings_network.js`, `tests/test_server_control.py`)**: Allows passcode-authenticated Tailscale and LAN sessions to trigger `POST /api/server/restart` on desktop/home-server (`python -m ebenezer`) installs (with a remote disconnect confirmation warning when `bind_mode` is set to `127.0.0.1`), while keeping `POST /api/server/stop`, diagnostic logs, and MCP host-path snippets strictly loopback-only (`127.0.0.1`).
+* **MCP Tool Annotations, 100% Parameter Descriptions & Sibling Disambiguation (`ebenezer/mcp/{schemas,tools_read,tools_simulate_and_clone,tools_import_assist}.py`, `tests/test_mcp_server.py`)**: Adds meaningful `title` fields, standard MCP safety `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), `100%` per-parameter `description` coverage (including canonical `bucket` enum values on `query_transactions`), and concise sibling-routing guidance across all 15 MCP tools while keeping the serialized `tools/list` JSON-RPC envelope well inside the `< 32 KB` budget.
+* **Standalone Docker MCP `:latest` Tag Alignment (`ebenezer/server_control.py`, `ebenezer/static/js/settings/settings_mcp_connect.js`, `scripts/static_site_pages.py`)**: Aligns standalone `docker run -i --rm` MCP snippets with `ghcr.io/ebenezermoneyllc/ebenezer:latest` (matching `docker-compose.yml`) so untagged `0.12.x` patch bumps never emit nonexistent GHCR SemVer tags.
+* **Inline `/fair-source/` Prose Links (`scripts/static_site_pages.py`, `README.md`, `tests/test_static_demo_build.py`)**: Links prose mentions of `"Fair Source"` on the homepage hero and license FAQ (`/`), comparison matrix (`/compare/`), all 27 financial guide footers (`/guides/<slug>/`), and `README.md` directly to `/fair-source/` without expanding the 14-link global footer.
+
+---
+
 ## v0.12.3 — Standalone `/fair-source/` Announcement Page (`FSL-1.1-ALv2`)
 
 * **Standalone Fair Source Announcement Page (`scripts/static_site_pages.py`, `scripts/build_static_demo.py`, `tests/test_static_demo_build.py`)**: Publishes `/fair-source/` explaining why Ebenezer Money LLC releases its local Python and SQLite personal finance register, portfolio backtester, and U.S. retirement tax simulator under verbatim Fair Source `FSL-1.1-ALv2` (converting each release automatically to Apache 2.0 after two years), wired into `/architecture/`, `/terms/`, `sitemap.xml`, and `llms.txt`.

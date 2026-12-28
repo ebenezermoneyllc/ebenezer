@@ -146,7 +146,7 @@ Ebenezer Money/
 │   ├── secrets_store.py            # Cross-platform SimpleFIN & local access passcode store (<data_dir>/secrets.json: 0o600 POSIX / Win32 DPAPI), credential scrubber & POSIX 0o700/0o600 permission helpers
 │   ├── logging_setup.py            # Windowless-safe 0o600 rotating Zero-PII diagnostic log (<data_dir>/logs/ebenezer.log, 2 MiB x 3 backups) & Uvicorn log_config builder
 │   ├── network_access.py           # 0o600 network_config.json, stdlib Tailscale/LAN IPv4 auto-detection, non-loopback HMAC-SHA256 passcode session middleware, sliding-window throttling & strict CSP
-│   ├── server_control.py           # Loopback-only POST /api/server/restart & /api/server/stop lifecycle controller, detached respawn helper & windowless startup error logger
+│   ├── server_control.py           # POST /api/server/restart (loopback + authenticated remote) & loopback-only /api/server/stop controller, detached respawn helper & windowless startup error logger
 │   ├── desktop.py                  # Native desktop launcher: single-instance OS lock (<data_dir>/ebenezer.lock + 0o600 runtime_instance.json), network_config.json bind resolution, live handoff, --mcp dispatch & free-port fallback
 │   ├── mcp/                        # Acyclic stdlib stdio MCP server (`protocol`, `schemas`, `tools_read`, `tools_simulate_and_clone`, `tools_import_assist`, `resources_and_prompts`, `server`)
 │   ├── models.py                   # Finite Pydantic v2 schemas & single-owner build_user_input_bounds_payload()

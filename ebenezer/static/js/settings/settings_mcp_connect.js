@@ -96,7 +96,7 @@
       const volSpec = String(mcpSetup?.docker_volume || "ebenezer_data:/data").trim() || "ebenezer_data:/data";
       const imageRef =
         String(mcpSetup?.docker_image || "").trim() ||
-        `ghcr.io/ebenezermoneyllc/ebenezer:${String(WC.state?.runtimeConfig?.app_version || "0.12.0")}`;
+        "ghcr.io/ebenezermoneyllc/ebenezer:latest";
       command = "docker";
       args = ["run", "-i", "--rm", "-v", volSpec, imageRef, "python", "-m", "ebenezer", "--mcp"];
     } else {
