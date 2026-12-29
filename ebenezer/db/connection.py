@@ -184,7 +184,35 @@ def validate_report_chart_type(raw_chart_type: Any) -> str:
     return clean
 
 
-DB_SCHEMA_MIGRATIONS: Tuple[Tuple[str, Callable[[sqlite3.Connection], None]], ...] = ()
+SS_CLAIMING_SWEEPS_DDL: str = """
+CREATE TABLE IF NOT EXISTS ss_claiming_sweeps (
+    optimization_goal TEXT NOT NULL CHECK (optimization_goal IN ('heirs', 'self', 'roth_bequest')),
+    status TEXT NOT NULL CHECK (status IN ('complete', 'partial')),
+    anchor_c1 INTEGER NOT NULL CHECK (anchor_c1 BETWEEN 62 AND 70),
+    anchor_c2 INTEGER DEFAULT NULL CHECK (anchor_c2 IS NULL OR (anchor_c2 BETWEEN 62 AND 70)),
+    has_partner INTEGER NOT NULL DEFAULT 1 CHECK (has_partner IN (0, 1)),
+    include_corner_scouts INTEGER NOT NULL DEFAULT 1 CHECK (include_corner_scouts IN (0, 1)),
+    dp_precision TEXT NOT NULL DEFAULT 'standard' CHECK (dp_precision IN ('standard', 'high')),
+    eligible_count INTEGER NOT NULL CHECK (eligible_count BETWEEN 1 AND 81),
+    completed_count INTEGER NOT NULL CHECK (completed_count BETWEEN 0 AND 81),
+    as_of_local_date TEXT NOT NULL,
+    computed_at TEXT NOT NULL,
+    source_state_revision INTEGER NOT NULL,
+    inputs_snapshot_json TEXT NOT NULL,
+    cells_json TEXT NOT NULL,
+    PRIMARY KEY (optimization_goal, status)
+)
+""".strip()
+
+
+def migrate_to_0_13_0(conn: sqlite3.Connection) -> None:
+    """v0.13.0 forward migration creating the `ss_claiming_sweeps` persistence table."""
+    conn.execute(SS_CLAIMING_SWEEPS_DDL)
+
+
+DB_SCHEMA_MIGRATIONS: Tuple[Tuple[str, Callable[[sqlite3.Connection], None]], ...] = (
+    ("0.13.0", migrate_to_0_13_0),
+)
 
 CASHFLOW_ENTRIES_VIEW_DDL: str = """
 CREATE VIEW IF NOT EXISTS v_cashflow_entries AS
@@ -294,90 +322,33 @@ def compute_raw_statement_fingerprint(
 
 
 def compute_legacy_raw_statement_fingerprints(
-    *,
-    account_id: int,
-    posted_date: str = "",
-    tx_type: str = "",
-    amount: float = 0.0,
-    payee: str = "",
-    external_id: Optional[str] = None,
-    ticker: str = "",
-    shares_delta: float = 0.0,
+    *, account_id: int, posted_date: str = "", tx_type: str = "", amount: float = 0.0,
+    payee: str = "", external_id: Optional[str] = None, ticker: str = "", shares_delta: float = 0.0,
 ) -> Tuple[str, str]:
-    """
-    Returns `(canonical_type_fp, preserved_raw_type_fp)` legacy `account_id`-scoped statement
-    fingerprints so pre-`MF-37` / pre-`MF-10` downloaded rows match across account remapping
-    and re-imports.
-    """
+    """Returns `(canonical_type_fp, preserved_raw_type_fp)` legacy `account_id`-scoped statement fingerprints."""
+    kw = dict(
+        account_id=int(account_id), posted_date=posted_date, tx_type=tx_type, amount=amount,
+        payee=payee, external_id=external_id, ticker=ticker, shares_delta=shares_delta, use_account_id=True,
+    )
     return (
-        compute_raw_statement_fingerprint(
-            account_id=int(account_id),
-            posted_date=posted_date,
-            tx_type=tx_type,
-            amount=amount,
-            payee=payee,
-            external_id=external_id,
-            ticker=ticker,
-            shares_delta=shares_delta,
-            use_account_id=True,
-            preserve_raw_tx_type=False,
-        ),
-        compute_raw_statement_fingerprint(
-            account_id=int(account_id),
-            posted_date=posted_date,
-            tx_type=tx_type,
-            amount=amount,
-            payee=payee,
-            external_id=external_id,
-            ticker=ticker,
-            shares_delta=shares_delta,
-            use_account_id=True,
-            preserve_raw_tx_type=True,
-        ),
+        compute_raw_statement_fingerprint(**kw, preserve_raw_tx_type=False),
+        compute_raw_statement_fingerprint(**kw, preserve_raw_tx_type=True),
     )
 
 
 def find_existing_statement_tx_in_conn(
-    conn: sqlite3.Connection,
-    *,
-    account_id: int,
-    raw_stmt_fp: str,
-    occ: int,
-    real_ext_id: Optional[str],
-    is_security: bool,
-    tx_type: str,
-    ticker: str,
-    shares_delta: float,
-    incoming_amt: float,
-    norm_date: str,
+    conn: sqlite3.Connection, *, account_id: int, raw_stmt_fp: str, occ: int,
+    real_ext_id: Optional[str], is_security: bool, tx_type: str, ticker: str,
+    shares_delta: float, incoming_amt: float, norm_date: str,
     alt_raw_stmt_fps: Optional[Sequence[str]] = None,
 ) -> Optional[sqlite3.Row]:
-    """
-    Locates an active (`reconcile_status != 'superseded'`) register row matching an incoming
-    statement entry even after user edits to `payee`, `amount`, `fee`, `posted_date`, `category`,
-    `splits`, or `transfer`, or after cross-DB backup `merge` account-ID remapping (`MF-37`):
-      1. Exact match on immutable `raw_statement_fingerprint` (checking both account-independent `0`
-         and legacy `account_id`-scoped fingerprints).
-      2. On `occ == 0` with a real statement `external_id`, matches active rows with the same
-         `external_id` and original `COALESCE(raw_statement_amount, amount)` (surviving bank
-         `<DTPOSTED>` shifts alongside user edits while keeping distinct-amount bank legs separate).
-    """
-    cand_raw_fps = [
-        fp_v
-        for fp_v in dict.fromkeys([raw_stmt_fp, *(alt_raw_stmt_fps or ())])
-        if fp_v
-    ]
+    """Locates an active register row matching an incoming statement entry across user edits or `merge` remapping."""
+    cand_raw_fps = [fp_v for fp_v in dict.fromkeys([raw_stmt_fp, *(alt_raw_stmt_fps or ())]) if fp_v]
     if cand_raw_fps:
         ph_raw = ",".join("?" for _ in cand_raw_fps)
         by_raw = conn.execute(
-            f"""
-            SELECT * FROM transactions
-            WHERE account_id = ?
-              AND raw_statement_fingerprint IN ({ph_raw})
-              AND COALESCE(reconcile_status, 'active') != 'superseded'
-            ORDER BY id ASC
-            LIMIT 1
-            """,
+            f"SELECT * FROM transactions WHERE account_id = ? AND raw_statement_fingerprint IN ({ph_raw}) "
+            "AND COALESCE(reconcile_status, 'active') != 'superseded' ORDER BY id ASC LIMIT 1",
             [int(account_id), *cand_raw_fps],
         ).fetchone()
         if by_raw is not None:
@@ -386,39 +357,20 @@ def find_existing_statement_tx_in_conn(
         return None
     if is_security:
         return conn.execute(
-            """
-            SELECT * FROM transactions
-            WHERE account_id = ?
-              AND tx_type = ?
-              AND UPPER(TRIM(COALESCE(ticker, ''))) = ?
-              AND ABS(shares_delta - ?) < 1e-6
-              AND ABS(COALESCE(raw_statement_amount, amount) - ?) < 0.005
-              AND COALESCE(reconcile_status, 'active') != 'superseded'
-              AND EB_LOWER(TRIM(COALESCE(external_id, ''))) = EB_LOWER(?)
-            ORDER BY CASE WHEN posted_date = ? THEN 0 ELSE 1 END, id ASC
-            LIMIT 1
-            """,
-            (
-                int(account_id),
-                tx_type,
-                ticker,
-                float(shares_delta),
-                float(incoming_amt),
-                real_ext_id,
-                norm_date,
-            ),
+            "SELECT * FROM transactions WHERE account_id = ? AND tx_type = ? "
+            "AND UPPER(TRIM(COALESCE(ticker, ''))) = ? AND ABS(shares_delta - ?) < 1e-6 "
+            "AND ABS(COALESCE(raw_statement_amount, amount) - ?) < 0.005 "
+            "AND COALESCE(reconcile_status, 'active') != 'superseded' "
+            "AND EB_LOWER(TRIM(COALESCE(external_id, ''))) = EB_LOWER(?) "
+            "ORDER BY CASE WHEN posted_date = ? THEN 0 ELSE 1 END, id ASC LIMIT 1",
+            (int(account_id), tx_type, ticker, float(shares_delta), float(incoming_amt), real_ext_id, norm_date),
         ).fetchone()
     return conn.execute(
-        """
-        SELECT * FROM transactions
-        WHERE account_id = ?
-          AND COALESCE(ticker, '') = ''
-          AND ABS(COALESCE(raw_statement_amount, amount) - ?) < 0.005
-          AND COALESCE(reconcile_status, 'active') != 'superseded'
-          AND EB_LOWER(TRIM(COALESCE(external_id, ''))) = EB_LOWER(?)
-        ORDER BY CASE WHEN posted_date = ? THEN 0 ELSE 1 END, id ASC
-        LIMIT 1
-        """,
+        "SELECT * FROM transactions WHERE account_id = ? AND COALESCE(ticker, '') = '' "
+        "AND ABS(COALESCE(raw_statement_amount, amount) - ?) < 0.005 "
+        "AND COALESCE(reconcile_status, 'active') != 'superseded' "
+        "AND EB_LOWER(TRIM(COALESCE(external_id, ''))) = EB_LOWER(?) "
+        "ORDER BY CASE WHEN posted_date = ? THEN 0 ELSE 1 END, id ASC LIMIT 1",
         (int(account_id), float(incoming_amt), real_ext_id, norm_date),
     ).fetchone()
 
@@ -873,14 +825,17 @@ def init_database(
     if resolved_path.exists() and resolved_path.stat().st_size > 0:
         has_system_state_row = False
         has_cashflow_view = False
+        has_ss_sweeps_tbl = False
         needs_cat_rebuild = False
         needs_sys_seed = False
         action = "noop"
         with get_db_connection(db_path=resolved_path, write=False) as rconn:
             has_cashflow_view = (
-                rconn.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type='view' AND name='v_cashflow_entries'"
-                ).fetchone()
+                rconn.execute("SELECT 1 FROM sqlite_master WHERE type='view' AND name='v_cashflow_entries'").fetchone()
+                is not None
+            )
+            has_ss_sweeps_tbl = (
+                rconn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ss_claiming_sweeps'").fetchone()
                 is not None
             )
             needs_cat_rebuild, needs_sys_seed = _needs_category_rules_upgrade_or_seed(rconn)
@@ -907,19 +862,22 @@ def init_database(
 
         if has_system_state_row:
             if action in ("noop", "patch_rollback") and not needs_cat_rebuild and not needs_sys_seed:
-                if not has_cashflow_view:
+                if not has_cashflow_view or not has_ss_sweeps_tbl:
                     with get_db_connection(db_path=resolved_path, write=True) as vconn:
-                        vconn.execute(CASHFLOW_ENTRIES_VIEW_DDL)
+                        if not has_ss_sweeps_tbl:
+                            vconn.execute(SS_CLAIMING_SWEEPS_DDL)
+                        if not has_cashflow_view:
+                            vconn.execute(CASHFLOW_ENTRIES_VIEW_DDL)
                 return
             with DB_WRITE_LOCK:
                 with get_db_connection(db_path=resolved_path, write=False) as check_conn:
-                    re_row = check_conn.execute(
-                        "SELECT app_version FROM system_state WHERE id = 1"
-                    ).fetchone()
+                    re_row = check_conn.execute("SELECT app_version FROM system_state WHERE id = 1").fetchone()
                     re_has_view = (
-                        check_conn.execute(
-                            "SELECT 1 FROM sqlite_master WHERE type='view' AND name='v_cashflow_entries'"
-                        ).fetchone()
+                        check_conn.execute("SELECT 1 FROM sqlite_master WHERE type='view' AND name='v_cashflow_entries'").fetchone()
+                        is not None
+                    )
+                    re_has_sweeps = (
+                        check_conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ss_claiming_sweeps'").fetchone()
                         is not None
                     )
                     re_cat_rebuild, re_sys_seed = _needs_category_rules_upgrade_or_seed(check_conn)
@@ -937,12 +895,16 @@ def init_database(
                             create_pre_migration_backup(resolved_path, clean_stored)
                         with get_db_connection(db_path=resolved_path, write=True) as uconn:
                             upgrade_legacy_category_rules_in_conn(uconn)
+                            if not re_has_sweeps:
+                                uconn.execute(SS_CLAIMING_SWEEPS_DDL)
                             if not re_has_view:
                                 uconn.execute(CASHFLOW_ENTRIES_VIEW_DDL)
-                    elif re_sys_seed or not re_has_view:
+                    elif re_sys_seed or not re_has_view or not re_has_sweeps:
                         with get_db_connection(db_path=resolved_path, write=True) as vconn:
                             if re_sys_seed:
                                 seed_canonical_categories_in_conn(vconn, system_only=True)
+                            if not re_has_sweeps:
+                                vconn.execute(SS_CLAIMING_SWEEPS_DDL)
                             if not re_has_view:
                                 vconn.execute(CASHFLOW_ENTRIES_VIEW_DDL)
                     return
@@ -1171,6 +1133,7 @@ def init_database(
                 sort_order INTEGER NOT NULL DEFAULT 100, version INTEGER NOT NULL DEFAULT 1,
                 updated_at TEXT NOT NULL DEFAULT (datetime('now'))
             );
+            {SS_CLAIMING_SWEEPS_DDL};
             {CASHFLOW_ENTRIES_VIEW_DDL};
             """
         )

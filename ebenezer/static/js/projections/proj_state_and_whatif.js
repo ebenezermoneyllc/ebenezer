@@ -113,6 +113,8 @@
   }
 
   function resetOverrides() {
+    P.cancelActiveSsSweepStream?.({ silent: true });
+    P.resetSsSweepUiState?.();
     S.PREVIEW_FETCH_SEQ += 1;
     S.PROJ_OVERRIDES = {
       retirement_return_basis: null,
@@ -391,7 +393,8 @@
         req.swr_target_pct = swrNum;
       }
     }
-    if (defs.isRetiredPlan) {
+    const dirty = S.WHAT_IF_DIRTY_KEYS instanceof Set ? S.WHAT_IF_DIRTY_KEYS : new Set();
+    if (defs.isRetiredPlan || dirty.has("ss_claim_age")) {
       const ss1Num = Math.round(Number(draft.ss_claim_age));
       if (!Number.isFinite(ss1Num) || ss1Num < ssMin || ss1Num > ssMax) {
         throw new Error(`Social Security start age must be between ${ssMin} and ${ssMax}.`);
@@ -399,18 +402,19 @@
       if (ss1Num !== Number(defs.ss_claim_age)) {
         req.ss_claim_age = ss1Num;
       }
-
-      if (defs.hasPartner) {
-        const ss2Num = Math.round(Number(draft.spouse_ss_claim_age));
-        if (!Number.isFinite(ss2Num) || ss2Num < ssMin || ss2Num > ssMax) {
-          throw new Error(
-            `Second person Social Security start age must be between ${ssMin} and ${ssMax}.`
-          );
-        }
-        if (ss2Num !== Number(defs.spouse_ss_claim_age)) {
-          req.spouse_ss_claim_age = ss2Num;
-        }
+    }
+    if (defs.hasPartner && (defs.isRetiredPlan || dirty.has("spouse_ss_claim_age"))) {
+      const ss2Num = Math.round(Number(draft.spouse_ss_claim_age));
+      if (!Number.isFinite(ss2Num) || ss2Num < ssMin || ss2Num > ssMax) {
+        throw new Error(
+          `Second person Social Security start age must be between ${ssMin} and ${ssMax}.`
+        );
       }
+      if (ss2Num !== Number(defs.spouse_ss_claim_age)) {
+        req.spouse_ss_claim_age = ss2Num;
+      }
+    }
+    if (defs.isRetiredPlan) {
 
       const endAgeNum = Math.round(Number(draft.plan_end_age));
       if (!Number.isFinite(endAgeNum) || endAgeNum < endMin || endAgeNum > endMax) {
@@ -678,11 +682,14 @@
           <div class="form-field${
             ssDisabled ? " is-mode-inactive" : ""
           }" id="whatif-ss-age-field-wrap">
-            <label for="whatif-ss-age">${
-              defs.hasPartner
-                ? `Social Security ages (${escapeHtml(owners.p1)} / ${escapeHtml(owners.p2)})`
-                : "Social Security start age (62–70)"
-            }</label>
+            <div class="field-label-row">
+              <label for="whatif-ss-age">${
+                defs.hasPartner
+                  ? `Social Security ages (${escapeHtml(owners.p1)} / ${escapeHtml(owners.p2)})`
+                  : "Social Security start age (62–70)"
+              }</label>
+              <button type="button" class="btn-link ss-sweep-jump-btn" data-action="open-ss-claiming-sweep">Open 62–70 Sweep ↓</button>
+            </div>
             ${ssPairHtml}
           </div>
           <div class="form-field${
@@ -920,10 +927,15 @@
       S.LAST_SAVED_PROFILE_SNAPSHOT.slug && S.LAST_SAVED_PROFILE_SNAPSHOT.slug !== nextSlug
     );
     if (slugChanged) {
+      P.cancelActiveSsSweepStream?.({ silent: true });
+      P.resetSsSweepUiState?.({ resetOpenState: true });
       S.WHAT_IF_DRAWER_OPEN = false;
       resetOverrides();
       S.LAST_SAVED_PROFILE_SNAPSHOT = { slug: nextSlug, ...saved };
       return;
+    }
+    if (resetDirtyForms && !S.SS_SWEEP_STREAMING) {
+      P.resetSsSweepUiState?.();
     }
     const nextRev = Number(payload?.system_state?.state_revision || WC.state.revision || 0);
     if (

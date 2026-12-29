@@ -51,8 +51,8 @@ from ebenezer.main import app
 
 def test_version_010_baseline_schema_wal_pragmas_and_migrations_constant(tmp_path: Path) -> None:
     assert ebenezer.__version__ == APP_VERSION
-    assert parse_semver(APP_VERSION) >= (0, 10, 0)
-    assert DB_SCHEMA_MIGRATIONS == ()
+    assert parse_semver(APP_VERSION) >= (0, 13, 0)
+    assert [ver for ver, _ in DB_SCHEMA_MIGRATIONS] == ["0.13.0"]
 
     db_path = tmp_path / "wal_schema.db"
     init_database(db_path=db_path)
@@ -75,6 +75,7 @@ def test_version_010_baseline_schema_wal_pragmas_and_migrations_constant(tmp_pat
             for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
         }
         assert "report_configs" in tables
+        assert "ss_claiming_sweeps" in tables
         assert "custom_report_configs" not in tables
         assert "custom_report_store" not in tables
 

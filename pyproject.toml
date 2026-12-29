@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ebenezer"
 dynamic = ["version"]
-description = "Local SQLite personal finance register, Financial Independence (FIRE), Safe Withdrawal Rate (SWR), portfolio backtester, and U.S. retirement tax planning & Roth conversion simulator."
+description = "Local SQLite personal finance register, Financial Independence (FIRE), Safe Withdrawal Rate (SWR), portfolio backtester, and U.S. retirement tax, Roth conversion & Social Security claiming simulator."
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "FSL-1.1-ALv2" }

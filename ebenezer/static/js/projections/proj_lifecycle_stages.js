@@ -1397,6 +1397,9 @@
                   s.recommended_pre_rmd_conversion
                 )}/yr</strong></p>
               </div>
+              <div class="chart-controls-inline stage-calc-toolbar">
+                <button type="button" class="btn btn-sm" data-action="open-ss-claiming-sweep">Open 62–70 Sweep ↓</button>
+              </div>
             </div>
             <div class="unfunded-empty-banner" role="status">
               <span>${escapeHtml(uncfgMsg)}</span>
@@ -1455,6 +1458,9 @@
         )}/yr</strong> · Modeled pre-RMD conversion${
           isNom ? " (Today's Real $)" : ""
         }: <strong>${fmtCurrency(s.recommended_pre_rmd_conversion)}/yr</strong></p>
+              </div>
+              <div class="chart-controls-inline stage-calc-toolbar">
+                <button type="button" class="btn btn-sm" data-action="open-ss-claiming-sweep">Open 62–70 Sweep ↓</button>
               </div>
             </div>
             <div tabindex="0" role="region" aria-label="Social Security claiming age comparison" class="table-wrapper">

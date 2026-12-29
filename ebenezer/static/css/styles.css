@@ -7090,3 +7090,314 @@ fieldset.profile-fieldset.settings-subcard > .button-row {
     padding: 1rem 0.95rem;
   }
 }
+
+/* ---------- Social Security Claiming Age Sweep Heatmap (62–70) ---------- */
+#whatif-ss-age-field-wrap > .field-label-row {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.ss-sweep-jump-btn {
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ss-sweep-summary-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-inline-start: auto;
+}
+
+.ss-sweep-subtitle {
+  font-size: 0.8125rem;
+  color: var(--eb-text-muted);
+}
+
+.ss-sweep-runtime-note {
+  margin: 0.25rem 0 0;
+}
+
+.ss-sweep-provenance-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--eb-border);
+  background: var(--eb-surface-muted);
+  color: var(--eb-text-main);
+  font-size: 0.8125rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.ss-sweep-provenance-banner.is-current {
+  background: var(--eb-green-soft);
+  border-color: var(--eb-green-border);
+  color: var(--eb-green);
+}
+
+.ss-sweep-provenance-banner.is-assumptions_changed {
+  background: var(--eb-amber-soft);
+  border-color: var(--eb-amber-border);
+  color: var(--eb-amber-text);
+}
+
+.ss-sweep-provenance-copy {
+  display: grid;
+  gap: 0.2rem;
+  min-inline-size: 0;
+  flex: 1 1 240px;
+}
+
+.ss-sweep-drift-list {
+  margin: 0.15rem 0 0;
+  padding-inline-start: 1.1rem;
+  display: grid;
+  gap: 0.12rem;
+  font-size: 0.78rem;
+}
+
+.ss-sweep-controls-bar {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--eb-border);
+  border-radius: var(--radius-control);
+  background: var(--eb-surface-muted);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.ss-sweep-anchors-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.6rem 0.85rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.ss-sweep-control-group {
+  display: grid;
+  gap: 0.2rem;
+  min-inline-size: 0;
+}
+
+.ss-sweep-control-group > label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--eb-text-muted);
+}
+
+.ss-sweep-control-group > select {
+  inline-size: auto;
+  min-inline-size: 6.25rem;
+  max-inline-size: 100%;
+}
+
+.ss-sweep-scouts-label {
+  margin-block: 1.25rem 0;
+  font-size: 0.8125rem;
+}
+
+.ss-sweep-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.ss-sweep-progress-wrap {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--eb-accent-border);
+  border-radius: var(--radius-control);
+  background: var(--eb-accent-soft);
+  min-inline-size: 0;
+}
+
+.ss-sweep-progress-text {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--eb-accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.ss-sweep-table-wrapper {
+  max-block-size: none;
+}
+
+.ss-sweep-heatmap-table th,
+.ss-sweep-heatmap-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+.ss-sweep-heatmap-table .ss-sweep-col-head {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.ss-sweep-heatmap-table .ss-sweep-row-head {
+  white-space: nowrap;
+}
+
+.ss-sweep-heatmap-table td.ss-sweep-td {
+  padding: 0.22rem;
+  vertical-align: stretch;
+}
+
+.ss-sweep-cell-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.16rem;
+  inline-size: 100%;
+  min-inline-size: 5.5rem;
+  min-block-size: 2.85rem;
+  padding: 0.28rem 0.36rem;
+  border-radius: 6px;
+  border: 1px solid var(--eb-border);
+  background: var(--eb-surface);
+  color: var(--eb-text-main);
+  font: inherit;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  text-align: center;
+}
+
+.ss-sweep-cell-btn:hover:not(:disabled) {
+  border-color: var(--eb-accent);
+}
+
+.ss-sweep-cell-btn:focus-visible {
+  outline: 2px solid var(--eb-accent);
+  outline-offset: 1px;
+}
+
+.ss-sweep-cell-btn:disabled {
+  cursor: default;
+  color: var(--eb-text-muted);
+}
+
+.ss-sweep-cell-btn.is-anchor {
+  border-color: var(--eb-accent);
+  border-width: 2px;
+}
+
+.ss-sweep-cell-btn.is-best {
+  border-color: var(--eb-green);
+  border-width: 2px;
+}
+
+.ss-sweep-cell-btn.is-selected {
+  box-shadow: 0 0 0 2px var(--eb-accent-text);
+}
+
+.ss-sweep-cell-btn.is-solving {
+  border-style: dashed;
+  border-color: var(--eb-accent-border);
+  background: var(--eb-accent-soft);
+  color: var(--eb-accent-text);
+}
+
+.ss-sweep-cell-val {
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.ss-sweep-cell-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.15rem;
+}
+
+.ss-sweep-cell-tag {
+  display: inline-block;
+  padding: 0.04rem 0.32rem;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  background: var(--eb-surface);
+  border: 1px solid var(--eb-border);
+  color: var(--eb-text-muted);
+}
+
+.ss-sweep-cell-tag.is-starting {
+  background: var(--eb-accent-soft);
+  border-color: var(--eb-accent-border);
+  color: var(--eb-accent-text);
+}
+
+.ss-sweep-cell-tag.is-highest {
+  background: var(--eb-green-soft);
+  border-color: var(--eb-green-border);
+  color: var(--eb-green);
+}
+
+.ss-sweep-cell-tag.is-shortfall {
+  background: var(--eb-red-soft);
+  border-color: var(--eb-red-border);
+  color: var(--eb-red-text);
+}
+
+.ss-sweep-cell-locked {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 5.5rem;
+  min-block-size: 2.85rem;
+  padding: 0.25rem;
+  border-radius: 6px;
+  border: 1px dashed var(--eb-border);
+  background: var(--eb-surface-muted);
+}
+
+.ss-sweep-inspection-strip {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--eb-accent-border);
+  border-radius: var(--radius-control);
+  background: var(--eb-surface-muted);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.ss-sweep-inspect-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.75rem;
+  min-inline-size: 0;
+}
+
+.ss-sweep-inspect-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 0.5rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+@media (max-width: 720px) {
+  .ss-sweep-scouts-label {
+    margin-block: 0.15rem 0;
+  }
+}

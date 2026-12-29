@@ -4,7 +4,7 @@ I built Ebenezer Money because I got tired of choosing between cloud finance sub
 
 It is a free, local-first personal finance register, Financial Independence (`FIRE`) planner, portfolio backtester, and U.S. retirement tax planning & tax calculator simulator written in Python and SQLite. Everything runs privately on hardware you own (`macOS`, `Windows`, `Linux`, or Docker — with optional remote access over Tailscale or home Wi-Fi) under the [Fair Source](https://ebenezermoney.com/fair-source/) [`FSL-1.1-ALv2`](LICENSE) license (converting each release to Apache 2.0 after two years) with no subscriptions and no cloud accounts.
 
-* **Release status & scope:** Public Beta (`v0.12.6`) · U.S. federal and 50-state (+ D.C.) tax rules in U.S. dollars (`USD`)
+* **Release status & scope:** Public Beta (`v0.13.0`) · U.S. federal and 50-state (+ D.C.) tax rules in U.S. dollars (`USD`)
 * **Verification:** `2,400+` automated tests — more lines of test code than app code, `90%+` overall and `95%+` tax & Bellman DP code test coverage
 * **Website & live interactive demo (no signup, 6 sample households):** https://ebenezermoney.com/ · https://ebenezermoney.com/demo/
 * **27 plain-English financial guides & architecture notes:** https://ebenezermoney.com/guides/ · https://ebenezermoney.com/architecture/
@@ -26,6 +26,8 @@ Your checking, savings, credit card, loan, HSA, taxable brokerage, Traditional I
 From that same register, the app tracks actual Time-Weighted Return (`TWR`) and Personal Return (`XIRR`) across deposits and withdrawals, backtests Buy & Hold sleeves against Next-Day Open (`t + 1`) `MA` (50/200-Day Moving Average), `SMA` (Single Moving Average), and `MMA` (Multi-Moving Average) trend rules, and serves five built-in accounting and Capital Gains reports (`FIFO`, Specific-ID `LIFO` simulation, and `Average Cost`).
 
 Because the retirement planner reads straight from your register, you never re-type account totals into a browser form. It runs Financial Independence (`FIRE`) / Time-to-FI Monte Carlo projection cones, Safe Withdrawal Rate (`SWR`) tables, and a Two-Stage Bellman dynamic programming Roth conversion solver covering OBBBA federal and 50-state brackets, the $6,000 Senior Bonus, Schedule A SALT caps, pre-65 ACA healthcare cliffs, two-year Medicare IRMAA lookbacks, SECURE 2.0 RMDs, Rule 72(t) SEPP schedules, and 10-year Inherited IRAs.
+
+For Social Security timing, a Two-Person `9 × 9` Social Security Claiming Sweep (`Ages 62–70`) evaluates all `81` couple claiming-age pairs (or `9` single-filer ages) by re-solving backward Bellman dynamic programming Roth conversions at every pair instead of scoring benefits in isolation. It accounts for `100%` gross Social Security inclusion in pre-65 ACA `400%` FPL Modified Adjusted Gross Income, two-year Medicare IRMAA lookbacks, 50-state taxes, `50%` spousal top-ups (`0%` delayed credits past `67`), and compressed `Single` survivor brackets, streaming live center-outward progress with stop/resume SQLite checkpoints and `"Data as of YYYY-MM-DD"` plan-change tracking.
 
 ---
 
@@ -102,7 +104,7 @@ py -3 -m venv .venv
 
 ### Option C: Docker Compose (Home Server, NAS, Portainer, Linux, macOS, Windows)
 
-Pre-built multi-architecture (`linux/amd64` and `linux/arm64`) images publish to `ghcr.io/ebenezermoneyllc/ebenezer:latest` (plus `:0.12.0` and `:0.12`), so you can start from a cloned repository or paste [`docker-compose.yml`](docker-compose.yml) straight into Portainer, Dockge, Unraid, Synology, or any empty folder (`compose.yaml`) without running `git clone`:
+Pre-built multi-architecture (`linux/amd64` and `linux/arm64`) images publish to `ghcr.io/ebenezermoneyllc/ebenezer:latest` (plus `:0.13.0` and `:0.13`), so you can start from a cloned repository or paste [`docker-compose.yml`](docker-compose.yml) straight into Portainer, Dockge, Unraid, Synology, or any empty folder (`compose.yaml`) without running `git clone`:
 
 ```bash
 # If you have not cloned the repo, download compose.yaml into any empty folder first:
@@ -197,7 +199,7 @@ If you clone or fork the repository to customize reports, bank CSV profiles, or 
 .venv/bin/python scripts/run_affected_tests.py --release
 ```
 
-Ebenezer Money is in **Public Beta (`v0.12.6`)** — please double-check numbers before acting on them, and if you spot a bank CSV/OFX edge case or a tax rule discrepancy, open a GitHub Issue with a sample or IRS/state citation (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
+Ebenezer Money is in **Public Beta (`v0.13.0`)** — please double-check numbers before acting on them, and if you spot a bank CSV/OFX edge case or a tax rule discrepancy, open a GitHub Issue with a sample or IRS/state citation (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
 
 ---
 

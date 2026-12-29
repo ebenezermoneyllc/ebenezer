@@ -328,6 +328,9 @@
     const retSpendOpt = Number(sum.retiree_spendable_optimal);
     const retSpendNaive = Number(sum.retiree_spendable_naive);
     const retSpendDelta = Number(sum.retiree_spendable_delta);
+    const lifeSpendOpt = Number(sum.lifetime_spend_optimal || 0);
+    const lifeSpendNaive = Number(sum.lifetime_spend_naive || 0);
+    const lifeSpendDelta = Number(sum.lifetime_spend_delta || 0);
     const retEffTaxPct = Number(sum.retiree_eff_tax_rate_pct || 0);
     const activeGoalKey = String(sum.optimization_goal || "heirs");
     const goalSubtitleLabel =
@@ -456,6 +459,9 @@
                 <p style="margin:0.35rem 0 0;">
                   <strong>Ending After-Tax Wealth to Heirs:</strong> Subtracts the progressive 10-year SECURE 2.0 federal heir tax schedule starting at your configured heir tax rate (net of IRC §691(c) estate-tax relief where applicable) from remaining <code>Traditional + Beneficiary Traditional</code> balances, values <code>Taxable + Cash</code> at <code>1.0×</code> under the IRC §1014 death cost-basis step-up, and applies 10-year tax-free Roth growth to <code>Roth + HSA + Beneficiary Roth</code>.
                 </p>
+                <p style="margin:0.35rem 0 0;">
+                  <strong>Cumulative Retirement Spending:</strong> Sums annual realized retirement-phase spending across your horizon (Today's Real $ sums equal purchasing-power dollars across years) so you can add it directly to either ending valuation above—matching the <strong>Lifetime Spending + Ending Value</strong> score in the Social Security Claiming Age Sweep.
+                </p>
               </div>
             </div>
             <p class="field-hint">Side-by-side simulation across identical spending targets, big purchases, and market return paths · Modeled objective: <strong>${escapeHtml(
@@ -490,6 +496,12 @@
       sum.naive_annual_spend_median
     )} / ${fmtCurrency(sum.naive_annual_spend_max)}</td>
                 ${formatAdvCell(Number(sum.annual_spend_median_delta), false)}
+              </tr>
+              <tr>
+                <th scope="row">Cumulative Retirement Spending</th>
+                <td class="num-col"><strong>${fmtCurrency(lifeSpendOpt)}</strong></td>
+                <td class="num-col">${fmtCurrency(lifeSpendNaive)}</td>
+                ${formatAdvCell(lifeSpendDelta, false)}
               </tr>
               <tr>
                 <th scope="row">Annual Income From Investments <span class="field-hint">(Min / Med / Max)</span></th>
@@ -1594,6 +1606,10 @@
       </details>
     `;
 
+    const ssSweepAccordionHtml =
+      typeof P.renderSsSweepAccordionHtml === "function"
+        ? P.renderSsSweepAccordionHtml(dec, view, state)
+        : "";
     const beneficiaryAccordionHtml = renderBeneficiaryScheduleAccordionHtml(view, ctx);
 
     return renderWidgetCard({
@@ -1608,6 +1624,7 @@
         ${sorrCalloutHtml}
         ${mosaicHtml}
         ${renderScorecardTableHtml(view)}
+        ${ssSweepAccordionHtml}
         ${beneficiaryAccordionHtml}
         ${yearScheduleAccordionHtml}
         ${renderTaxAssumptionsPanel(state.tax_assumptions || dec.tax_assumptions, pa)}

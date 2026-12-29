@@ -37,6 +37,7 @@ from fastapi.templating import Jinja2Templates
 
 from ebenezer.api_profile_and_rules import register_profile_and_rules_routes
 from ebenezer.api_reports import register_reports_routes
+from ebenezer.api_ss_sweep import register_ss_sweep_routes
 from ebenezer.network_access import (
     AUTH_UNLOCK_MAX_BODY_BYTES,
     NonLoopbackAuthMiddleware,
@@ -670,7 +671,9 @@ class _SSESafeGZipMiddleware:
     async def __call__(self, scope: Dict[str, Any], receive: Any, send: Any) -> None:
         if scope.get("type") == "http":
             path = str(scope.get("path") or "")
-            if path == "/api/events/stream" or path.startswith("/api/events/stream/"):
+            if path in ("/api/events/stream", "/api/projections/ss-sweep/stream") or path.startswith(
+                ("/api/events/stream/", "/api/projections/ss-sweep/stream/")
+            ):
                 await self._raw_app(scope, receive, send)
                 return
             for header_name, header_val in scope.get("headers") or ():
@@ -963,6 +966,8 @@ def _attach_response_security_headers(request: Request, response: Response) -> R
         if req_path.startswith("/static/vendor/"):
             response.headers.setdefault("Cache-Control", "public, max-age=604800")
         elif req_path.startswith("/static/"):
+            response.headers.setdefault("Cache-Control", "no-cache")
+        elif req_path in ("/api/events/stream", "/api/projections/ss-sweep/stream"):
             response.headers.setdefault("Cache-Control", "no-cache")
         elif req_path == "/api" or req_path.startswith("/api/"):
             response.headers.setdefault("Cache-Control", "no-store")
@@ -1379,6 +1384,7 @@ def api_get_dashboard(
 
 register_profile_and_rules_routes(app, runtime_ns=sys.modules[__name__])
 register_reports_routes(app, runtime_ns=sys.modules[__name__])
+register_ss_sweep_routes(app, runtime_ns=sys.modules[__name__])
 register_exports_and_imports_routes(app, runtime_ns=sys.modules[__name__])
 
 

@@ -17,6 +17,7 @@ All domain implementations live in the acyclic `ebenezer.db.*` submodules:
   - `ebenezer.db.backup_validators`
   - `ebenezer.db.backup_io`
   - `ebenezer.db.reports_repository`
+  - `ebenezer.db.ss_sweep_repository`
 """
 
 import logging
@@ -82,6 +83,9 @@ from ebenezer.db.reconcile_and_capex import (
 from ebenezer.db.reports_repository import (
     delete_report_config, get_report_config, list_report_configs, upsert_report_config,
 )
+from ebenezer.db.ss_sweep_repository import (
+    delete_ss_sweep_record, get_saved_ss_sweeps, upsert_ss_sweep_record,
+)
 from ebenezer.db.statement_import_matching import import_statement_transaction
 from ebenezer.db.transactions import (
     VALID_TX_SORT_COLUMNS, VALID_TX_SORT_DIRS,
@@ -111,12 +115,12 @@ __all__ = [
     "create_quick_start_accounts_batch", "create_saved_strategy", "create_transaction",
     "default_spend_tier_for_category", "delete_account", "delete_capex_item",
     "delete_category_rule", "delete_payee_rule", "delete_portfolio",
-    "delete_report_config", "delete_saved_strategy", "delete_transaction",
+    "delete_report_config", "delete_saved_strategy", "delete_ss_sweep_record", "delete_transaction",
     "export_backup_dict", "format_category_display_label", "get_account_csv_mapping",
     "get_active_user_timezone", "get_db_connection", "get_default_db_path",
     "get_external_source_flags", "get_latest_and_prev_ticker_prices",
     "get_market_strip_quotes", "get_portfolio", "get_report_config",
-    "get_system_state", "get_user_profile",
+    "get_saved_ss_sweeps", "get_system_state", "get_user_profile",
     "import_backup_dict", "import_statement_transaction",
     "infer_standard_expense_category_and_tier", "init_database", "list_accounts",
     "list_capex_items", "list_category_rules",
@@ -137,7 +141,7 @@ __all__ = [
     "update_account", "update_capex_item", "update_category_rule", "update_payee_rule",
     "update_polling_timestamp", "update_portfolio", "update_transaction",
     "update_user_profile", "upsert_archive_spot_prices_in_conn", "upsert_category_rule",
-    "upsert_payee_rule", "upsert_report_config",
+    "upsert_payee_rule", "upsert_report_config", "upsert_ss_sweep_record",
     "utc_now_iso", "validate_backup_account_row",
     "validate_backup_capex_row", "validate_backup_category_rule_row",
     "validate_backup_iso_date_field", "validate_backup_payee_rule_row",

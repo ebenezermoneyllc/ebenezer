@@ -71,7 +71,7 @@ graph TD
    - [`ebenezer/finance/lifecycle.py`](../../../ebenezer/finance/lifecycle.py) auto-detects the plan's age-free stage (**Accumulation**, **Pre-Retirement Transition**, **Early Retirement**, **Medicare & Conversion Window**, **Required Distribution Phase**) with optional `stage_override` (`0..5`).
    - `APP_TABS` exposes 7 tabs (`Overview | Accounts | Portfolios | Projections | Reports | Guides | Settings`): `CANONICAL_WIDGET_ROSTER` in [`ebenezer/config.py`](../../../ebenezer/config.py) maps 9 canonical widgets across `Overview`, `Accounts`, `Portfolios`, `Projections`, and `Settings`; `Reports` (`ebenezer/reports/`, `ebenezer/api_reports.py`, `tab_reports.js`) renders the 5 declarative built-in reports (`spending_by_category`, `cash_flow_by_period`, `payee_summary`, `tax_deductions_and_contributions` reading pure-SQLite view `v_cashflow_entries` via [`ebenezer/reports/builtin/cashflow_query.py`](../../../ebenezer/reports/builtin/cashflow_query.py), and [`ebenezer/reports/builtin/capital_gains.py`](../../../ebenezer/reports/builtin/capital_gains.py)) with `viz_config.py`-validated charts, CSV export, saved presets (`report_configs`), and 1-click hide/restore; and `Guides` (`GET /api/guides`, `GET /api/guides/{slug}`) serves curated financial guides from [`ebenezer/guides_loader.py`](../../../ebenezer/guides_loader.py).
 6. **Multi-User SQLite WAL & Optimistic Concurrency (Decision 15)**:
-   - [`ebenezer/db/connection.py`](../../../ebenezer/db/connection.py) defines the clean `0.10.0` public baseline DDL (including `accounts.is_deductible_mortgage`, `14` `user_profile` tax, relocation, Schedule A, and asset-location columns, `report_configs`, and pure-SQLite view `v_cashflow_entries`, with `DB_SCHEMA_MIGRATIONS = ()` at launch and the atomic `.bak.<stored_version>` pre-migration snapshot runner preserved for post-launch releases) across `12` backup-exported user tables (`system_state`, `user_profile`, `portfolios`, `accounts`, `transactions`, `transaction_splits`, `capex_items`, `portfolio_sleeves`, `saved_strategies`, `category_rules`, `payee_rules`, `report_configs`) and `market_prices` (paired with `market_ticker_backfill_status` and isolated 7-day rolling `intraday_quotes` + `intraday_session_bars`).
+   - [`ebenezer/db/connection.py`](../../../ebenezer/db/connection.py) defines the `0.10.0+` baseline DDL (including `accounts.is_deductible_mortgage`, `14` `user_profile` tax, relocation, Schedule A, and asset-location columns, `report_configs`, pure-SQLite view `v_cashflow_entries`, and `0.13.0` forward migration `ss_claiming_sweeps` with automatic `.bak.<stored_version>` pre-migration snapshots) across `12` backup-exported user tables (`system_state`, `user_profile`, `portfolios`, `accounts`, `transactions`, `transaction_splits`, `capex_items`, `portfolio_sleeves`, `saved_strategies`, `category_rules`, `payee_rules`, `report_configs`), derived `ss_claiming_sweeps` (`complete` and resumable `partial` Social Security claiming sweep checkpoints, excluded from `ebenezer_backup_v1`), and `market_prices` (paired with `market_ticker_backfill_status` and isolated 7-day rolling `intraday_quotes` + `intraday_session_bars`).
    - Write transactions hold `DB_WRITE_LOCK`, execute atomic row-level SQL, enforce `expected_version` (`ConflictError` -> `HTTP 409 Conflict`), and bump `system_state.state_revision` for live cross-device sync (`GET /api/state/revision`, `GET /api/events/stream`), while `GET /api/dashboard` supports stateless in-memory query overrides (`optimization_goal`, `retirement_return_basis`, `return_haircut`).
 7. **Acyclic Read-Only Stdio MCP Server (`ebenezer/mcp/*`, `docs/MCP_SERVER_SPEC.md`)**:
    - `python -m ebenezer --mcp` (with optional `--mcp-redact-details`) exposes `15` tools, `31` resources, and `7` prompts over newline-delimited stdout JSON-RPC 2.0 (auto-accepting newline or `Content-Length:` stdin framing, `< 32 KB` response ceiling) using strictly Python stdlib dependencies (`0` new PyPI packages).
@@ -123,10 +123,10 @@ Ebenezer Money/
 │   ├── canonical_import.py         # Frozen CanonicalStatementBatch / CanonicalRegisterDraft / CanonicalSplitDraft contract
 │   ├── csv_profiles.py             # Header-fingerprinted CSV profiles (Fidelity, Schwab, Vanguard, Citi, BofA & generic_csv)
 │   ├── reports/                    # Declarative Python reports framework (`contract.py`, `registry.py`, `builtin/{cashflow_query,spending_by_category,cash_flow_by_period,payee_summary,tax_deductions_and_contributions,capital_gains}.py`)
-│   ├── database.py                 # Thin backward-compatible public re-export facade (<= 250 lines) for ebenezer/db/*
-│   ├── db/                         # Acyclic 15-submodule SQLite WAL repository package (EB_LOWER via text_keys.normalize_text_key)
+│   ├── database.py                 # Thin backward-compatible public re-export facade (<= 200 lines) for ebenezer/db/*
+│   ├── db/                         # Acyclic 16-submodule SQLite WAL repository package (EB_LOWER via text_keys.normalize_text_key)
 │   │   ├── __init__.py             # Docstring-only package marker
-│   │   ├── connection.py           # Clean 0.10.0 DDL (DB_SCHEMA_MIGRATIONS = ()), DB_WRITE_LOCK, EB_LOWER, active user_timezone & system_state
+│   │   ├── connection.py           # 0.10.0+ DDL (DB_SCHEMA_MIGRATIONS 0.13.0), DB_WRITE_LOCK, EB_LOWER, active user_timezone & system_state
 │   │   ├── categories_and_payees.py # Category normalization, SQL register bucket clauses, category_rules & payee_rules
 │   │   ├── profile_and_quotes.py   # Profile validators, user_profile CRUD, market strip & EOD quote lookups
 │   │   ├── accounts_and_portfolios.py # Accounts, Average Cost ledgers, portfolios, portfolio_sleeves & saved_strategies
@@ -140,7 +140,8 @@ Ebenezer Money/
 │   │   ├── backup_validators.py    # Row-level backup validators & build_backup_canonical_batch
 │   │   ├── backup_io.py            # Lossless ebenezer_backup_v1 export/merge/import & archive spot-price helper
 │   │   ├── cashflow_telemetry.py   # Overview Sankey, 4-state cash-flow bootstrap, checking cushion & debt telemetry
-│   │   └── reports_repository.py   # report_configs CRUD (saved presets & hidden visibility) & optimistic locking
+│   │   ├── reports_repository.py   # report_configs CRUD (saved presets & hidden visibility) & optimistic locking
+│   │   └── ss_sweep_repository.py  # ss_claiming_sweeps CRUD (complete & resumable partial claiming-age sweep checkpoints)
 │   ├── datafile_manager.py         # Multi-datafile SQLite registry (files/<slug>.db), validated .db import, atomic copy/reset & shifted demo loader
 │   ├── progress_tracker.py         # Thread-safe in-memory operation progress tracker for GET /api/progress
 │   ├── secrets_store.py            # Cross-platform SimpleFIN & local access passcode store (<data_dir>/secrets.json: 0o600 POSIX / Win32 DPAPI), credential scrubber & POSIX 0o700/0o600 permission helpers
@@ -168,6 +169,7 @@ Ebenezer Money/
 │   ├── api_profile_and_rules.py    # Profile, categories, payee-rules, datafiles, snapshots & What-If FastAPI routes
 │   ├── api_exports_and_imports.py  # CSV export, sample scenario, backup/archive & statement/SimpleFIN import routes
 │   ├── api_reports.py              # Reports catalog, run, CSV export, presets & hide/unhide routes
+│   ├── api_ss_sweep.py             # Social Security claiming-age sweep GET, SSE stream, cancel & delete routes
 │   ├── main.py                     # FastAPI app, security headers, viz-config, portfolios, backtest, sankey, guides & CRUD routes
 │   ├── data/                       # pre2000_tb3ms_yields.json, sp500_historical_top10_constituents.json, strategies.json,
 │   │                               # ticker_metadata.json, guides/*, legal/*.md, and samples/*.json (6 Stage 1–5 scenarios)
@@ -178,7 +180,7 @@ Ebenezer Money/
 │   │   ├── dp_common.py / dp_stage1_tensor.py / dp_beneficiary_window.py / dp_backward_optimizer.py
 │   │   ├── stochastic_tax_engine.py / decumulation_cone_engine.py / time_to_fi_engine.py / sor_engine.py / swr_matrix_sweep.py
 │   │   ├── historical_data.py / historical_swr.py / decumulation_sweeps.py / decumulation_cache.py / decumulation_verifier.py
-│   │   ├── lifecycle_orchestrator.py / decumulation.py / lifecycle.py
+│   │   ├── lifecycle_orchestrator.py / decumulation.py / lifecycle.py / ss_claiming_sweep.py
 │   │   └── actual_returns_engine.py / wash_sale_engine.py / corporate_action_guard.py / allocation_drift.py / portfolio_comparison.py / portfolio_engine.py
 │   ├── templates/index.html        # 7-tab UI shell & native <dialog> modals
 │   └── static/

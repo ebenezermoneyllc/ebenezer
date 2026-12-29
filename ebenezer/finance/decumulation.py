@@ -17,70 +17,37 @@ from ebenezer.db.accounts_and_portfolios import list_accounts
 from ebenezer.finance.date_utils import user_today
 
 from ebenezer.config import (
-    CALC_DEFAULT_CHANGE_CAP_LOWER,
-    CALC_DEFAULT_CHANGE_CAP_UPPER,
-    CALC_DEFAULT_INFLATION_RATE,
-    CALC_DEFAULT_SWR_ADJUSTMENT,
-    CALC_DEFAULT_WITHDRAWAL_FLOOR,
-    DEFAULT_ASSET_LOCATION_MODE,
-    DEFAULT_DO_CONVERSIONS,
-    DEFAULT_EXTEND_SALT_CAP,
-    DEFAULT_FUTURE_STATE,
-    DEFAULT_INFLATION_RATE,
-    DEFAULT_ITEMIZED_DEDUCTION_MODE,
-    DEFAULT_LOCAL_TAX_RATE_PCT,
-    DEFAULT_MC_RUNS,
-    DEFAULT_MC_SEED,
-    DEFAULT_OPTIMIZATION_GOAL,
-    DEFAULT_SWR_TARGET_PCT,
-    DecumulationKeys,
-    OPTIMIZATION_GOAL_HEIRS,
-    PROFILE_MIN_RETIREMENT_AGE,
-    RETIREMENT_PLANNING_MODE_FIXED_BOTH,
-    RETIREMENT_PLANNING_MODE_SOLVE_AGE,
-    RETIREMENT_PLANNING_MODE_SOLVE_SPEND,
-    RETIREMENT_SPEND_MODE_PLANNED_BUDGET,
-    SURVIVAL_FLOOR_DOLLARS,
+    CALC_DEFAULT_CHANGE_CAP_LOWER, CALC_DEFAULT_CHANGE_CAP_UPPER, CALC_DEFAULT_INFLATION_RATE,
+    CALC_DEFAULT_SWR_ADJUSTMENT, CALC_DEFAULT_WITHDRAWAL_FLOOR, DEFAULT_ASSET_LOCATION_MODE,
+    DEFAULT_DO_CONVERSIONS, DEFAULT_EXTEND_SALT_CAP, DEFAULT_FUTURE_STATE, DEFAULT_INFLATION_RATE,
+    DEFAULT_ITEMIZED_DEDUCTION_MODE, DEFAULT_LOCAL_TAX_RATE_PCT, DEFAULT_MC_RUNS, DEFAULT_MC_SEED,
+    DEFAULT_OPTIMIZATION_GOAL, DEFAULT_SWR_TARGET_PCT, DecumulationKeys, OPTIMIZATION_GOAL_HEIRS,
+    PROFILE_MIN_RETIREMENT_AGE, RETIREMENT_PLANNING_MODE_FIXED_BOTH,
+    RETIREMENT_PLANNING_MODE_SOLVE_AGE, RETIREMENT_PLANNING_MODE_SOLVE_SPEND,
+    RETIREMENT_SPEND_MODE_PLANNED_BUDGET, SURVIVAL_FLOOR_DOLLARS,
 )
 from ebenezer.finance.asset_location import normalize_asset_location_mode
 from ebenezer.finance.decumulation_models import (
-    AnnualTrajectoryRow,
-    evaluate_household_ss_and_pension_at_age,
-    normalize_optimization_goal,
-    normalize_retirement_planning_mode,
-    normalize_retirement_spend_mode,
-    resolve_guardrail_params,
-    resolve_partner_work_horizon,
-    summarize_retirement_spending_rows,
+    AnnualTrajectoryRow, evaluate_household_ss_and_pension_at_age, normalize_optimization_goal,
+    normalize_retirement_planning_mode, normalize_retirement_spend_mode, resolve_guardrail_params,
+    resolve_partner_work_horizon, sum_retirement_spending_rows, summarize_retirement_spending_rows,
     validate_guardrail_params,
 )
 from ebenezer.finance.liability_engine import resolve_household_liability_payoff_plan
 from ebenezer.finance.lifecycle_orchestrator import simulate_lifecycle_trajectories
-from ebenezer.finance.time_to_fi_engine import (
-    MAX_SIM_YEARS,
-    evaluate_accumulation_readiness,
-)
+from ebenezer.finance.time_to_fi_engine import MAX_SIM_YEARS, evaluate_accumulation_readiness
 from ebenezer.finance.working_accumulation_step import (
-    extract_capex_outflow_and_windfall,
-    require_profile_or_bucket_input,
-    resolve_legacy_tax_rate,
+    extract_capex_outflow_and_windfall, require_profile_or_bucket_input, resolve_legacy_tax_rate,
 )
 from ebenezer.finance.working_beneficiary_opt import build_capex_lookup
 from ebenezer.finance.dp_common import (
-    compute_guardrail_target_spend,
-    compute_next_guardrail_swr,
-    normalize_spending_policy,
+    compute_guardrail_target_spend, compute_next_guardrail_swr, normalize_spending_policy,
 )
 from ebenezer.finance.sor_engine import simulate_monte_carlo_paths
 from ebenezer.finance.tax_engine import (
-    DEFAULT_LEGACY_TAX_RATE,
-    FILING_STATUS_MARRIED_JOINT,
-    adjust_ss_benefit_for_claim_age,
-    calculate_terminal_deferred_trad_tax,
-    fold_single_filer_owner_amounts,
-    normalize_filing_status,
-    resolve_effective_has_partner,
-    roth_inheritance_value_factor,
+    DEFAULT_LEGACY_TAX_RATE, FILING_STATUS_MARRIED_JOINT, adjust_ss_benefit_for_claim_age,
+    calculate_terminal_deferred_trad_tax, fold_single_filer_owner_amounts,
+    normalize_filing_status, resolve_effective_has_partner, roth_inheritance_value_factor,
     terminal_after_tax_value,
 )
 
@@ -1193,6 +1160,8 @@ def _scale_summary_to_nominal(
         naive_port_med,
         naive_port_max,
     ) = summarize_retirement_spending_rows(nom_naive_ret)
+    nom_life_spend_opt = sum_retirement_spending_rows(nom_opt_ret)
+    nom_life_spend_naive = sum_retirement_spending_rows(nom_naive_ret)
 
     return {
         DecumulationKeys.TERMINAL_WEALTH_OPTIMAL: term_opt,
@@ -1204,6 +1173,9 @@ def _scale_summary_to_nominal(
         DecumulationKeys.RETIREE_EFF_TAX_RATE_PCT: float(
             summary_dict.get(DecumulationKeys.RETIREE_EFF_TAX_RATE_PCT, 0.0)
         ),
+        DecumulationKeys.LIFETIME_SPEND_OPTIMAL: nom_life_spend_opt,
+        DecumulationKeys.LIFETIME_SPEND_NAIVE: nom_life_spend_naive,
+        DecumulationKeys.LIFETIME_SPEND_DELTA: round(nom_life_spend_opt - nom_life_spend_naive, 2),
         DecumulationKeys.OPTIMIZATION_GOAL: opt_goal_val,
         DecumulationKeys.TOTAL_ROTH_CONVERSIONS: total_conv,
         DecumulationKeys.LIFETIME_TAX_OPTIMAL: tax_opt,
@@ -1725,6 +1697,167 @@ def resolve_retirement_planning_mode(
     return resolved_profile, solved_retirement_plan
 
 
+def build_real_and_nominal_trajectory_summaries(
+    lifecycle_res: Any,
+    *,
+    capex_schedule: List[Dict[str, Any]],
+    current_year: int,
+    age_1: int,
+    real_return: float,
+    inflation_rate: float,
+    legacy_tax_rate: float,
+    is_mfj: bool,
+    nominal_cone_median_terminal_wealth: Optional[float] = None,
+) -> Dict[str, Any]:
+    """
+    Canonical single-source serializer computing Today's `$` (`real`) and Future Nominal `$`
+    (`nominal`) trajectory rows and summary KPIs from `LifecycleTrajectoryResult`.
+    """
+    roth_heir_factor = float(roth_inheritance_value_factor(real_return, legacy_tax_rate, years=10))
+    capex_lookup = build_capex_lookup(
+        capex_schedule=capex_schedule,
+        current_year=current_year,
+        age_1=age_1,
+    )
+
+    def _attach_real_capex_fields(ui_row: Dict[str, Any]) -> Dict[str, Any]:
+        yr_int = int(ui_row[DecumulationKeys.YEAR])
+        c_out, w_in, q_out, c_events = _format_capex_fields_for_row(
+            capex_lookup.for_year(yr_int),
+            factor=1.0,
+        )
+        ui_row[DecumulationKeys.CAPEX_OUTFLOW] = c_out
+        ui_row[DecumulationKeys.WINDFALL_INFLOW] = w_in
+        ui_row[DecumulationKeys.QCD_OUTFLOW] = q_out
+        ui_row["capex_events"] = c_events
+        return ui_row
+
+    opt_steps = [
+        _attach_real_capex_fields(
+            format_trajectory_row_for_ui(
+                r, legacy_tax_rate=legacy_tax_rate, roth_heir_factor=roth_heir_factor, is_mfj=is_mfj
+            )
+        )
+        for r in lifecycle_res.trajectory_rows
+    ]
+    naive_steps = [
+        _attach_real_capex_fields(
+            format_trajectory_row_for_ui(
+                r, legacy_tax_rate=legacy_tax_rate, roth_heir_factor=roth_heir_factor, is_mfj=is_mfj
+            )
+        )
+        for r in lifecycle_res.naive_trajectory_rows
+    ]
+    first_ret_step = (
+        _attach_real_capex_fields(
+            format_trajectory_row_for_ui(
+                lifecycle_res.retirement_year_1_row,
+                legacy_tax_rate=legacy_tax_rate,
+                roth_heir_factor=roth_heir_factor,
+                is_mfj=is_mfj,
+            )
+        )
+        if lifecycle_res.retirement_year_1_row is not None
+        else None
+    )
+
+    real_summary_dict = lifecycle_res.summary.to_dict()
+    raw_opt_rows = lifecycle_res.trajectory_rows
+    raw_naive_rows = lifecycle_res.naive_trajectory_rows
+    ret_cone = lifecycle_res.retirement_wealth_cone
+    real_opt_gross = (
+        round(float(raw_opt_rows[-1].total_bal), 2)
+        if raw_opt_rows
+        else round(float(ret_cone.median_terminal_wealth), 2)
+    )
+    real_naive_gross = round(float(raw_naive_rows[-1].total_bal), 2) if raw_naive_rows else 0.0
+    real_opt_def_tax = (
+        round(calculate_terminal_deferred_trad_tax(float(raw_opt_rows[-1].trad_bal) + float(raw_opt_rows[-1].ben_trad_bal), float(raw_opt_rows[-1].total_bal), float(legacy_tax_rate), is_mfj=is_mfj), 2)
+        if raw_opt_rows else 0.0
+    )
+    real_naive_def_tax = (
+        round(calculate_terminal_deferred_trad_tax(float(raw_naive_rows[-1].trad_bal) + float(raw_naive_rows[-1].ben_trad_bal), float(raw_naive_rows[-1].total_bal), float(legacy_tax_rate), is_mfj=is_mfj), 2)
+        if raw_naive_rows else 0.0
+    )
+    real_health_opt = round(sum(float(r.health_cost) for r in raw_opt_rows), 2)
+    real_health_naive = round(sum(float(r.health_cost) for r in raw_naive_rows), 2)
+    real_fric_opt = round(sum(float(r.total_friction) for r in raw_opt_rows), 2)
+    real_fric_naive = round(sum(float(r.total_friction) for r in raw_naive_rows), 2)
+    real_rmd_opt = round(sum(float(r.forced_rmd) for r in raw_opt_rows), 2)
+    real_rmd_naive = round(sum(float(r.forced_rmd) for r in raw_naive_rows), 2)
+    real_summary_dict.update(
+        {
+            "annual_spend_median_delta": round(
+                float(real_summary_dict.get(DecumulationKeys.OPT_ANNUAL_SPEND_MEDIAN, 0.0))
+                - float(real_summary_dict.get(DecumulationKeys.NAIVE_ANNUAL_SPEND_MEDIAN, 0.0)),
+                2,
+            ),
+            "portfolio_income_median_delta": round(
+                float(real_summary_dict.get(DecumulationKeys.OPT_PORTFOLIO_INCOME_MEDIAN, 0.0))
+                - float(real_summary_dict.get(DecumulationKeys.NAIVE_PORTFOLIO_INCOME_MEDIAN, 0.0)),
+                2,
+            ),
+            "optimal_ending_gross_wealth": real_opt_gross,
+            "naive_ending_gross_wealth": real_naive_gross,
+            "ending_gross_wealth_delta": round(real_opt_gross - real_naive_gross, 2),
+            "optimal_ending_deferred_tax": real_opt_def_tax,
+            "naive_ending_deferred_tax": real_naive_def_tax,
+            "deferred_tax_savings": round(real_naive_def_tax - real_opt_def_tax, 2),
+            "lifetime_health_optimal": real_health_opt,
+            "lifetime_health_naive": real_health_naive,
+            "lifetime_health_savings": round(real_health_naive - real_health_opt, 2),
+            "lifetime_friction_optimal": real_fric_opt,
+            "lifetime_friction_naive": real_fric_naive,
+            "lifetime_friction_savings": round(real_fric_naive - real_fric_opt, 2),
+            "lifetime_rmd_optimal": real_rmd_opt,
+            "lifetime_rmd_naive": real_rmd_naive,
+            "lifetime_rmd_reduction": round(real_rmd_naive - real_rmd_opt, 2),
+        }
+    )
+
+    base_year = int(opt_steps[0][DecumulationKeys.YEAR]) if opt_steps else int(current_year)
+    nominal_opt_steps = _scale_trajectory_to_nominal(opt_steps, base_year, inflation_rate)
+    nominal_naive_steps = _scale_trajectory_to_nominal(naive_steps, base_year, inflation_rate)
+    for nom_list in (nominal_opt_steps, nominal_naive_steps):
+        for nom_r in nom_list:
+            yr_int = int(nom_r[DecumulationKeys.YEAR])
+            nom_factor = _inflation_factor(yr_int, base_year, inflation_rate)
+            _, _, _, nom_events = _format_capex_fields_for_row(
+                capex_lookup.for_year(yr_int),
+                factor=nom_factor,
+            )
+            nom_r["capex_events"] = nom_events
+
+    eff_nom_cone_med = (
+        float(nominal_cone_median_terminal_wealth)
+        if nominal_cone_median_terminal_wealth is not None
+        else (float(nominal_opt_steps[-1][DecumulationKeys.TOTAL_BAL]) if nominal_opt_steps else 0.0)
+    )
+    nominal_summary_dict = _scale_summary_to_nominal(
+        real_summary_dict,
+        opt_steps,
+        nominal_opt_steps,
+        nominal_naive_steps,
+        base_year,
+        inflation_rate,
+        ret_start_year=lifecycle_res.retirement_start_year,
+        has_retirement_years=(lifecycle_res.retirement_start_year is not None),
+        nominal_cone_median_terminal_wealth=eff_nom_cone_med,
+        legacy_tax_rate=legacy_tax_rate,
+        is_mfj=is_mfj,
+    )
+    return {
+        "base_year": base_year,
+        "opt_steps": opt_steps,
+        "naive_steps": naive_steps,
+        "first_ret_step": first_ret_step,
+        "real_summary": real_summary_dict,
+        "nominal_opt_steps": nominal_opt_steps,
+        "nominal_naive_steps": nominal_naive_steps,
+        "nominal_summary": nominal_summary_dict,
+    }
+
+
 def simulate_retirement_decumulation(
     profile: Dict[str, Any],
     buckets: Dict[str, Any],
@@ -1828,61 +1961,40 @@ def simulate_retirement_decumulation(
     )
 
     leg_rate = ctx.legacy_tax_rate
-    roth_heir_factor = float(roth_inheritance_value_factor(real_return, leg_rate, years=10))
-    capex_lookup = build_capex_lookup(
+    ret_cone = lifecycle_res.retirement_wealth_cone
+    real_cone_dict = ret_cone.to_dict()
+    real_naive_cone_dict = (lifecycle_res.naive_retirement_wealth_cone or ret_cone).to_dict()
+    base_year_cone = (
+        int(lifecycle_res.trajectory_rows[0].year)
+        if lifecycle_res.trajectory_rows
+        else int(ctx.current_year)
+    )
+    nominal_cone_dict = _scale_cone_to_nominal(real_cone_dict, base_year_cone, inflation_rate)
+    nominal_naive_cone_dict = _scale_cone_to_nominal(
+        real_naive_cone_dict, base_year_cone, inflation_rate
+    )
+    traj_summaries = build_real_and_nominal_trajectory_summaries(
+        lifecycle_res,
         capex_schedule=capex_schedule,
         current_year=ctx.current_year,
         age_1=ctx.age,
+        real_return=real_return,
+        inflation_rate=inflation_rate,
+        legacy_tax_rate=leg_rate,
+        is_mfj=ctx.has_partner,
+        nominal_cone_median_terminal_wealth=float(
+            nominal_cone_dict.get(DecumulationKeys.MEDIAN_TERMINAL_WEALTH, 0.0)
+        ),
     )
+    base_year = traj_summaries["base_year"]
+    opt_steps = traj_summaries["opt_steps"]
+    naive_steps = traj_summaries["naive_steps"]
+    first_ret_step = traj_summaries["first_ret_step"]
+    real_summary_dict = traj_summaries["real_summary"]
+    nominal_opt_steps = traj_summaries["nominal_opt_steps"]
+    nominal_naive_steps = traj_summaries["nominal_naive_steps"]
+    nominal_summary_dict = traj_summaries["nominal_summary"]
 
-    def _attach_real_capex_fields(ui_row: Dict[str, Any]) -> Dict[str, Any]:
-        yr_int = int(ui_row[DecumulationKeys.YEAR])
-        c_out, w_in, q_out, c_events = _format_capex_fields_for_row(
-            capex_lookup.for_year(yr_int),
-            factor=1.0,
-        )
-        ui_row[DecumulationKeys.CAPEX_OUTFLOW] = c_out
-        ui_row[DecumulationKeys.WINDFALL_INFLOW] = w_in
-        ui_row[DecumulationKeys.QCD_OUTFLOW] = q_out
-        ui_row["capex_events"] = c_events
-        return ui_row
-
-    opt_steps = [
-        _attach_real_capex_fields(
-            format_trajectory_row_for_ui(
-                r,
-                legacy_tax_rate=leg_rate,
-                roth_heir_factor=roth_heir_factor,
-                is_mfj=ctx.has_partner,
-            )
-        )
-        for r in lifecycle_res.trajectory_rows
-    ]
-    naive_steps = [
-        _attach_real_capex_fields(
-            format_trajectory_row_for_ui(
-                r,
-                legacy_tax_rate=leg_rate,
-                roth_heir_factor=roth_heir_factor,
-                is_mfj=ctx.has_partner,
-            )
-        )
-        for r in lifecycle_res.naive_trajectory_rows
-    ]
-    first_ret_step = (
-        _attach_real_capex_fields(
-            format_trajectory_row_for_ui(
-                lifecycle_res.retirement_year_1_row,
-                legacy_tax_rate=leg_rate,
-                roth_heir_factor=roth_heir_factor,
-                is_mfj=ctx.has_partner,
-            )
-        )
-        if lifecycle_res.retirement_year_1_row is not None
-        else None
-    )
-
-    ret_cone = lifecycle_res.retirement_wealth_cone
     cone_years = ret_cone.years or []
     sorr_start_yr = int(cone_years[0]) if cone_years else ctx.current_year
     sorr_init_wealth = (
@@ -2000,111 +2112,6 @@ def simulate_retirement_decumulation(
         spouse_pension_anchor_age=pen2_anchor,
         spouse_age_diff=ctx.spouse_age_diff,
         ss_by_year=sorr_ss_by_year,
-    )
-
-    real_cone_dict = ret_cone.to_dict()
-    real_naive_cone_dict = (lifecycle_res.naive_retirement_wealth_cone or ret_cone).to_dict()
-    real_summary_dict = lifecycle_res.summary.to_dict()
-    raw_opt_rows = lifecycle_res.trajectory_rows
-    raw_naive_rows = lifecycle_res.naive_trajectory_rows
-    real_opt_gross = (
-        round(float(raw_opt_rows[-1].total_bal), 2)
-        if raw_opt_rows
-        else round(float(ret_cone.median_terminal_wealth), 2)
-    )
-    real_naive_gross = round(float(raw_naive_rows[-1].total_bal), 2) if raw_naive_rows else 0.0
-    real_opt_def_tax = (
-        round(
-            calculate_terminal_deferred_trad_tax(
-                float(raw_opt_rows[-1].trad_bal) + float(raw_opt_rows[-1].ben_trad_bal),
-                float(raw_opt_rows[-1].total_bal),
-                float(leg_rate),
-                is_mfj=ctx.has_partner,
-            ),
-            2,
-        )
-        if raw_opt_rows
-        else 0.0
-    )
-    real_naive_def_tax = (
-        round(
-            calculate_terminal_deferred_trad_tax(
-                float(raw_naive_rows[-1].trad_bal) + float(raw_naive_rows[-1].ben_trad_bal),
-                float(raw_naive_rows[-1].total_bal),
-                float(leg_rate),
-                is_mfj=ctx.has_partner,
-            ),
-            2,
-        )
-        if raw_naive_rows
-        else 0.0
-    )
-    real_health_opt = round(sum(float(r.health_cost) for r in raw_opt_rows), 2)
-    real_health_naive = round(sum(float(r.health_cost) for r in raw_naive_rows), 2)
-    real_fric_opt = round(sum(float(r.total_friction) for r in raw_opt_rows), 2)
-    real_fric_naive = round(sum(float(r.total_friction) for r in raw_naive_rows), 2)
-    real_rmd_opt = round(sum(float(r.forced_rmd) for r in raw_opt_rows), 2)
-    real_rmd_naive = round(sum(float(r.forced_rmd) for r in raw_naive_rows), 2)
-    real_summary_dict.update(
-        {
-            "annual_spend_median_delta": round(
-                float(real_summary_dict.get(DecumulationKeys.OPT_ANNUAL_SPEND_MEDIAN, 0.0))
-                - float(real_summary_dict.get(DecumulationKeys.NAIVE_ANNUAL_SPEND_MEDIAN, 0.0)),
-                2,
-            ),
-            "portfolio_income_median_delta": round(
-                float(real_summary_dict.get(DecumulationKeys.OPT_PORTFOLIO_INCOME_MEDIAN, 0.0))
-                - float(real_summary_dict.get(DecumulationKeys.NAIVE_PORTFOLIO_INCOME_MEDIAN, 0.0)),
-                2,
-            ),
-            "optimal_ending_gross_wealth": real_opt_gross,
-            "naive_ending_gross_wealth": real_naive_gross,
-            "ending_gross_wealth_delta": round(real_opt_gross - real_naive_gross, 2),
-            "optimal_ending_deferred_tax": real_opt_def_tax,
-            "naive_ending_deferred_tax": real_naive_def_tax,
-            "deferred_tax_savings": round(real_naive_def_tax - real_opt_def_tax, 2),
-            "lifetime_health_optimal": real_health_opt,
-            "lifetime_health_naive": real_health_naive,
-            "lifetime_health_savings": round(real_health_naive - real_health_opt, 2),
-            "lifetime_friction_optimal": real_fric_opt,
-            "lifetime_friction_naive": real_fric_naive,
-            "lifetime_friction_savings": round(real_fric_naive - real_fric_opt, 2),
-            "lifetime_rmd_optimal": real_rmd_opt,
-            "lifetime_rmd_naive": real_rmd_naive,
-            "lifetime_rmd_reduction": round(real_rmd_naive - real_rmd_opt, 2),
-        }
-    )
-
-    base_year = int(opt_steps[0][DecumulationKeys.YEAR]) if opt_steps else int(ctx.current_year)
-    nominal_opt_steps = _scale_trajectory_to_nominal(opt_steps, base_year, inflation_rate)
-    nominal_naive_steps = _scale_trajectory_to_nominal(naive_steps, base_year, inflation_rate)
-    for nom_list in (nominal_opt_steps, nominal_naive_steps):
-        for nom_r in nom_list:
-            yr_int = int(nom_r[DecumulationKeys.YEAR])
-            nom_factor = _inflation_factor(yr_int, base_year, inflation_rate)
-            _, _, _, nom_events = _format_capex_fields_for_row(
-                capex_lookup.for_year(yr_int),
-                factor=nom_factor,
-            )
-            nom_r["capex_events"] = nom_events
-    nominal_cone_dict = _scale_cone_to_nominal(real_cone_dict, base_year, inflation_rate)
-    nominal_naive_cone_dict = _scale_cone_to_nominal(
-        real_naive_cone_dict, base_year, inflation_rate
-    )
-    nominal_summary_dict = _scale_summary_to_nominal(
-        real_summary_dict,
-        opt_steps,
-        nominal_opt_steps,
-        nominal_naive_steps,
-        base_year,
-        inflation_rate,
-        ret_start_year=lifecycle_res.retirement_start_year,
-        has_retirement_years=(lifecycle_res.retirement_start_year is not None),
-        nominal_cone_median_terminal_wealth=float(
-            nominal_cone_dict.get(DecumulationKeys.MEDIAN_TERMINAL_WEALTH, 0.0)
-        ),
-        legacy_tax_rate=leg_rate,
-        is_mfj=ctx.has_partner,
     )
     nominal_sorr_dict = _scale_sorr_to_nominal(sorr_scenarios, base_year, inflation_rate)
 

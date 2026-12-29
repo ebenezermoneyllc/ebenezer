@@ -110,6 +110,7 @@ BACKEND_UI_SPINE_MODULES: Set[str] = {
     "ebenezer.snapshot_sync",
     "ebenezer.api_exports_and_imports",
     "ebenezer.api_profile_and_rules",
+    "ebenezer.api_ss_sweep",
 }
 
 
@@ -1548,6 +1549,12 @@ def select_affected_tests(
                 _add_test("tests/test_gui_reports.py", f"tab-scoped --gui suite for {rel}", allow_gui=True)
         elif rel == "ebenezer/db/reports_repository.py":
             _add_test("tests/test_reports_db_and_backups.py", f"reports repository changed: {rel}")
+        elif rel == "ebenezer/api_ss_sweep.py":
+            _add_test("tests/test_ss_claiming_sweep.py", f"SS claiming sweep router changed: {rel}")
+            if eff_gui:
+                _add_test("tests/test_gui_projections.py", f"tab-scoped --gui suite for {rel}", allow_gui=True)
+        elif rel == "ebenezer/db/ss_sweep_repository.py":
+            _add_test("tests/test_ss_claiming_sweep.py", f"SS sweep repository changed: {rel}")
 
         if rel in {
             "ebenezer/main.py",
@@ -1597,6 +1604,7 @@ def select_affected_tests(
             "ebenezer.api_exports_and_imports",
             "ebenezer.api_profile_and_rules",
             "ebenezer.api_reports",
+            "ebenezer.api_ss_sweep",
         } and not main_or_models_changed_directly:
             _add_test("tests/test_api_and_snapshot.py", f"{curr_reason} (API route coverage)")
             _add_test("tests/test_sample_files.py", f"{curr_reason} (sample/export route coverage)")
@@ -1625,6 +1633,7 @@ def select_affected_tests(
                 "ebenezer.api_exports_and_imports",
                 "ebenezer.api_profile_and_rules",
                 "ebenezer.api_reports",
+                "ebenezer.api_ss_sweep",
             } and not main_or_models_changed_directly:
                 _add_test("tests/test_api_and_snapshot.py", f"{curr_reason} -> {dep} (API route coverage)")
                 _add_test("tests/test_sample_files.py", f"{curr_reason} -> {dep} (sample/export route coverage)")

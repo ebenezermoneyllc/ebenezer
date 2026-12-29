@@ -28,6 +28,7 @@ from ebenezer.config import (
 )
 from ebenezer.db.backup_io import export_backup_dict, import_backup_dict
 from ebenezer.db.categories_and_payees import has_customized_category_rules_in_conn
+from ebenezer.db.ss_sweep_repository import get_saved_ss_sweeps, upsert_ss_sweep_record
 from ebenezer.db.connection import (
     DB_WRITE_LOCK,
     DatabaseVersionError,
@@ -883,6 +884,7 @@ def _is_untouched_blank_starter_datafile(meta: Dict[str, Any], base_dir: Path) -
                 "portfolio_sleeves",
                 "payee_rules",
                 "report_configs",
+                "ss_claiming_sweeps",
             ):
                 cnt_row = conn.execute(f'SELECT COUNT(*) AS c FROM "{tbl}"').fetchone()
                 if cnt_row is not None and int(cnt_row["c"] or 0) > 0:
@@ -1155,6 +1157,30 @@ def import_sqlite_datafile(
                         os.environ.pop("EBENEZER_OFFLINE_EOD_PATH", None)
                     else:
                         os.environ["EBENEZER_OFFLINE_EOD_PATH"] = prev_off_eod
+
+                staged_sweeps = get_saved_ss_sweeps(db_path=staged_db)
+                for goal_slots in staged_sweeps.values():
+                    for slot_status in ("complete", "partial"):
+                        rec = goal_slots.get(slot_status)
+                        if rec is not None:
+                            upsert_ss_sweep_record(
+                                optimization_goal=rec["optimization_goal"],
+                                status=rec["status"],
+                                anchor_c1=rec["anchor_c1"],
+                                anchor_c2=rec["anchor_c2"],
+                                has_partner=rec["has_partner"],
+                                include_corner_scouts=rec["include_corner_scouts"],
+                                dp_precision=rec["dp_precision"],
+                                eligible_count=rec["eligible_count"],
+                                completed_count=rec["completed_count"],
+                                as_of_local_date=rec["as_of_local_date"],
+                                computed_at=rec["computed_at"],
+                                source_state_revision=rec["source_state_revision"],
+                                inputs_snapshot=rec["inputs_snapshot"],
+                                cells=rec["cells"],
+                                bump_revision=False,
+                                db_path=clean_db,
+                            )
 
                 with get_db_connection(db_path=clean_db, write=True) as sconn:
                     acct_cnt = int(

@@ -37,7 +37,9 @@ import copy
 from datetime import date, datetime, timezone
 from functools import lru_cache
 import html
+import inspect
 import json
+import multiprocessing
 import os
 from pathlib import Path
 import re
@@ -123,6 +125,10 @@ from ebenezer.viz_config import (
 
 DEFAULT_OUTPUT_DIR: Path = REPO_ROOT / "dist" / "static_demo"
 VALID_PRESET_MODES: Tuple[str, ...] = ("full", "minimal")
+PRE_RENDERED_SS_SWEEP_SLUGS: Tuple[str, ...] = (
+    "medicare_conversion_window",
+    "early_retiree_aca_bridge",
+)
 
 # Durable integer floor statement-coverage tiers verified via
 # `pytest --cov=ebenezer` across non-E2E test suites.
@@ -385,7 +391,7 @@ def _override_slug_filename(override_dict: Dict[str, str]) -> str:
 
 def _extract_projection_override_delta(payload: Dict[str, Any]) -> Dict[str, Any]:
     widgets = payload.get("widgets") or {}
-    return {
+    delta: Dict[str, Any] = {
         "solved_retirement_plan": payload.get("solved_retirement_plan"),
         "active_profile_overrides": payload.get("active_profile_overrides"),
         "retirement_basis": payload.get("retirement_basis"),
@@ -396,6 +402,9 @@ def _extract_projection_override_delta(payload: Dict[str, Any]) -> Dict[str, Any
             "decumulation_tax_projection": widgets.get("decumulation_tax_projection"),
         },
     }
+    if "saved_ss_sweep" in payload:
+        delta["saved_ss_sweep"] = payload.get("saved_ss_sweep")
+    return delta
 
 
 def _evaluate_projection_override_worker(
@@ -802,7 +811,42 @@ def _export_scenario_api_files(
             wi_json,
         )
 
+    if any(getattr(route, "path", "") == "/api/projections/ss-sweep" for route in app.routes):
+        ss_sweep_json = _fetch_checked_json(client, "/api/projections/ss-sweep")
+        _write_json_strict(
+            scenario_out_dir / "api" / "projections" / "ss-sweep.json",
+            ss_sweep_json,
+        )
+
     return portfolio_ids
+
+
+def _run_prerendered_ss_sweep_for_db(
+    *,
+    db_path: Path,
+    anchor_now_utc: datetime,
+    ss_sweep_workers: int,
+) -> None:
+    """Pre-computes and persists the 9 × 9 Social Security claiming sweep on full demo builds."""
+    from ebenezer.finance.ss_claiming_sweep import run_ss_claiming_sweep_sync
+
+    sweep_sig = inspect.signature(run_ss_claiming_sweep_sync)
+    sweep_params = sweep_sig.parameters
+    accepts_var_kw = any(
+        p.kind == inspect.Parameter.VAR_KEYWORD for p in sweep_params.values()
+    )
+    sweep_kwargs: Dict[str, Any] = {"db_path": db_path}
+    if "persist" in sweep_params or accepts_var_kw:
+        sweep_kwargs["persist"] = True
+    if "max_workers" in sweep_params or accepts_var_kw:
+        sweep_kwargs["max_workers"] = (
+            1
+            if multiprocessing.current_process().daemon
+            else max(1, int(ss_sweep_workers))
+        )
+    if "now_utc" in sweep_params:
+        sweep_kwargs["now_utc"] = anchor_now_utc
+    run_ss_claiming_sweep_sync(**sweep_kwargs)
 
 
 def _build_secondary_scenario_worker(
@@ -816,6 +860,7 @@ def _build_secondary_scenario_worker(
         List[Dict[str, str]],
         List[Dict[str, str]],
         str,
+        int,
     ],
 ) -> Dict[str, Any]:
     (
@@ -828,6 +873,7 @@ def _build_secondary_scenario_worker(
         all_df_files,
         override_specs,
         preset_mode,
+        ss_sweep_workers,
     ) = args
     scenario_out_dir = Path(scenario_out_str)
     scenario_out_dir.mkdir(parents=True, exist_ok=True)
@@ -877,6 +923,13 @@ def _build_secondary_scenario_worker(
             json.dumps({"active_slug": slug, "files": all_df_files}, indent=2),
             encoding="utf-8",
         )
+        if preset_mode == "full" and slug in PRE_RENDERED_SS_SWEEP_SLUGS:
+            _clear_all_in_memory_caches()
+            _run_prerendered_ss_sweep_for_db(
+                db_path=db_path,
+                anchor_now_utc=anchor_now_utc,
+                ss_sweep_workers=ss_sweep_workers,
+            )
         _clear_all_in_memory_caches()
         snapshot = build_complete_dashboard_payload(db_path=db_path, now_utc=anchor_now_utc)
         snapshot["datafiles"] = {
@@ -1243,17 +1296,37 @@ def build_static_demo(
                     all_df_files,
                     secondary_override_specs,
                     preset_mode,
+                    core_budget,
                 )
                 for s in scenarios_meta
                 if s["slug"] != PRIMARY_SCENARIO_SLUG
             ]
-            sec_workers = min(len(secondary_tasks), core_budget)
-            if sec_workers <= 1:
-                for st in secondary_tasks:
+            if preset_mode == "full":
+                parent_sweep_tasks = [
+                    st for st in secondary_tasks if st[0] in PRE_RENDERED_SS_SWEEP_SLUGS
+                ]
+                pooled_secondary_tasks = [
+                    st for st in secondary_tasks if st[0] not in PRE_RENDERED_SS_SWEEP_SLUGS
+                ]
+                for st in parent_sweep_tasks:
                     _build_secondary_scenario_worker(st)
+                    # Restore primary scenario env vars before next step
+                    os.environ["EBENEZER_DATA_DIR"] = str(temp_dir)
+                    os.environ["EBENEZER_DB_PATH"] = str(db_path)
+                    os.environ["EBENEZER_SNAPSHOT_PATH"] = str(snapshot_path)
             else:
+                pooled_secondary_tasks = secondary_tasks
+
+            sec_workers = min(len(pooled_secondary_tasks), core_budget)
+            if sec_workers <= 1:
+                for st in pooled_secondary_tasks:
+                    _build_secondary_scenario_worker(st)
+                    os.environ["EBENEZER_DATA_DIR"] = str(temp_dir)
+                    os.environ["EBENEZER_DB_PATH"] = str(db_path)
+                    os.environ["EBENEZER_SNAPSHOT_PATH"] = str(snapshot_path)
+            elif pooled_secondary_tasks:
                 with ProcessPoolExecutor(max_workers=sec_workers) as pool:
-                    list(pool.map(_build_secondary_scenario_worker, secondary_tasks))
+                    list(pool.map(_build_secondary_scenario_worker, pooled_secondary_tasks))
 
             src_static_dir = bundle_pkg_dir / "static"
             _copy_static_assets(src_static_dir, resolved_output / "static")
@@ -1458,6 +1531,8 @@ def build_static_demo(
                             "mcp-server, model-context-protocol, local read-only MCP server, "
                             "roth-conversion, portfolio-backtesting, tax-calculator, monte-carlo-simulation, "
                             "fire, ofx, simplefin, "
+                            "social security claiming calculator, joint social security and roth conversion optimizer, "
+                            "spousal and survivor social security tax, "
                             "source-available fair source personal finance, extensible python sqlite register, no subscription retirement planner, "
                             "docker tailscale finance app, OBBBA Roth conversion calculator, "
                             "Quicken alternative, Moneydance alternative, Boldin alternative, ProjectionLab alternative, Actual Budget alternative"
@@ -1469,6 +1544,7 @@ def build_static_demo(
                             "Read-only CSV/TSV, OFX/QFX, Quicken, Moneydance, and SimpleFIN Bridge imports",
                             "Portfolio tracking and empirical Next-Day Open trend rule backtesting (Buy & Hold, MA, SMA, MMA)",
                             "US retirement tax and Two-Stage Bellman DP Roth conversion simulator (OBBBA, ACA, IRMAA, RMDs, Rule 72(t))",
+                            "Joint 9 × 9 Social Security claiming age sweep (Ages 62–70, all 81 couple pairs) coupled with Bellman DP Roth conversions, pre-65 ACA health credits, 2-year Medicare IRMAA lookbacks, SSA 50% spousal top-ups, and Single survivor tax brackets",
                             "Free Fair Source (FSL-1.1-ALv2 -> Apache 2.0 after 2 years) Python codebase on GitHub with automated test suite",
                         ],
                         "author": {"@id": f"{effective_origin}/#author"},
@@ -1684,8 +1760,8 @@ def build_static_demo(
             _write_text_file(resolved_output / "compare" / "index.html", compare_html)
 
             retirement_tax_desc = (
-                f"Local US retirement tax & Roth conversion simulator ({VERIFIED_COVERAGE_TIERS['dp_and_tax']} test coverage): "
-                "OBBBA brackets, ACA 400% FPL cliffs, Medicare IRMAA, Bellman DP & RMDs."
+                f"Local US retirement tax simulator ({VERIFIED_COVERAGE_TIERS['dp_and_tax']} test coverage): "
+                "Roth conversions, Social Security claiming, OBBBA brackets, ACA cliffs, Medicare IRMAA & RMDs."
             )
             retirement_tax_crumbs = [("Home", "/"), ("Retirement Tax & Backtester", "/retirement-tax-planner/")]
             retirement_tax_json_ld: Dict[str, Any] = {

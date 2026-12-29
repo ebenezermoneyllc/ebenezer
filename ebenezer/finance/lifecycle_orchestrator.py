@@ -14,79 +14,46 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from ebenezer.config import (
-    ACCOUNT_TYPE_ROTH,
-    ACCOUNT_TYPE_TRADITIONAL,
-    CALC_DEFAULT_INFLATION_RATE,
-    DEFAULT_JOINT_PAYCHECK_P1_SHARE_PCT,
-    DEFAULT_MC_RUNS,
-    DEFAULT_MC_SEED,
-    DecumulationKeys,
-    OPTIMIZATION_GOAL_HEIRS,
-    OPTIMIZATION_GOAL_SELF,
-    RETIREMENT_SPEND_MODE_PLANNED_BUDGET,
+    ACCOUNT_TYPE_ROTH, ACCOUNT_TYPE_TRADITIONAL, CALC_DEFAULT_INFLATION_RATE,
+    DEFAULT_JOINT_PAYCHECK_P1_SHARE_PCT, DEFAULT_MC_RUNS, DEFAULT_MC_SEED, DecumulationKeys,
+    OPTIMIZATION_GOAL_HEIRS, OPTIMIZATION_GOAL_SELF, RETIREMENT_SPEND_MODE_PLANNED_BUDGET,
 )
 from ebenezer.db.accounts_and_portfolios import list_accounts
 from ebenezer.db.cashflow_telemetry import compute_register_cash_flow_telemetry
 from ebenezer.finance import decumulation_cache
 from ebenezer.finance.asset_location import (
-    ASSET_LOCATION_MODE_TAX_EFFICIENT,
-    ASSET_LOCATION_MODE_UNIFORM,
-    normalize_asset_location_mode,
+    ASSET_LOCATION_MODE_TAX_EFFICIENT, ASSET_LOCATION_MODE_UNIFORM, normalize_asset_location_mode,
 )
 from ebenezer.finance.beneficiary_sepp_engine import advance_owner_sepp_schedules
 from ebenezer.finance.decumulation_cone_engine import simulate_decumulation_cone
 from ebenezer.finance.decumulation_models import (
-    AccountState,
-    AnnualTrajectoryRow,
-    BeneficiaryAccountSpec,
-    LifecycleTrajectoryResult,
-    LifecycleTrajectorySummary,
-    StochasticDecumulationConeResult,
-    TaxPlanningProfile,
-    TwoPersonPlanningContext,
-    build_beneficiary_specs_from_buckets,
-    evaluate_household_ss_and_pension_at_age,
-    normalize_optimization_goal,
-    normalize_retirement_spend_mode,
-    resolve_age_spend,
-    resolve_guardrail_params,
-    resolve_partner_work_horizon,
-    strip_beneficiary_ytd_offsets,
+    AccountState, AnnualTrajectoryRow, BeneficiaryAccountSpec, LifecycleTrajectoryResult,
+    LifecycleTrajectorySummary, StochasticDecumulationConeResult, TaxPlanningProfile,
+    TwoPersonPlanningContext, build_beneficiary_specs_from_buckets,
+    evaluate_household_ss_and_pension_at_age, normalize_optimization_goal,
+    normalize_retirement_spend_mode, resolve_age_spend, resolve_guardrail_params,
+    resolve_partner_work_horizon, strip_beneficiary_ytd_offsets, sum_retirement_spending_rows,
     summarize_retirement_spending_rows,
 )
 from ebenezer.finance.date_utils import user_today
 from ebenezer.finance.decumulation_verifier import verify_trajectory_invariants
 from ebenezer.finance.dp_common import (
-    DP_PRECISION_HIGH,
-    DP_PRECISION_NOT_APPLICABLE,
-    DP_PRECISION_STANDARD,
-    compute_retiree_effective_tax_rate,
-    normalize_dp_precision,
-    normalize_spending_policy,
-    resolve_dp_terminal_valuation,
-    resolve_guardrail_year_spend,
+    DP_PRECISION_HIGH, DP_PRECISION_NOT_APPLICABLE, DP_PRECISION_STANDARD,
+    compute_retiree_effective_tax_rate, normalize_dp_precision, normalize_spending_policy,
+    resolve_dp_terminal_valuation, resolve_guardrail_year_spend,
 )
 from ebenezer.finance.liability_engine import (
-    resolve_household_liability_payoff_plan,
-    resolve_household_schedule_a_inputs,
+    resolve_household_liability_payoff_plan, resolve_household_schedule_a_inputs,
 )
 from ebenezer.finance.plan_assumptions import (
-    resolve_default_lifecycle_location_inputs,
+    FixedIncomeSleeveAssumptions, resolve_default_lifecycle_location_inputs,
     resolve_fixed_income_assumptions_from_profile,
 )
 from ebenezer.finance.tax_engine import (
-    FILING_STATUS_MARRIED_JOINT,
-    OwnerSeppSchedule,
-    ROTH_PENALTY_FREE_AGE,
-    SOCIAL_SECURITY_FULL_RETIREMENT_AGE,
-    ScheduleADeductionInputs,
-    adjust_ss_benefit_for_claim_age,
-    build_owner_sepp_schedule,
-    fold_single_filer_owner_amounts,
-    normalize_filing_status,
-    resolve_effective_has_partner,
-    roth_inheritance_value_factor,
-    terminal_after_tax_value,
+    FILING_STATUS_MARRIED_JOINT, OwnerSeppSchedule, ROTH_PENALTY_FREE_AGE,
+    SOCIAL_SECURITY_FULL_RETIREMENT_AGE, ScheduleADeductionInputs, adjust_ss_benefit_for_claim_age,
+    build_owner_sepp_schedule, fold_single_filer_owner_amounts, normalize_filing_status,
+    resolve_effective_has_partner, roth_inheritance_value_factor, terminal_after_tax_value,
 )
 from ebenezer.finance.working_beneficiary_opt import (
     PreparedLifecycleContext,
@@ -221,6 +188,7 @@ def prepare_lifecycle_context(
     working_equity_dividend_yield: Optional[float] = None,
     retirement_equity_dividend_yield: Optional[float] = None,
     working_allocation: Optional[Dict[str, float]] = None,
+    fixed_income_assumptions: Optional[FixedIncomeSleeveAssumptions] = None,
 ) -> PreparedLifecycleContext:
     """
     Validates and normalizes household profile, tax buckets, beneficiary IRA specs,
@@ -575,10 +543,13 @@ def prepare_lifecycle_context(
         )
     )
 
-    fi_assumptions, _ = resolve_fixed_income_assumptions_from_profile(
-        {**profile, DecumulationKeys.INFLATION_RATE: inflation_rate},
-        db_path=db_path,
-    )
+    if fixed_income_assumptions is not None:
+        fi_assumptions = fixed_income_assumptions
+    else:
+        fi_assumptions, _ = resolve_fixed_income_assumptions_from_profile(
+            {**profile, DecumulationKeys.INFLATION_RATE: inflation_rate},
+            db_path=db_path,
+        )
 
     has_legacy_cash_override = (
         profile.get(DecumulationKeys.CASH_PERCENT_CASH) is not None
@@ -2575,6 +2546,8 @@ def _assemble_lifecycle_result(
         naive_port_med,
         naive_port_max,
     ) = summarize_retirement_spending_rows(naive_ret_rows)
+    lifetime_spend_opt = sum_retirement_spending_rows(opt_ret_rows)
+    lifetime_spend_naive = sum_retirement_spending_rows(naive_ret_rows)
 
     lifetime_tax_opt = sum(r.total_tax for r in opt_rows)
     lifetime_tax_naive = sum(r.total_tax for r in naive_rows)
@@ -2669,6 +2642,9 @@ def _assemble_lifecycle_result(
             retiree_spendable_naive=ret_spend_naive_rounded,
             retiree_spendable_delta=ret_spend_delta_rounded,
             retiree_eff_tax_rate_pct=ret_eff_tax_rate_pct,
+            lifetime_spend_optimal=lifetime_spend_opt,
+            lifetime_spend_naive=lifetime_spend_naive,
+            lifetime_spend_delta=round(lifetime_spend_opt - lifetime_spend_naive, 2),
             optimization_goal=ctx.eff_optimization_goal,
         ),
         retirement_start_year=ret_start_year_out,
@@ -2676,6 +2652,39 @@ def _assemble_lifecycle_result(
         liability_summary=ctx.liab_plan.to_summary_dict(),
         dp_precision=dp_precision,
         dp_can_refine=dp_can_refine,
+    )
+
+
+def _build_deterministic_zero_path_cone(
+    ctx: PreparedLifecycleContext,
+    work_res: WorkingPhaseResult,
+    opt_ret_rows: List[AnnualTrajectoryRow],
+    ret_init_wealth: float,
+    norm_spending_policy: str,
+) -> StochasticDecumulationConeResult:
+    cone_start_yr = ctx.current_year + work_res.ret_offset
+    if opt_ret_rows:
+        years = [cone_start_yr, *[int(r.year) + 1 for r in opt_ret_rows]]
+        vals = [round(ret_init_wealth, 2), *[round(max(0.0, float(r.total_bal)), 2) for r in opt_ret_rows]]
+        spend_years = [int(r.year) for r in opt_ret_rows]
+        spend_vals = [round(max(0.0, float(r.actual_spend)), 2) for r in opt_ret_rows]
+        port_vals = [round(float(r.portfolio_spending_funded), 2) for r in opt_ret_rows]
+        survived = not any(r.depleted for r in opt_ret_rows)
+    else:
+        years, vals, spend_years, spend_vals, port_vals, survived = [cone_start_yr], [round(ret_init_wealth, 2)], [], [], [], True
+    surv_pct = 100.0 if survived else 0.0
+    return StochasticDecumulationConeResult(
+        spending_policy=norm_spending_policy, years=years,
+        p10=list(vals), p25=list(vals), p50=list(vals), p75=list(vals), p90=list(vals), after_tax_p50=list(vals),
+        spending_years=spend_years, spending_min=list(spend_vals), spending_p10=list(spend_vals),
+        spending_p25=list(spend_vals), spending_p50=list(spend_vals), spending_p75=list(spend_vals),
+        spending_p90=list(spend_vals), spending_max=list(spend_vals),
+        portfolio_income_min=list(port_vals), portfolio_income_p10=list(port_vals),
+        portfolio_income_p25=list(port_vals), portfolio_income_p50=list(port_vals),
+        portfolio_income_p75=list(port_vals), portfolio_income_p90=list(port_vals),
+        portfolio_income_max=list(port_vals), spending_floor_series=None,
+        survival_rate_pct=surv_pct, depletion_probability_pct=round(100.0 - surv_pct, 1),
+        median_terminal_wealth=vals[-1], failure_count=0 if survived else 1, total_runs=0,
     )
 
 
@@ -2696,6 +2705,8 @@ def simulate_lifecycle_trajectories(
     working_equity_dividend_yield: Optional[float] = None,
     retirement_equity_dividend_yield: Optional[float] = None,
     working_allocation: Optional[Dict[str, float]] = None,
+    fixed_income_assumptions: Optional[FixedIncomeSleeveAssumptions] = None,
+    run_monte_carlo: bool = True,
 ) -> LifecycleTrajectoryResult:
     """
     Canonical full-lifecycle simulator spanning:
@@ -2721,6 +2732,7 @@ def simulate_lifecycle_trajectories(
         working_equity_dividend_yield=working_equity_dividend_yield,
         retirement_equity_dividend_yield=retirement_equity_dividend_yield,
         working_allocation=working_allocation,
+        fixed_income_assumptions=fixed_income_assumptions,
     )
     work_res = _run_working_horizon_phase(ctx)
 
@@ -2794,27 +2806,37 @@ def simulate_lifecycle_trajectories(
         norm_spending_policy=norm_spending_policy,
         swr_adj_cfg=swr_adj_cfg,
     )
-    retirement_cone, naive_retirement_cone = _build_retirement_stochastic_cones(
-        ctx=ctx,
-        buckets=buckets,
-        work_res=work_res,
-        work_ben_opt=work_ben_opt,
-        ret_meta=ret_meta,
-        opt_rows=opt_rows,
-        naive_rows=naive_rows,
-        opt_ret_rows=opt_ret_rows,
-        real_return=real_return,
-        volatility=volatility,
-        mc_runs=mc_runs,
-        retirement_allocation=retirement_allocation,
-        ret_init_wealth=ret_init_wealth,
-        norm_spending_policy=norm_spending_policy,
-        swr_adj_cfg=swr_adj_cfg,
-        cap_upper_cfg=cap_upper_cfg,
-        cap_lower_cfg=cap_lower_cfg,
-        floor_cfg=floor_cfg,
-        enable_roth_conversions=enable_roth_conversions,
-    )
+    if run_monte_carlo:
+        retirement_cone, naive_retirement_cone = _build_retirement_stochastic_cones(
+            ctx=ctx,
+            buckets=buckets,
+            work_res=work_res,
+            work_ben_opt=work_ben_opt,
+            ret_meta=ret_meta,
+            opt_rows=opt_rows,
+            naive_rows=naive_rows,
+            opt_ret_rows=opt_ret_rows,
+            real_return=real_return,
+            volatility=volatility,
+            mc_runs=mc_runs,
+            retirement_allocation=retirement_allocation,
+            ret_init_wealth=ret_init_wealth,
+            norm_spending_policy=norm_spending_policy,
+            swr_adj_cfg=swr_adj_cfg,
+            cap_upper_cfg=cap_upper_cfg,
+            cap_lower_cfg=cap_lower_cfg,
+            floor_cfg=floor_cfg,
+            enable_roth_conversions=enable_roth_conversions,
+        )
+    else:
+        det_cone = _build_deterministic_zero_path_cone(
+            ctx=ctx,
+            work_res=work_res,
+            opt_ret_rows=opt_ret_rows,
+            ret_init_wealth=ret_init_wealth,
+            norm_spending_policy=norm_spending_policy,
+        )
+        retirement_cone, naive_retirement_cone = det_cone, det_cone
     dp_can_refine = bool(work_ben_opt.ran_4d_dp or ret_meta.ret_dp_can_refine)
     if not dp_can_refine:
         final_dp_precision = DP_PRECISION_NOT_APPLICABLE

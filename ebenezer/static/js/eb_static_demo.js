@@ -45,7 +45,7 @@
     "#btn-portfolio-new, #btn-portfolio-rename, [data-edit-portfolio-id], #btn-portfolio-delete",
     "[data-open-save-strategy], [data-save-portfolio-strategy], #btn-delete-saved-strategy, [data-delete-saved-strategy]",
     "#btn-open-add-capex, #btn-accounts-add-capex, [data-link-due-capex], [data-complete-capex], [data-edit-capex], [data-toggle-capex-retired], [data-delete-capex]",
-    '#btn-proj-override-save, [data-action="save-proj-overrides"], #btn-what-if-apply, #btn-what-if-save-datafile',
+    '#btn-proj-override-save, [data-action="save-proj-overrides"], #btn-what-if-apply, #btn-what-if-save-datafile, #btn-run-ss-sweep, #btn-stop-ss-sweep, #btn-resume-ss-sweep, #btn-clear-ss-sweep, #btn-ss-sweep-load-whatif',
     "#btn-reset-stage-override, [data-reset-stage-override], [data-dismiss-transition-notice], #btn-reset-trend-defaults",
     "#btn-network-passcode-reveal, #btn-network-passcode-save, #btn-network-passcode-copy, #btn-network-passcode-regenerate",
     "#btn-settings-consolidate-categories, #btn-dialog-consolidate-categories, [data-save-category], [data-delete-category]",
@@ -178,6 +178,7 @@
     ACTIVE_SCENARIO_SLUG = slug;
     LAST_DEMO_OVR = {};
     syncProjToolbarOverride();
+    WC.projections?.resetSsSweepUiState?.();
     WC.state.projectionsPreviewPayload = null;
     WC.state.whatIfResult = null;
     if (WC.accounts?.state) Object.assign(WC.accounts.state, { SELECTED_REGISTER_ACCOUNT_ID: "all", REGISTER_SEARCH_QUERY: "" });
@@ -483,6 +484,12 @@
     }
     if (pathname === "/api/portfolio/backtest") return resolveStaticBacktest(parsedUrl.searchParams);
     if (pathname === "/api/transactions") return resolveStaticTransactions(parsedUrl.searchParams);
+    if (pathname === "/api/projections/ss-sweep") {
+      const eff = WC.projections?.getEffectiveProjectionsPayload?.(WC.state.payload) || WC.state.payload || (await getBaselineSnapshotClone());
+      const sv = eff?.widgets?.decumulation_tax_projection?.saved_ss_sweep || {};
+      const goal = String(parsedUrl.searchParams.get("optimization_goal") || sv.optimization_goal || "heirs");
+      return { active_optimization_goal: goal, domain: sv.domain || null, by_goal: { [goal]: { complete: sv.complete || null, partial: sv.partial || null } } };
+    }
     if (pathname === "/api/dashboard") return resolveStaticDashboard(parsedUrl.searchParams);
     throw makeBlockedDemoError();
   }

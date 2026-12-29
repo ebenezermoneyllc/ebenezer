@@ -654,81 +654,43 @@ def test_expired_capex_zero_accounts_depletion_floor_and_demo_reload(
         const curEtYr = Number(win.WC.fmt.todayIsoLocal().slice(0, 4));
 
         await appFetch("/api/profile", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            birth_year: curEtYr - 57,
-            retirement_spend_mode: "planned_budget",
-            planned_retirement_spend: 90000
-          })
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ birth_year: curEtYr - 57, retirement_spend_mode: "planned_budget", planned_retirement_spend: 90000 })
         });
-
         const pastEndYear = curEtYr - 2;
         await appFetch("/api/capex", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: "Expired Leasehold Equipment",
-            origin_type: "pre_existing_asset",
-            cost: -50000,
-            start_year: pastEndYear - 10,
-            end_year: pastEndYear,
-            recurrence_years: 10,
-            ongoing_annual_spend_delta: 0
-          })
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: "Expired Leasehold Equipment", origin_type: "pre_existing_asset", cost: -50000, start_year: pastEndYear - 10, end_year: pastEndYear, recurrence_years: 10, ongoing_annual_spend_delta: 0 })
         });
-        doc.getElementById("btn-refresh-now").click();
-        await doc.flush();
+        doc.getElementById("btn-refresh-now").click(); await doc.flush();
         await goTab(doc, "projections");
-        const expRow = doc
-          .querySelectorAll('[data-widget-id="capex_register"] tbody tr')
-          .find((tr) => tr.textContent.includes("Expired Leasehold Equipment"));
+        const expRow = doc.querySelectorAll('[data-widget-id="capex_register"] tbody tr').find((tr) => tr.textContent.includes("Expired Leasehold Equipment"));
         checks.expiredCapexZeroAmort = expRow.querySelectorAll("td")[4].textContent.trim() === "—";
 
         // Delete all accounts via `#account-add-dialog` -> `#btn-delete-account-from-dialog` -> `#confirm-delete-dialog`
         await goTab(doc, "accounts");
         const showClosed = doc.getElementById("show-closed-accounts-toggle");
-        if (showClosed) {
-          showClosed.checked = true;
-          showClosed.dispatchEvent(new MiniEvent("change"));
-          await doc.flush();
-        }
+        if (showClosed) { showClosed.checked = true; showClosed.dispatchEvent(new MiniEvent("change")); await doc.flush(); }
         while (true) {
           const editBtn = doc.querySelector("[data-edit-account]");
           if (!editBtn) break;
-          editBtn.click();
-          await doc.flush();
-          doc.getElementById("btn-delete-account-from-dialog").click();
-          await new Promise((r) => setTimeout(r, 10));
-          doc.getElementById("btn-confirm-delete-entity").click();
-          await doc.flush();
+          editBtn.click(); await doc.flush();
+          doc.getElementById("btn-delete-account-from-dialog").click(); await new Promise((r) => setTimeout(r, 10));
+          doc.getElementById("btn-confirm-delete-entity").click(); await doc.flush();
         }
-        checks.emptyAccountsRendered = doc
-          .querySelector('[aria-label="Unified Accounts List"]')
-          .textContent.includes("No accounts registered yet");
+        checks.emptyAccountsRendered = doc.querySelector('[aria-label="Unified Accounts List"]').textContent.includes("No accounts registered yet");
 
         // Verify log-scale Ebenezer Money depletion floor label ("≤$1k (Depleted)") & hover ("$0 (Depleted)") when wealth hits $0
         await goTab(doc, "projections");
         const depletedCone = doc.getElementById("decum-cone-chart")?.__plotlyCall;
-        const depletedTickText = depletedCone?.layout?.yaxis?.ticktext || [];
-        const depletedHoverData = depletedCone?.traces?.[1]?.customdata || [];
-        checks.depletedLogConeFloorLabel =
-          depletedTickText.includes("≤$1k (Depleted)") &&
-          depletedHoverData.includes("$0 (Depleted)");
+        checks.depletedLogConeFloorLabel = (depletedCone?.layout?.yaxis?.ticktext || []).includes("≤$1k (Depleted)") && (depletedCone?.traces?.[1]?.customdata || []).includes("$0 (Depleted)");
 
         await goTab(doc, "overview");
-        doc.querySelector('button[data-load-demo="true"]').click();
-        await doc.flush();
+        doc.querySelector('button[data-load-demo="true"]').click(); await doc.flush();
         const overviewSampleDlg = doc.getElementById("sample-picker-dialog");
-        const openedFromEmptyState =
-          overviewSampleDlg.open === true &&
-          overviewSampleDlg.querySelectorAll("[data-select-sample]").length === 6;
-        overviewSampleDlg.querySelector('[data-select-sample="demo_data"]').click();
-        await doc.flush();
-        checks.demoReloaded =
-          openedFromEmptyState &&
-          doc.getElementById("ui-notice-banner").textContent.includes("Opened Demo: Mid-Career Family data file") &&
-          doc.getElementById("app-bar-datafile-select").value === "demo_household";
+        const openedFromEmptyState = overviewSampleDlg.open === true && overviewSampleDlg.querySelectorAll("[data-select-sample]").length === 6;
+        overviewSampleDlg.querySelector('[data-select-sample="demo_data"]').click(); await doc.flush();
+        checks.demoReloaded = openedFromEmptyState && doc.getElementById("ui-notice-banner").textContent.includes("Opened Demo: Mid-Career Family data file") && doc.getElementById("app-bar-datafile-select").value === "demo_household";
 
         process.stdout.write(JSON.stringify({ checks, httpErrors }));
         """,
@@ -829,55 +791,25 @@ def test_beneficiary_ira_account_dialog_and_projections_schedule_wiring(
 
         // Fund Beneficiary IRA with $240,000 prior-year Dec balance + $15,000 YTD RMD withdrawal
         await appFetch("/api/transactions", {{
-          method: "POST",
-          headers: {{ "Content-Type": "application/json" }},
-          body: JSON.stringify({{
-            account_id: benAcct.id,
-            tx_type: "cash_in",
-            posted_date: `${{curYr - 1}}-12-15`,
-            payee: "Inherited IRA Opening",
-            amount: 240000,
-            category: "transfer",
-          }}),
+          method: "POST", headers: {{ "Content-Type": "application/json" }},
+          body: JSON.stringify({{ account_id: benAcct.id, tx_type: "cash_in", posted_date: `${{curYr - 1}}-12-15`, payee: "Inherited IRA Opening", amount: 240000, category: "transfer" }}),
         }});
         await appFetch("/api/transactions", {{
-          method: "POST",
-          headers: {{ "Content-Type": "application/json" }},
-          body: JSON.stringify({{
-            account_id: benAcct.id,
-            tx_type: "cash_out",
-            posted_date: `${{curYr}}-01-10`,
-            payee: "Annual Inherited RMD",
-            amount: 15000,
-            category: "rmd",
-          }}),
+          method: "POST", headers: {{ "Content-Type": "application/json" }},
+          body: JSON.stringify({{ account_id: benAcct.id, tx_type: "cash_out", posted_date: `${{curYr}}-01-10`, payee: "Annual Inherited RMD", amount: 15000, category: "rmd" }}),
         }});
-        await win.WC.api.refreshDashboard({{ resetDirtyForms: true }});
-        await doc.flush();
-
-        checks.accountsMismatchBannerRendered = Boolean(
-          doc.querySelector('[data-accounting-prompt="beneficiary-rmd-rule-mismatch"]')
-        );
+        await win.WC.api.refreshDashboard({{ resetDirtyForms: true }}); await doc.flush();
+        checks.accountsMismatchBannerRendered = Boolean(doc.querySelector('[data-accounting-prompt="beneficiary-rmd-rule-mismatch"]'));
 
         // 2. Navigate to Projections -> verify mismatch banner auto-opens accordion & 1-click Edit fixes rule
         await goTab(doc, "projections");
         const benAccBeforeFix = doc.getElementById("beneficiary-rmd-accordion");
         const projMismatchBanner = doc.querySelector('[data-accounting-prompt="beneficiary-no-annual-rmd"]');
-        checks.projMismatchBannerAutoOpened = Boolean(
-          benAccBeforeFix && benAccBeforeFix.open === true && projMismatchBanner
-        );
-
-        const editRuleBtn = projMismatchBanner
-          ? projMismatchBanner.querySelector(`[data-edit-account="${{benAcct.id}}"]`)
-          : null;
+        checks.projMismatchBannerAutoOpened = Boolean(benAccBeforeFix && benAccBeforeFix.open === true && projMismatchBanner);
+        const editRuleBtn = projMismatchBanner ? projMismatchBanner.querySelector(`[data-edit-account="${{benAcct.id}}"]`) : null;
         checks.projEditRuleBtnPresent = Boolean(editRuleBtn);
-        if (editRuleBtn) {{
-          editRuleBtn.click();
-          await doc.flush();
-        }}
-        checks.editDialogOpenedFromProjections =
-          doc.getElementById("account-add-dialog").open === true &&
-          doc.getElementById("acct-edit-id").value === String(benAcct.id);
+        if (editRuleBtn) {{ editRuleBtn.click(); await doc.flush(); }}
+        checks.editDialogOpenedFromProjections = doc.getElementById("account-add-dialog").open === true && doc.getElementById("acct-edit-id").value === String(benAcct.id);
 
         doc.getElementById("acct-add-inherited-rule").value = "ten_year_annual_rmd";
         doc.getElementById("acct-add-inherited-rule").dispatchEvent(new MiniEvent("change"));
@@ -994,41 +926,25 @@ def test_welcome_wizard_csv_paste_and_what_if_drawer_wiring(
         // Seed working household & accounts via API (full 4-step Welcome Wizard, TSV paste, and What-If
         // journeys run in real headless Chrome in `tests/e2e/test_e2e_scenario_gui_oracle.py`)
         await appFetch("/api/profile", {{
-          method: "PATCH",
-          headers: {{ "Content-Type": "application/json" }},
+          method: "PATCH", headers: {{ "Content-Type": "application/json" }},
           body: JSON.stringify({{
-            person_1_name: "Alex",
-            birth_year: curYr - 40,
-            is_retired: false,
-            retirement_age: 60,
-            has_partner: true,
-            person_2_name: "Jordan",
-            spouse_birth_year: curYr - 38,
-            spouse_is_retired: false,
-            spouse_retirement_age: 60,
-            filing_status: "married_filing_jointly",
-            state: "CO",
-            ss_annual_fra: 32000,
-            spouse_ss_annual_fra: 28000,
-            starting_net_pay_annual: 130000,
-            starting_trad_contrib_annual: 18000,
-            starting_roth_hsa_contrib_annual: 10000,
-            starting_spending_annual: 72000,
-            onboarding_completed: true,
+            person_1_name: "Alex", birth_year: curYr - 40, is_retired: false, retirement_age: 60,
+            has_partner: true, person_2_name: "Jordan", spouse_birth_year: curYr - 38, spouse_is_retired: false,
+            spouse_retirement_age: 60, filing_status: "married_filing_jointly", state: "CO",
+            ss_annual_fra: 32000, spouse_ss_annual_fra: 28000, starting_net_pay_annual: 130000,
+            starting_trad_contrib_annual: 18000, starting_roth_hsa_contrib_annual: 10000,
+            starting_spending_annual: 72000, onboarding_completed: true,
           }}),
         }});
         const checkingAcct = await (await appFetch("/api/accounts", {{
-          method: "POST",
-          headers: {{ "Content-Type": "application/json" }},
+          method: "POST", headers: {{ "Content-Type": "application/json" }},
           body: JSON.stringify({{ name: "Family Checking", account_type: "checking", owner: "joint" }}),
         }})).json();
         const wpAcct = await (await appFetch("/api/accounts", {{
-          method: "POST",
-          headers: {{ "Content-Type": "application/json" }},
+          method: "POST", headers: {{ "Content-Type": "application/json" }},
           body: JSON.stringify({{ name: "Workplace Savings Plan", account_type: "traditional", owner: "person_1", is_employer_plan: true }}),
         }})).json();
-        await win.WC.api.refreshDashboard({{ resetDirtyForms: true }});
-        await doc.flush();
+        await win.WC.api.refreshDashboard({{ resetDirtyForms: true }}); await doc.flush();
 
         // 2. Provenance banner on Overview (`starting_estimates`) + `[data-goto-starting-estimates]` -> Settings `#starting-estimates-fieldset`
         await goTab(doc, "overview");
@@ -1095,52 +1011,27 @@ def test_welcome_wizard_csv_paste_and_what_if_drawer_wiring(
 
         // 5b. Exercise missing_retirement_contrib_prompt (`[data-open-workplace-contrib]`) when register-only (`bootstrap_threshold_months=0`) + paycheck with $0 401(k) contributions
         await appFetch("/api/transactions", {{
-          method: "POST",
-          headers: {{ "Content-Type": "application/json" }},
-          body: JSON.stringify({{
-            account_id: checkingAcct.id,
-            posted_date: `${{curYr}}-02-14`,
-            tx_type: "cash_in",
-            payee: "Employer Payroll Deposit",
-            amount: 5500,
-            category: "salary",
-          }}),
+          method: "POST", headers: {{ "Content-Type": "application/json" }},
+          body: JSON.stringify({{ account_id: checkingAcct.id, posted_date: `${{curYr}}-02-14`, tx_type: "cash_in", payee: "Employer Payroll Deposit", amount: 5500, category: "salary" }}),
         }});
-        await appFetch("/api/profile", {{
-          method: "PATCH",
-          headers: {{ "Content-Type": "application/json" }},
-          body: JSON.stringify({{ bootstrap_threshold_months: 0 }}),
-        }});
-        await win.WC.api.refreshDashboard({{ resetDirtyForms: true }});
-        await doc.flush();
+        await appFetch("/api/profile", {{ method: "PATCH", headers: {{ "Content-Type": "application/json" }}, body: JSON.stringify({{ bootstrap_threshold_months: 0 }}) }});
+        await win.WC.api.refreshDashboard({{ resetDirtyForms: true }}); await doc.flush();
         await goTab(doc, "overview");
         const wpContribBtn = doc.querySelector("[data-open-workplace-contrib]");
         checks.missingWorkplaceContribPromptShown = Boolean(wpContribBtn);
-        wpContribBtn.click();
-        await doc.flush();
+        wpContribBtn.click(); await doc.flush();
         checks.workplaceContribBtnOpenedTxModal =
           doc.getElementById("transaction-add-dialog")?.open === true &&
           String(doc.getElementById("tx-add-account")?.value) === String(wpAcct.id) &&
           doc.getElementById("tx-add-category")?.value === "contribution";
-        doc.querySelector('#transaction-add-dialog [data-close-dialog]').click();
-        await doc.flush();
+        doc.querySelector('#transaction-add-dialog [data-close-dialog]').click(); await doc.flush();
 
         // 6. Retired Projections What-If Scenario Drawer (`Save as New Data File…` + `Apply to Plan` + `#whatif-spouse-plan-end-age`)
         await appFetch("/api/profile", {{
-          method: "PATCH",
-          headers: {{ "Content-Type": "application/json" }},
-          body: JSON.stringify({{
-            birth_year: curYr - 63,
-            spouse_birth_year: curYr - 62,
-            is_retired: true,
-            spouse_is_retired: true,
-            retirement_age: 60,
-            spouse_retirement_age: 60,
-            bootstrap_threshold_months: 12,
-          }}),
+          method: "PATCH", headers: {{ "Content-Type": "application/json" }},
+          body: JSON.stringify({{ birth_year: curYr - 63, spouse_birth_year: curYr - 62, is_retired: true, spouse_is_retired: true, retirement_age: 60, spouse_retirement_age: 60, bootstrap_threshold_months: 12 }}),
         }});
-        await win.WC.api.refreshDashboard({{ resetDirtyForms: true }});
-        await doc.flush();
+        await win.WC.api.refreshDashboard({{ resetDirtyForms: true }}); await doc.flush();
         await goTab(doc, "settings");
         const startAccRet = doc.getElementById("starting-estimates-accordion");
         const autoOpenBeforeToggle = Boolean(startAccRet && startAccRet.open === true);
@@ -1213,57 +1104,29 @@ def test_portfolios_projections_capex_whatif_wizard_and_sync_oracles(
     # Ensure >= 2 years of investment share history so `My Actual Returns` has both `< 1yr` (`YTD` -> `Period`)
     # and `>= 1yr` (`Max` -> `Ann.`) windows!
     inv_acct = next(
-        a
-        for a in list_accounts(db_path=tmp_db_path)
+        a for a in list_accounts(db_path=tmp_db_path)
         if str(a.get("account_type") or "").lower() in ("taxable", "traditional", "roth")
-        and not bool(a.get("is_closed"))
-        and str(a.get("portfolio_id") or "primary") == "primary"
+        and not bool(a.get("is_closed")) and str(a.get("portfolio_id") or "primary") == "primary"
     )
     create_transaction(
-        account_id=int(inv_acct["id"]),
-        posted_date=f"{now_yr - 2}-01-15",
-        tx_type="shares_in",
-        payee="Prior Multi-Year SPY Position",
-        ticker="SPY",
-        shares_delta=10.0,
-        price_per_share=450.0,
-        cost_basis_delta=4500.0,
-        category="opening",
-        db_path=tmp_db_path,
+        account_id=int(inv_acct["id"]), posted_date=f"{now_yr - 2}-01-15", tx_type="shares_in",
+        payee="Prior Multi-Year SPY Position", ticker="SPY", shares_delta=10.0, price_per_share=450.0,
+        cost_basis_delta=4500.0, category="opening", db_path=tmp_db_path,
     )
 
     # Seed legacy max_cycles CapEx item directly in SQLite (`max_cycles = 3`, `end_year = NULL`, `recurrence_years = 10`)
-    # Planned future in `now_yr + 2` -> implied end_year = `(now_yr + 2) + (3 - 1) * 10 = now_yr + 22`
     planned_yr = now_yr + 2
     expected_implied_end_yr = planned_yr + (3 - 1) * 10
     with get_db_connection(db_path=tmp_db_path, write=True) as conn:
         cur = conn.execute(
-            """
-            INSERT INTO capex_items (
-                name, cost, start_year, target_date, created_date, recurrence_years,
-                ongoing_annual_spend_delta, origin_type, funding_source, owner,
-                end_year, max_cycles, is_retired, version, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, 0.0, 'planned_future', 'standard', 'person_1', NULL, 3, 0, 1, ?)
-            """,
-            (
-                "Legacy Max Cycles HVAC",
-                -110000.0,
-                planned_yr,
-                f"{planned_yr}-07-01",
-                f"{now_yr}-01-15",
-                10,
-                f"{now_yr}-01-15T00:00:00Z",
-            ),
+            "INSERT INTO capex_items (name, cost, start_year, target_date, created_date, recurrence_years, "
+            "ongoing_annual_spend_delta, origin_type, funding_source, owner, end_year, max_cycles, is_retired, version, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, 0.0, 'planned_future', 'standard', 'person_1', NULL, 3, 0, 1, ?)",
+            ("Legacy Max Cycles HVAC", -110000.0, planned_yr, f"{planned_yr}-07-01", f"{now_yr}-01-15", 10, f"{now_yr}-01-15T00:00:00Z"),
         )
         legacy_capex_id = int(cur.lastrowid)
     update_user_profile(
-        {
-            "is_retired": False,
-            "spouse_is_retired": False,
-            "retirement_spend_mode": "match_current",
-            "swr_target_pct": swr_pct,
-            "mc_runs": 50,
-        },
+        {"is_retired": False, "spouse_is_retired": False, "retirement_spend_mode": "match_current", "swr_target_pct": swr_pct, "mc_runs": 50},
         db_path=tmp_db_path,
     )
 
@@ -1287,207 +1150,98 @@ def test_portfolios_projections_capex_whatif_wizard_and_sync_oracles(
         // Inject synthetic Buy & Sell highlights to verify exact `Signal Buy · <TICKER>` / `Signal Sell · <TICKER>` copy
         const origHighlights = win.WC.state.payload.portfolios_data.primary.trade_highlights;
         win.WC.state.payload.portfolios_data.primary.trade_highlights = [
-          {{
-            ticker: "SPY",
-            action: "BUY",
-            trend_rule: "MMA",
-            prev_signal_pct: 33,
-            latest_signal_pct: 67,
-            delta_exposure_pct: 34,
-            signal_target_dollars: 150000,
-            signal_changed_today: true,
-            as_of_date: "{now_yr}-03-10",
-          }},
-          {{
-            ticker: "QQQ",
-            action: "SELL",
-            trend_rule: "SMA",
-            prev_signal_pct: 100,
-            latest_signal_pct: 0,
-            delta_exposure_pct: -100,
-            signal_target_dollars: 0,
-            signal_changed_today: true,
-            as_of_date: "{now_yr}-03-10",
-          }},
+          {{ ticker: "SPY", action: "BUY", trend_rule: "MMA", prev_signal_pct: 33, latest_signal_pct: 67, delta_exposure_pct: 34, signal_target_dollars: 150000, signal_changed_today: true, as_of_date: "{now_yr}-03-10" }},
+          {{ ticker: "QQQ", action: "SELL", trend_rule: "SMA", prev_signal_pct: 100, latest_signal_pct: 0, delta_exposure_pct: -100, signal_target_dollars: 0, signal_changed_today: true, as_of_date: "{now_yr}-03-10" }},
         ];
-        win.WC.renderDashboardGrid();
-        await doc.flush();
+        win.WC.renderDashboardGrid(); await doc.flush();
         const hlText = doc.getElementById("portfolio-trade-highlights")?.textContent || "";
-        checks.tradeHighlightsRenderSignalBuyAndSignalSell =
-          hlText.includes("Signal Buy · SPY") &&
-          hlText.includes("Signal Sell · QQQ");
+        checks.tradeHighlightsRenderSignalBuyAndSignalSell = hlText.includes("Signal Buy · SPY") && hlText.includes("Signal Sell · QQQ");
         win.WC.state.payload.portfolios_data.primary.trade_highlights = origHighlights;
-        win.WC.renderDashboardGrid();
-        await doc.flush();
+        win.WC.renderDashboardGrid(); await doc.flush();
 
         // Switch to My Actual Returns: verify `(Period)` on YTD vs `(Ann.)` on Max
-        doc.querySelector('[data-portfolio-perf-view="actual"]').click();
-        await doc.flush();
-        doc.querySelector('[data-actual-returns-scope="all"]').click();
-        await doc.flush();
-        doc.querySelector('[data-actual-returns-range="ytd"]').click();
-        await doc.flush();
+        doc.querySelector('[data-portfolio-perf-view="actual"]').click(); await doc.flush();
+        doc.querySelector('[data-actual-returns-scope="all"]').click(); await doc.flush();
+        doc.querySelector('[data-actual-returns-range="ytd"]').click(); await doc.flush();
         const ytdHead = doc.querySelector("#portfolio-performance-section thead")?.textContent || "";
-        doc.querySelector('[data-actual-returns-range="max"]').click();
-        await doc.flush();
+        doc.querySelector('[data-actual-returns-range="max"]').click(); await doc.flush();
         const maxHead = doc.querySelector("#portfolio-performance-section thead")?.textContent || "";
-        checks.actualReturnsPeriodVsAnnualizedHeaders =
-          ytdHead.includes("TWR (Period)") &&
-          ytdHead.includes("Personal XIRR (Period)") &&
-          maxHead.includes("TWR (Ann.)") &&
-          maxHead.includes("Personal XIRR (Ann.)");
-        doc.querySelector('[data-portfolio-perf-view="backtest"]').click();
-        await doc.flush();
+        checks.actualReturnsPeriodVsAnnualizedHeaders = ytdHead.includes("TWR (Period)") && ytdHead.includes("Personal XIRR (Period)") && maxHead.includes("TWR (Ann.)") && maxHead.includes("Personal XIRR (Ann.)");
+        doc.querySelector('[data-portfolio-perf-view="backtest"]').click(); await doc.flush();
 
         // Expand Strategy Trade History accordion & toggle #trade-history-exit-trigger-popover
         const thAcc = doc.getElementById("portfolio-trade-history-accordion");
-        thAcc.open = true;
-        thAcc.dispatchEvent(new MiniEvent("toggle"));
-        await doc.flush();
-        const exitTrigBtn = doc.getElementById("btn-trade-history-exit-trigger-info");
-        const exitTrigPop = doc.getElementById("trade-history-exit-trigger-popover");
-        exitTrigBtn.click();
-        const exitOpen = Boolean(exitTrigPop && exitTrigPop.hasAttribute("data-popover-open"));
-        exitTrigBtn.click();
-        const exitClosed = Boolean(exitTrigPop && !exitTrigPop.hasAttribute("data-popover-open"));
-        checks.exitTriggerPopoverTogglesCleanly =
-          exitOpen && exitClosed && (exitTrigPop?.textContent || "").includes("Trailing Stop");
+        thAcc.open = true; thAcc.dispatchEvent(new MiniEvent("toggle")); await doc.flush();
+        const exitTrigBtn = doc.getElementById("btn-trade-history-exit-trigger-info"), exitTrigPop = doc.getElementById("trade-history-exit-trigger-popover");
+        exitTrigBtn.click(); const exitOpen = Boolean(exitTrigPop && exitTrigPop.hasAttribute("data-popover-open"));
+        exitTrigBtn.click(); const exitClosed = Boolean(exitTrigPop && !exitTrigPop.hasAttribute("data-popover-open"));
+        checks.exitTriggerPopoverTogglesCleanly = exitOpen && exitClosed && (exitTrigPop?.textContent || "").includes("Trailing Stop");
 
         // --- 2. PROJECTIONS: What-If P1-14 ex-CapEx Spend, Scorecard, Stage 2/3/4-5 Popovers, CapEx B-Mod-1 ---
-        await goTab(doc, "projections");
-        await doc.flush();
-
-        // Comparative scorecard labels + #scorecard-valuation-popover
+        await goTab(doc, "projections"); await doc.flush();
         const scTableText = doc.querySelector("table.scorecard-table")?.textContent || "";
-        const scPopBtn = doc.getElementById("btn-scorecard-valuation-info");
-        const scPop = doc.getElementById("scorecard-valuation-popover");
-        scPopBtn.click();
-        const scOpen = Boolean(scPop && scPop.hasAttribute("data-popover-open"));
-        scPopBtn.click();
-        const scClosed = Boolean(scPop && !scPop.hasAttribute("data-popover-open"));
+        const scPopBtn = doc.getElementById("btn-scorecard-valuation-info"), scPop = doc.getElementById("scorecard-valuation-popover");
+        scPopBtn.click(); const scOpen = Boolean(scPop && scPop.hasAttribute("data-popover-open"));
+        scPopBtn.click(); const scClosed = Boolean(scPop && !scPop.hasAttribute("data-popover-open"));
         checks.scorecardLabelsAndValuationPopover =
-          scOpen &&
-          scClosed &&
-          scTableText.includes("Ending Spendable Value (During Your Lifetime)") &&
-          scTableText.includes("Ending After-Tax Wealth to Heirs") &&
-          scTableText.includes("Lifetime Taxes + Healthcare Cost") &&
-          scTableText.includes("Annual Retirement Spending") &&
-          scTableText.includes("Annual Income From Investments");
+          scOpen && scClosed && scTableText.includes("Ending Spendable Value (During Your Lifetime)") &&
+          scTableText.includes("Ending After-Tax Wealth to Heirs") && scTableText.includes("Lifetime Taxes + Healthcare Cost") &&
+          scTableText.includes("Annual Retirement Spending") && scTableText.includes("Annual Income From Investments");
 
-        // What-If #whatif-annual-spend pre-fills permanent_core_annual_spend (without double-counting active_ongoing_spend_delta) & +$1 changes Target FI by +1/swr_dec
+        // What-If #whatif-annual-spend pre-fills permanent_core_annual_spend & +$1 changes Target FI by +1/swr_dec
         const cfTelem = win.WC.state.payload.widgets.cash_flow_run_rate;
-        const expectedExCapexSpend = Math.round(
-          Math.max(0, Number(cfTelem.permanent_core_annual_spend))
-        );
+        const expectedExCapexSpend = Math.round(Math.max(0, Number(cfTelem.permanent_core_annual_spend)));
         const syntheticBaseline = win.WC.projections.resolveWhatIfBaselineDefaults({{
-          user_profile: {{
-            ...win.WC.state.payload.user_profile,
-            retirement_spend_mode: "match_current",
-            retirement_planning_mode: "fixed_both",
-          }},
+          user_profile: {{ ...win.WC.state.payload.user_profile, retirement_spend_mode: "match_current", retirement_planning_mode: "fixed_both" }},
           widgets: {{
             ...win.WC.state.payload.widgets,
-            cash_flow_run_rate: {{
-              ...cfTelem,
-              permanent_core_annual_spend: 64000,
-              core_annual_spend: 65200,
-              active_ongoing_spend_delta: 4800,
-              amortized_capex_annual: 11000,
-              true_normalized_annual_run_rate: 81000,
-            }},
+            cash_flow_run_rate: {{ ...cfTelem, permanent_core_annual_spend: 64000, core_annual_spend: 65200, active_ongoing_spend_delta: 4800, amortized_capex_annual: 11000, true_normalized_annual_run_rate: 81000 }},
           }},
         }});
-        doc.getElementById("btn-toggle-what-if-drawer").click();
-        await doc.flush();
-        const wiSpendInp = doc.getElementById("whatif-annual-spend");
-        const prefilledSpend = Number(wiSpendInp.value);
-        checks.whatIfPrefillsExCapexRecurringSpend =
-          Number(cfTelem.amortized_capex_annual) >= 11000 &&
-          prefilledSpend === expectedExCapexSpend &&
-          syntheticBaseline.annual_spending === 64000;
-
-        wiSpendInp.value = String(prefilledSpend + 1);
-        wiSpendInp.dispatchEvent(new MiniEvent("input", {{ bubbles: true }}));
-        doc.getElementById("btn-run-what-if").click();
-        await doc.flush();
+        doc.getElementById("btn-toggle-what-if-drawer").click(); await doc.flush();
+        const wiSpendInp = doc.getElementById("whatif-annual-spend"), prefilledSpend = Number(wiSpendInp.value);
+        checks.whatIfPrefillsExCapexRecurringSpend = Number(cfTelem.amortized_capex_annual) >= 11000 && prefilledSpend === expectedExCapexSpend && syntheticBaseline.annual_spending === 64000;
+        wiSpendInp.value = String(prefilledSpend + 1); wiSpendInp.dispatchEvent(new MiniEvent("input", {{ bubbles: true }}));
+        doc.getElementById("btn-run-what-if").click(); await doc.flush();
         const wiRes = win.WC.state.whatIfResult;
-        const baseFi = Number(wiRes?.baseline?.real?.accumulation?.target_fi_number);
-        const whatIfFi = Number(wiRes?.what_if?.real?.accumulation?.target_fi_number);
-        const observedFiDelta = whatIfFi - baseFi;
-        doc.getElementById("btn-what-if-reset").click();
-        await doc.flush();
+        const observedFiDelta = Number(wiRes?.what_if?.real?.accumulation?.target_fi_number) - Number(wiRes?.baseline?.real?.accumulation?.target_fi_number);
+        doc.getElementById("btn-what-if-reset").click(); await doc.flush();
 
         // CapEx B-Mod-1: conditional Repeat until year, legacy max_cycles -> implied end_year, QCD hint/badge & Save-disable
-        doc.getElementById("btn-open-add-capex").click();
-        await doc.flush();
-        const capexDlg = doc.getElementById("capex-edit-dialog");
-        const capexSubBtn = doc.getElementById("btn-submit-capex-dialog");
-        const capexEndWrap = doc.getElementById("capex-edit-end-year-wrap");
-        const capexRecInp = doc.getElementById("capex-edit-recurrence");
-        const capexFundSel = doc.getElementById("capex-edit-funding-source");
-        const capexHint = doc.getElementById("capex-funding-hint");
-
+        doc.getElementById("btn-open-add-capex").click(); await doc.flush();
+        const capexDlg = doc.getElementById("capex-edit-dialog"), capexSubBtn = doc.getElementById("btn-submit-capex-dialog");
+        const capexEndWrap = doc.getElementById("capex-edit-end-year-wrap"), capexRecInp = doc.getElementById("capex-edit-recurrence");
+        const capexFundSel = doc.getElementById("capex-edit-funding-source"), capexHint = doc.getElementById("capex-funding-hint");
         const hiddenWhenRecZero = capexEndWrap.hidden === true && capexSubBtn.disabled === true;
         doc.getElementById("capex-edit-name").value = "Charitable IRA Gift";
-        doc.getElementById("capex-edit-cost").value = "0";
-        doc.getElementById("capex-edit-cost").dispatchEvent(new MiniEvent("input", {{ bubbles: true }}));
+        doc.getElementById("capex-edit-cost").value = "0"; doc.getElementById("capex-edit-cost").dispatchEvent(new MiniEvent("input", {{ bubbles: true }}));
         const disabledWhenZeroCost = capexSubBtn.disabled === true;
-
         doc.getElementById("capex-edit-cost").value = "-8000";
         doc.getElementById("capex-edit-target-date").value = "{now_yr + 1}-06-01";
         doc.getElementById("capex-edit-created-date").value = "{now_yr + 2}-01-01";
         doc.getElementById("capex-edit-created-date").dispatchEvent(new MiniEvent("input", {{ bubbles: true }}));
         const disabledWhenCreatedAfterTarget = capexSubBtn.disabled === true;
-
         doc.getElementById("capex-edit-created-date").value = "{now_yr}-02-01";
         doc.getElementById("capex-edit-created-date").dispatchEvent(new MiniEvent("input", {{ bubbles: true }}));
-        const enabledWhenStandardValid = capexSubBtn.disabled === false;
-        const stdHintText = capexHint.textContent || "";
-
-        capexRecInp.value = "5";
-        capexRecInp.dispatchEvent(new MiniEvent("input", {{ bubbles: true }}));
+        const enabledWhenStandardValid = capexSubBtn.disabled === false, stdHintText = capexHint.textContent || "";
+        capexRecInp.value = "5"; capexRecInp.dispatchEvent(new MiniEvent("input", {{ bubbles: true }}));
         const shownWhenRecPositive = capexEndWrap.hidden === false;
-        capexRecInp.value = "0";
-        capexRecInp.dispatchEvent(new MiniEvent("input", {{ bubbles: true }}));
-
-        capexFundSel.value = "qcd";
-        capexFundSel.dispatchEvent(new MiniEvent("change", {{ bubbles: true }}));
+        capexRecInp.value = "0"; capexRecInp.dispatchEvent(new MiniEvent("input", {{ bubbles: true }}));
+        capexFundSel.value = "qcd"; capexFundSel.dispatchEvent(new MiniEvent("change", {{ bubbles: true }}));
         const qcdHintText = capexHint.textContent || "";
-        submitFormElement(doc.getElementById("capex-edit-form"));
-        await doc.flush();
-
+        submitFormElement(doc.getElementById("capex-edit-form")); await doc.flush();
         const capexTableText = doc.querySelector('[data-widget-id="capex_register"]')?.textContent || "";
         checks.capexConditionalEndYearQcdBadgeAndSaveDisable =
-          hiddenWhenRecZero &&
-          disabledWhenZeroCost &&
-          disabledWhenCreatedAfterTarget &&
-          enabledWhenStandardValid &&
-          shownWhenRecPositive &&
-          stdHintText.includes("Draws from your linked funding account") &&
-          qcdHintText.includes("$111,000/yr") &&
-          qcdHintText.includes("70½") &&
-          capexTableText.includes("Tax-free IRA QCD ($0 tax)");
+          hiddenWhenRecZero && disabledWhenZeroCost && disabledWhenCreatedAfterTarget && enabledWhenStandardValid && shownWhenRecPositive &&
+          stdHintText.includes("Draws from your linked funding account") && qcdHintText.includes("$111,000/yr") && qcdHintText.includes("70½") && capexTableText.includes("Tax-free IRA QCD ($0 tax)");
 
         // Edit legacy max_cycles item -> verify implied end_year prefilled & max_cycles: null saved
         let patchCapexBody = null;
-        fetchHook = async (urlStr, opts) => {{
-          if (String(urlStr).includes("/api/capex/{legacy_capex_id}") && opts?.method === "PATCH") {{
-            patchCapexBody = JSON.parse(opts.body);
-          }}
-        }};
-        win.WC.projections.openEditCapexDialogById({legacy_capex_id});
-        await doc.flush();
-        const prefilledEndYear = doc.getElementById("capex-edit-end-year").value;
-        const endWrapVisibleOnLegacy = doc.getElementById("capex-edit-end-year-wrap").hidden === false;
-        submitFormElement(doc.getElementById("capex-edit-form"));
-        await doc.flush();
-        fetchHook = null;
-        checks.legacyMaxCyclesConvertedToImpliedEndYearOnEdit =
-          endWrapVisibleOnLegacy &&
-          prefilledEndYear === "{expected_implied_end_yr}" &&
-          Boolean(patchCapexBody) &&
-          patchCapexBody.end_year === {expected_implied_end_yr} &&
-          patchCapexBody.max_cycles === null;
+        fetchHook = async (urlStr, opts) => {{ if (String(urlStr).includes("/api/capex/{legacy_capex_id}") && opts?.method === "PATCH") patchCapexBody = JSON.parse(opts.body); }};
+        win.WC.projections.openEditCapexDialogById({legacy_capex_id}); await doc.flush();
+        const prefilledEndYear = doc.getElementById("capex-edit-end-year").value, endWrapVisibleOnLegacy = doc.getElementById("capex-edit-end-year-wrap").hidden === false;
+        submitFormElement(doc.getElementById("capex-edit-form")); await doc.flush(); fetchHook = null;
+        checks.legacyMaxCyclesConvertedToImpliedEndYearOnEdit = endWrapVisibleOnLegacy && prefilledEndYear === "{expected_implied_end_yr}" && Boolean(patchCapexBody) && patchCapexBody.end_year === {expected_implied_end_yr} && patchCapexBody.max_cycles === null;
 
         // Stage 2, 3, 4, and 5 .eb-popovers
         const verifyStagePopover = async (stageNum, btnId, popId) => {{
@@ -1505,40 +1259,18 @@ def test_portfolios_projections_capex_whatif_wizard_and_sync_oracles(
         const s5RmdOk = await verifyStagePopover(5, "btn-stage5-rmd-table-info", "stage5-rmd-table-popover");
         const profBeforeGap = win.WC.state.payload.user_profile;
         await appFetch("/api/profile", {{
-          method: "PATCH",
-          headers: {{ "Content-Type": "application/json" }},
-          body: JSON.stringify({{
-            stage_override: 5,
-            has_partner: true,
-            household_size: 2,
-            filing_status: "married_filing_jointly",
-            birth_year: {now_yr - 75},
-            spouse_birth_year: {now_yr - 60},
-          }}),
+          method: "PATCH", headers: {{ "Content-Type": "application/json" }},
+          body: JSON.stringify({{ stage_override: 5, has_partner: true, household_size: 2, filing_status: "married_filing_jointly", birth_year: {now_yr - 75}, spouse_birth_year: {now_yr - 60} }}),
         }});
-        await win.WC.api.refreshDashboard({{ resetDirtyForms: true }});
-        await doc.flush();
+        await win.WC.api.refreshDashboard({{ resetDirtyForms: true }}); await doc.flush();
         const rmdCardGapHtml = doc.querySelector('[data-stage-calculator="stage5-rmd-schedule"]')?.innerHTML || "";
         const rmdPopGapHtml = doc.getElementById("stage5-rmd-table-popover")?.innerHTML || "";
-        const s5SpouseGapNoteOk =
-          rmdCardGapHtml.includes("Spouse age difference (15 yrs):") &&
-          rmdCardGapHtml.includes("Table II") &&
-          rmdPopGapHtml.includes("Spouse age difference (15 yrs):") &&
-          rmdPopGapHtml.includes("Table II");
+        const s5SpouseGapNoteOk = rmdCardGapHtml.includes("Spouse age difference (15 yrs):") && rmdCardGapHtml.includes("Table II") && rmdPopGapHtml.includes("Spouse age difference (15 yrs):") && rmdPopGapHtml.includes("Table II");
         await appFetch("/api/profile", {{
-          method: "PATCH",
-          headers: {{ "Content-Type": "application/json" }},
-          body: JSON.stringify({{
-            stage_override: 0,
-            has_partner: Boolean(profBeforeGap.has_partner),
-            household_size: Number(profBeforeGap.household_size || 2),
-            filing_status: profBeforeGap.filing_status || "married_filing_jointly",
-            birth_year: Number(profBeforeGap.birth_year),
-            spouse_birth_year: profBeforeGap.spouse_birth_year ?? null,
-          }}),
+          method: "PATCH", headers: {{ "Content-Type": "application/json" }},
+          body: JSON.stringify({{ stage_override: 0, has_partner: Boolean(profBeforeGap.has_partner), household_size: Number(profBeforeGap.household_size || 2), filing_status: profBeforeGap.filing_status || "married_filing_jointly", birth_year: Number(profBeforeGap.birth_year), spouse_birth_year: profBeforeGap.spouse_birth_year ?? null }}),
         }});
-        await win.WC.api.refreshDashboard({{ resetDirtyForms: true }});
-        await doc.flush();
+        await win.WC.api.refreshDashboard({{ resetDirtyForms: true }}); await doc.flush();
         checks.stage2To5PopoversToggleCleanly = s2Ok && s3Ok && s4Ok && s5Ok && s5RmdOk && s5SpouseGapNoteOk;
 
         // --- 3. REVISION WATCHER OPEN-<DIALOG> DEFERRAL + IDLE ?prewarm=1 CACHE INVALIDATION ---
@@ -1609,60 +1341,26 @@ def test_portfolios_projections_capex_whatif_wizard_and_sync_oracles(
           win.WC.portfolios.state.ACTIVE_TIMEFRAME === "max";
 
         // --- 4. WELCOME WIZARD: #wiz-household-size, Post-Step-2 Close Hydration & Step 4 Back Non-Duplication ---
-        // Create an isolated empty datafile to exercise fresh onboarding cleanly
         const origSlugBeforeWiz = win.WC.state.payload.datafiles.active_slug || "my_household";
-        const createDfResp = await appFetch("/api/datafiles", {{
-          method: "POST",
-          headers: {{ "Content-Type": "application/json" }},
-          body: JSON.stringify({{ display_name: "Wizard Oracle File", switch_to: true }}),
-        }});
+        const createDfResp = await appFetch("/api/datafiles", {{ method: "POST", headers: {{ "Content-Type": "application/json" }}, body: JSON.stringify({{ display_name: "Wizard Oracle File", switch_to: true }}) }});
         if (!createDfResp.ok) throw new Error("Failed to create wizard datafile: " + createDfResp.status);
-        await appFetch("/api/profile", {{
-          method: "PATCH",
-          headers: {{ "Content-Type": "application/json" }},
-          body: JSON.stringify({{ has_partner: false, household_size: 1, filing_status: "single" }}),
-        }});
-        await win.WC.api.refreshDashboard({{ resetDirtyForms: true }});
-        await doc.flush();
+        await appFetch("/api/profile", {{ method: "PATCH", headers: {{ "Content-Type": "application/json" }}, body: JSON.stringify({{ has_partner: false, household_size: 1, filing_status: "single" }}) }});
+        await win.WC.api.refreshDashboard({{ resetDirtyForms: true }}); await doc.flush();
 
-        win.WC.ui.openWelcomeWizard(2, {{ resetDraft: true }});
-        await doc.flush();
-        const wizDlg = doc.getElementById("welcome-wizard-dialog");
-        const wizPartnerCb = doc.getElementById("wiz-has-partner");
-        const wizHhInp = doc.getElementById("wiz-household-size");
-        wizPartnerCb.checked = false;
-        wizPartnerCb.dispatchEvent(new MiniEvent("change", {{ bubbles: true }}));
+        win.WC.ui.openWelcomeWizard(2, {{ resetDraft: true }}); await doc.flush();
+        const wizDlg = doc.getElementById("welcome-wizard-dialog"), wizPartnerCb = doc.getElementById("wiz-has-partner"), wizHhInp = doc.getElementById("wiz-household-size");
+        wizPartnerCb.checked = false; wizPartnerCb.dispatchEvent(new MiniEvent("change", {{ bubbles: true }}));
         const hh1WhenSingle = wizHhInp.value === "1";
-        wizPartnerCb.checked = true;
-        wizPartnerCb.dispatchEvent(new MiniEvent("change", {{ bubbles: true }}));
+        wizPartnerCb.checked = true; wizPartnerCb.dispatchEvent(new MiniEvent("change", {{ bubbles: true }}));
         const hh2WhenPartner = wizHhInp.value === "2";
-
-        // Manually set household size to 4 (2 dependents) -> persists across Step 2 submit + early close hydration!
-        wizHhInp.value = "4";
-        wizHhInp.dispatchEvent(new MiniEvent("input", {{ bubbles: true }}));
-        doc.getElementById("wiz-p1-name").value = "Maya Wizard";
-        doc.getElementById("wiz-birth-year").value = "{now_yr - 42}";
-        doc.getElementById("wiz-p2-name").value = "Noah Wizard";
-        doc.getElementById("wiz-spouse-birth-year").value = "{now_yr - 40}";
-        submitFormElement(doc.getElementById("wizard-step2-form"));
-        await doc.flush();
+        wizHhInp.value = "4"; wizHhInp.dispatchEvent(new MiniEvent("input", {{ bubbles: true }}));
+        doc.getElementById("wiz-p1-name").value = "Maya Wizard"; doc.getElementById("wiz-birth-year").value = "{now_yr - 42}";
+        doc.getElementById("wiz-p2-name").value = "Noah Wizard"; doc.getElementById("wiz-spouse-birth-year").value = "{now_yr - 40}";
+        submitFormElement(doc.getElementById("wizard-step2-form")); await doc.flush();
         const skipLabelChanged = doc.getElementById("btn-skip-welcome-wizard").textContent === "Finish later";
-
-        // Close dialog after Step 2 via [data-close-dialog] -> dirty close triggers refreshDashboardPayload!
-        wizDlg.querySelector("[data-close-dialog]").click();
-        await doc.flush();
-        checks.wizardHouseholdSizeAndPostStep2CloseHydration =
-          hh1WhenSingle &&
-          hh2WhenPartner &&
-          skipLabelChanged &&
-          win.WC.state.payload.user_profile.person_1_name === "Maya Wizard" &&
-          Number(win.WC.state.payload.user_profile.household_size) === 4;
-
-        await appFetch("/api/datafiles/switch", {{
-          method: "POST",
-          headers: {{ "Content-Type": "application/json" }},
-          body: JSON.stringify({{ slug: origSlugBeforeWiz }}),
-        }});
+        wizDlg.querySelector("[data-close-dialog]").click(); await doc.flush();
+        checks.wizardHouseholdSizeAndPostStep2CloseHydration = hh1WhenSingle && hh2WhenPartner && skipLabelChanged && win.WC.state.payload.user_profile.person_1_name === "Maya Wizard" && Number(win.WC.state.payload.user_profile.household_size) === 4;
+        await appFetch("/api/datafiles/switch", {{ method: "POST", headers: {{ "Content-Type": "application/json" }}, body: JSON.stringify({{ slug: origSlugBeforeWiz }}) }});
 
         process.stdout.write(JSON.stringify({{ checks, observedFiDelta, httpErrors }}));
         """,
@@ -2491,5 +2189,310 @@ def test_decum_cone_conditional_failure_paths_overlay(live_gui_server: str, tmp_
     )
     assert res["httpErrors"] == []
     assert all(res["checks"].values()), f"Projections cone failure overlay check failed: {res['checks']}"
+
+
+@pytest.mark.fast_non_projection_mc
+def test_projections_ss_claiming_age_sweep_streaming_drift_whatif_and_static_demo(
+    live_gui_server: str, tmp_path: Path
+) -> None:
+    """
+    Exercises Social Security Claiming Age Sweep (`proj_ss_sweep.js`) end-to-end:
+      1. Placement after `table.scorecard-table` + `<span>`-only `<summary>`, 1-click shortcuts
+         from Stage 4 header & retired What-If `#whatif-ss-age-field-wrap` (preserving 4 `.form-field`s),
+         and `#ss-claiming-sweep-popover`.
+      2. Non-blocking SSE streaming (`busyDepth === 0`, `.app-main.inert === false`, revision deferral),
+         live `<progress>`, mid-stream cell click + `updated_cells_crossover`, dynamic `viz_config`
+         green/red `WC.rgba` tints, Stop -> partial save -> Resume (`resume_partial: true`) -> Complete.
+      3. 2-pill `Partial draft` vs `Last complete` switcher, 3-state `"Data as of YYYY-MM-DD"` drift
+         banner (`current`, `minor_drift`, `assumptions_changed` + `change_items`), `Past` / `Locked`
+         badges, 1-person `Single` disable-in-place `#ss-sweep-anchor-p2`, `Load into What-If`
+         (`POST /api/projections/what-if`), `Clear Saved` (`DELETE`), and `static_demo` read-only mode.
+    """
+    res = _run_node_gui_scenario(
+        tmp_path,
+        live_gui_server,
+        r"""
+        const { doc, win, httpErrors } = await bootAppPage("#projections");
+        const checks = {};
+        const mkSlice = (obj, tax = 510000, hlth = 180000, conv = 440000, solv = true, depAge = null) => ({
+          objective_value: obj, lifetime_spend_optimal: 2400000, ending_objective_value: obj - 2400000,
+          terminal_wealth_optimal: obj - 2400000, retiree_spendable_optimal: obj - 2150000,
+          optimal_ending_gross_wealth: obj + 500000, ending_roth_bal: 1900000, lifetime_tax_optimal: tax,
+          lifetime_health_optimal: hlth, lifetime_irmaa_surcharges: 32000, lifetime_aca_subsidies: 48000,
+          total_conversions: conv, lifetime_rmd_optimal: 260000, solvency_passed: solv, depleted_age: depAge,
+        });
+        const mkCell = (key, c1, c2, realObj, nomObj, crossAge) => ({
+          key, c1, c2, crossover_age_vs_anchor: crossAge, real: mkSlice(realObj), nominal: mkSlice(nomObj),
+        });
+        const ages = [62, 63, 64, 65, 66, 67, 68, 69, 70];
+        const statusElig = Object.fromEntries(ages.map((a) => [String(a), "eligible"]));
+        const fullDomain = {
+          has_partner: true, c1_ages: ages, c2_ages: ages, c1_eligible_ages: ages, c2_eligible_ages: ages,
+          c1_status_by_age: statusElig, c2_status_by_age: statusElig, eligible_count: 81,
+          default_anchor_c1: 67, default_anchor_c2: 67, can_run_sweep: true, disabled_reason: null,
+        };
+
+        // 1. Placement, <span>-only <summary>, and popover
+        const decCardHtml = doc.querySelector('[data-widget-id="decumulation_tax_projection"]')?.innerHTML || "";
+        const acc = doc.getElementById("ss-claiming-sweep-accordion");
+        checks.placedAfterScorecardWithSpanOnlySummary =
+          Boolean(acc) && decCardHtml.includes("Cumulative Retirement Spending") &&
+          decCardHtml.indexOf("scorecard-table") < decCardHtml.indexOf('id="ss-claiming-sweep-accordion"') &&
+          acc.querySelector("summary h2, summary h3, summary h4") === null;
+        doc.getElementById("btn-ss-claiming-sweep-info").click();
+        const pop = doc.getElementById("ss-claiming-sweep-popover");
+        checks.popoverExplainsFullEngineAndCrossover =
+          Boolean(pop?.hasAttribute("data-popover-open")) &&
+          (pop?.textContent || "").includes("IRMAA") &&
+          (pop?.textContent || "").includes("50% spousal") &&
+          (pop?.textContent || "").includes("Crossover Age");
+        doc.getElementById("btn-ss-claiming-sweep-info").click();
+
+        // 2. Shortcuts from Stage 4 header and Retired What-If drawer (strictly 4 .form-field groups)
+        await appFetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stage_override: 4, is_retired: true, spouse_is_retired: true }) });
+        await win.WC.api.refreshDashboard({ resetDirtyForms: true }); await doc.flush();
+        doc.querySelector('[data-stage-calculator="stage4-ss-claiming"] [data-action="open-ss-claiming-sweep"]').click();
+        await doc.flush();
+        const stage4OpenedSweep = doc.getElementById("ss-claiming-sweep-accordion")?.open === true;
+        doc.getElementById("ss-claiming-sweep-accordion").querySelector("summary").click(); await doc.flush();
+        doc.getElementById("btn-toggle-what-if-drawer").click(); await doc.flush();
+        const wiDrawer = doc.getElementById("what-if-drawer");
+        const wiFourFieldsPreserved = wiDrawer?.querySelectorAll(".form-field").length === 4;
+        doc.querySelector('#whatif-ss-age-field-wrap [data-action="open-ss-claiming-sweep"]').click(); await doc.flush();
+        checks.shortcutsFromStage4AndWhatIfOpenSweep = stage4OpenedSweep && wiFourFieldsPreserved && doc.getElementById("ss-claiming-sweep-accordion")?.open === true;
+        await appFetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stage_override: 0, is_retired: false, spouse_is_retired: false }) });
+        await win.WC.api.refreshDashboard({ resetDirtyForms: true }); await doc.flush();
+
+        // 2b. Live unmocked SSE round-trip against real FastAPI `/api/projections/ss-sweep/stream` + `DELETE` (Single age 69 -> 2 cells: 69, 70)
+        const profOrig = await (await appFetch("/api/profile")).json();
+        const curYr = Number(win.WC.fmt.todayIsoLocal().slice(0, 4));
+        await appFetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filing_status: "single", has_partner: false, household_size: 1, birth_year: curYr - 69, is_retired: true, ss_claim_age: 70, ss_annual_fra: 34000 }) });
+        await win.WC.api.refreshDashboard({ resetDirtyForms: true }); await doc.flush();
+        doc.getElementById("btn-run-ss-sweep").click(); await doc.flush();
+        const liveSaved = win.WC.state.payload.widgets.decumulation_tax_projection.saved_ss_sweep?.complete;
+        const liveBanner = doc.getElementById("ss-sweep-provenance-banner")?.textContent || "";
+        doc.getElementById("btn-clear-ss-sweep").click(); await doc.flush();
+        const liveCleared = win.WC.state.payload.widgets.decumulation_tax_projection.saved_ss_sweep?.complete === null;
+        checks.realFastApiSseRoundTripAndDelete = Boolean(liveSaved && liveSaved.completed_count === 2 && liveSaved.cells?.["69"] && liveSaved.cells?.["70"] && liveBanner.includes("Plan inputs unchanged") && liveCleared);
+        await appFetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filing_status: profOrig.filing_status, has_partner: profOrig.has_partner, household_size: profOrig.household_size, birth_year: profOrig.birth_year, is_retired: profOrig.is_retired, ss_claim_age: profOrig.ss_claim_age, ss_annual_fra: profOrig.ss_annual_fra }) });
+        await win.WC.api.refreshDashboard({ resetDirtyForms: true }); await doc.flush();
+
+        // 3. Non-blocking chunked SSE stream -> mid-stream inspection + diverging tints -> Stop -> Resume -> Done
+        win.WC.state.payload.widgets.decumulation_tax_projection.saved_ss_sweep = {
+          optimization_goal: "heirs", objective_label: "Ending After-Tax Wealth to Heirs",
+          domain: fullDomain, complete: null, partial: null,
+        };
+        win.WC.projections.rerenderProjectionsTab(); await doc.flush();
+        doc.getElementById("ss-sweep-anchor-p1").value = "66";
+        doc.getElementById("ss-sweep-anchor-p1").dispatchEvent(new MiniEvent("change"));
+        doc.getElementById("ss-sweep-corner-scouts").checked = false;
+        doc.getElementById("ss-sweep-corner-scouts").dispatchEvent(new MiniEvent("change"));
+        await doc.flush();
+
+        const origFetch = globalThis.fetch;
+        const enc = new TextEncoder();
+        let streamReqs = [], cancelCount = 0, deleteUrls = [], releaseFirstStream = null;
+        const c6667 = mkCell("66:67", 66, 67, 4000000, 7200000, null);
+        const c7062 = mkCell("70:62", 70, 62, 4250000, 7650000, null);
+        const c6262 = mkCell("62:62", 62, 62, 3820000, 6900000, null);
+        const partialObj = {
+          optimization_goal: "heirs", objective_label: "Ending After-Tax Wealth to Heirs", status: "partial",
+          anchor_c1: 66, anchor_c2: 67, anchor_key: "66:67", best_key_real: "70:62", best_key_nominal: "70:62",
+          has_partner: true, include_corner_scouts: false, dp_precision: "standard", eligible_count: 81, completed_count: 3,
+          as_of_local_date: "2026-12-28", cells: { "66:67": c6667, "70:62": { ...c7062, crossover_age_vs_anchor: 79 }, "62:62": c6262 },
+          staleness_diff: { as_of_local_date: "2026-12-28", today_local_date: "2026-12-28", days_elapsed: 0, freshness_state: "current", can_resume_partial: true, max_balance_drift_pct: 0, change_items: [] },
+        };
+        const completeObj = {
+          ...partialObj, status: "complete", completed_count: 81,
+          staleness_diff: { ...partialObj.staleness_diff, freshness_state: "current" },
+        };
+
+        globalThis.fetch = async (input, init) => {
+          const u = typeof input === "string" ? input : String(input?.url || "");
+          if (u.endsWith("/api/projections/ss-sweep/stream")) {
+            const body = JSON.parse(init.body);
+            streamReqs.push(body);
+            if (!body.resume) {
+              const stream = new ReadableStream({
+                async start(controller) {
+                  controller.enqueue(enc.encode(`event: meta\ndata: ${JSON.stringify({ optimization_goal: "heirs", objective_label: "Ending After-Tax Wealth to Heirs", domain: fullDomain, anchor_c1: 66, anchor_c2: 67, anchor_key: "66:67", eligible_count: 81, completed_count: 0, resumed_cells: {}, in_flight_keys: ["66:67", "70:62", "62:62", "70:70"], as_of_local_date: "2026-12-28" })}\n\n`));
+                  controller.enqueue(enc.encode(`event: cell\ndata: ${JSON.stringify({ cell: c7062, completed_count: 1, eligible_count: 81, in_flight_keys: ["66:67", "62:62", "70:70"], best_key_real: "70:62", best_key_nominal: "70:62", elapsed_sec: 2 })}\n\n`));
+                  controller.enqueue(enc.encode(`event: cell\ndata: ${JSON.stringify({ cell: c6667, completed_count: 2, eligible_count: 81, in_flight_keys: ["62:62", "70:70"], best_key_real: "70:62", best_key_nominal: "70:62", elapsed_sec: 4, updated_cells_crossover: { "70:62": 79 } })}\n\n`));
+                  controller.enqueue(enc.encode(`event: cell\ndata: ${JSON.stringify({ cell: c6262, completed_count: 3, eligible_count: 81, in_flight_keys: ["70:70"], best_key_real: "70:62", best_key_nominal: "70:62", elapsed_sec: 5 })}\n\n`));
+                  await new Promise((r) => { releaseFirstStream = r; });
+                  controller.enqueue(enc.encode(`event: cancelled\ndata: ${JSON.stringify({ partial: partialObj, complete: null, completed_count: 3, eligible_count: 81, state_revision: 99, elapsed_sec: 6 })}\n\n`));
+                  controller.close();
+                },
+              });
+              return new Response(stream, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+            }
+            const resText =
+              `event: meta\ndata: ${JSON.stringify({ optimization_goal: "heirs", objective_label: "Ending After-Tax Wealth to Heirs", domain: fullDomain, anchor_c1: 66, anchor_c2: 67, anchor_key: "66:67", eligible_count: 81, completed_count: 3, resumed_cells: partialObj.cells, in_flight_keys: [], as_of_local_date: "2026-12-28" })}\n\n` +
+              `event: done\ndata: ${JSON.stringify({ sweep: completeObj, state_revision: 100, elapsed_sec: 8 })}\n\n`;
+            return new Response(resText, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+          }
+          if (u.endsWith("/api/projections/ss-sweep/cancel")) {
+            cancelCount += 1;
+            if (releaseFirstStream) releaseFirstStream();
+            return new Response(JSON.stringify({ cancelled: true }), { status: 200, headers: { "Content-Type": "application/json" } });
+          }
+          if (u.includes("/api/projections/ss-sweep?") && init?.method === "DELETE") {
+            deleteUrls.push(u);
+            return new Response(JSON.stringify({ deleted: true, state_revision: 101 }), { status: 200, headers: { "Content-Type": "application/json" } });
+          }
+          return origFetch(input, init);
+        };
+
+        try {
+          doc.getElementById("btn-run-ss-sweep").click();
+          await new Promise((r) => setTimeout(r, 40));
+
+          const midStatus = doc.getElementById("ss-sweep-progress-status")?.textContent || "";
+          const runtimeNoteCouple = doc.getElementById("ss-sweep-runtime-note")?.textContent || "";
+          const midProg = doc.getElementById("ss-sweep-progress-bar");
+          const bestCellMid = doc.querySelector('[data-ss-sweep-cell="70:62"]');
+          const worstCellMid = doc.querySelector('[data-ss-sweep-cell="62:62"]');
+          const solvingCellMid = doc.querySelector('[data-ss-sweep-cell="70:70"]');
+          checks.midStreamNonBlockingAndDivergingVizTints =
+            win.WC.state.busyDepth === 0 &&
+            doc.getElementById("btn-run-ss-sweep")?.getAttribute("aria-describedby") === "ss-sweep-runtime-note" &&
+            runtimeNoteCouple.includes("typically 1–3 minutes") && runtimeNoteCouple.includes("Resume Remaining Pairs") &&
+            doc.querySelector(".app-main")?.inert === false &&
+            win.WC.getTab("projections").shouldDeferBackgroundRefresh() === true &&
+            midStatus.includes("Testing pair 3 of 81 (1 in progress)") &&
+            midProg?.getAttribute("value") === "3" && midProg?.getAttribute("max") === "81" &&
+            (bestCellMid?.textContent || "").includes("+$250,000") &&
+            (bestCellMid?.textContent || "").includes("Highest so far") &&
+            String(bestCellMid?.getAttribute("style") || "").includes("rgba(24, 128, 56,") &&
+            String(worstCellMid?.getAttribute("style") || "").includes("rgba(217, 48, 37,") &&
+            (solvingCellMid?.textContent || "").includes("Solving…");
+
+          // Click finished cell mid-stream + check updated_cells_crossover ("Age 79")
+          bestCellMid.click();
+          const midInspect = doc.getElementById("ss-sweep-inspection-strip")?.textContent || "";
+          checks.midStreamCellClickAndRetroactiveCrossover =
+            midInspect.includes("Age 79") && midInspect.includes("+$250,000") && midInspect.includes("Modeled Total (Spent + Ending)") && midInspect.includes("$2,400,000") && midInspect.includes("$1,850,000");
+
+          // Stop Sweep -> saves partial -> enables Resume Remaining 78 Pairs
+          doc.getElementById("btn-stop-ss-sweep").click();
+          await doc.flush();
+          const resumeBtn = doc.getElementById("btn-resume-ss-sweep");
+          checks.stoppedSweepEnablesResumePartial =
+            cancelCount === 1 &&
+            Boolean(resumeBtn && !resumeBtn.hidden && !resumeBtn.disabled) &&
+            (resumeBtn?.textContent || "").includes("Resume Remaining 78 Pairs");
+
+          // Resume -> completes -> clears partial, updates revision, shows "Data as of 2026-12-28 · Plan inputs unchanged"
+          resumeBtn.click();
+          await doc.flush();
+          const bannerCurrent = doc.getElementById("ss-sweep-provenance-banner");
+          checks.resumedAndCompletedWithCurrentProvenance =
+            streamReqs.length === 2 &&
+            streamReqs[0].anchor_ss_claim_age === 66 && streamReqs[0].include_corner_scouts === false && streamReqs[0].resume === false &&
+            streamReqs[1].resume === true &&
+            bannerCurrent?.getAttribute("data-freshness-state") === "current" &&
+            (bannerCurrent?.textContent || "").includes("Data as of 2026-12-28 · Plan inputs unchanged");
+
+          // Metric toggle (`Total Outcome ($)`) + anchor cell ("Starting ages")
+          doc.querySelector('[data-ss-sweep-metric="total"]').click(); await doc.flush();
+          doc.querySelector('[data-ss-sweep-cell="66:67"]').click(); await doc.flush();
+          const anchorInspect = doc.getElementById("ss-sweep-inspection-strip")?.textContent || "";
+          checks.metricToggleTotalAndAnchorCrossover =
+            (doc.querySelector('[data-ss-sweep-cell="70:62"]')?.textContent || "").includes("$4,250,000") &&
+            anchorInspect.includes("Starting ages");
+          doc.querySelector('[data-ss-sweep-metric="delta"]').click(); await doc.flush();
+
+          // Load 70:62 into What-If -> hits live POST /api/projections/what-if!
+          doc.querySelector('[data-ss-sweep-cell="70:62"]').click(); await doc.flush();
+          doc.getElementById("btn-ss-sweep-load-whatif").click(); await doc.flush();
+          checks.loadIntoWhatIfEvaluatedLiveScenario =
+            doc.getElementById("what-if-drawer")?.hidden === false &&
+            win.WC.projections.state.WHAT_IF_DIRTY_KEYS.has("ss_claim_age") &&
+            win.WC.projections.state.WHAT_IF_DRAFT?.ss_claim_age === 70 &&
+            win.WC.projections.state.WHAT_IF_DRAFT?.spouse_ss_claim_age === 62 &&
+            Boolean(win.WC.state.whatIfResult?.what_if);
+
+          // 3-state drift banner (`minor_drift` & `assumptions_changed` + change_items) + 2-pill complete/partial slot switcher
+          const svRef = win.WC.state.payload.widgets.decumulation_tax_projection.saved_ss_sweep;
+          svRef.complete.staleness_diff = { as_of_local_date: "2026-12-20", freshness_state: "minor_drift", change_items: ["Liquid balance +1.4%"] };
+          svRef.partial = { ...partialObj, staleness_diff: { as_of_local_date: "2026-12-28", freshness_state: "assumptions_changed", can_resume_partial: false, change_items: ["Planned retirement spending changed ($72,000 → $85,000)"] } };
+          win.WC.projections.state.SS_SWEEP_VIEW_SLOT = "auto";
+          win.WC.projections.refreshSsSweepDomInPlace();
+          const slotSw = doc.getElementById("ss-sweep-slot-switcher");
+          const amberTxt = doc.getElementById("ss-sweep-provenance-banner")?.textContent || "";
+          const resumeHiddenWhenCannotResume = doc.getElementById("btn-resume-ss-sweep")?.hidden === true;
+          doc.querySelector('[data-ss-sweep-slot="complete"]').click(); await doc.flush();
+          const minorTxt = doc.getElementById("ss-sweep-provenance-banner")?.textContent || "";
+          checks.twoSlotSwitcherAndThreeStateDriftBanners =
+            slotSw?.hidden === false &&
+            amberTxt.includes("Data as of 2026-12-28 · Plan assumptions changed") &&
+            amberTxt.includes("Planned retirement spending changed") &&
+            resumeHiddenWhenCannotResume &&
+            minorTxt.includes("Data as of 2026-12-20 · Minor balance drift") &&
+            minorTxt.includes("Liquid balance +1.4%");
+
+          // 1-person Single household (`has_partner: false`) + Past/Locked badges + Clear Saved DELETE
+          svRef.domain = {
+            has_partner: false, c1_ages: ages, c2_ages: [], c1_eligible_ages: [65, 66, 67, 68, 69, 70], c2_eligible_ages: [],
+            c1_status_by_age: { "62": "ineligible_past", "63": "ineligible_past", "64": "locked_past_claim", "65": "eligible", "66": "eligible", "67": "eligible", "68": "eligible", "69": "eligible", "70": "eligible" },
+            c2_status_by_age: {}, eligible_count: 6, default_anchor_c1: 67, default_anchor_c2: null, can_run_sweep: true, disabled_reason: null,
+          };
+          svRef.partial = null;
+          svRef.complete = {
+            ...completeObj, has_partner: false, anchor_c1: 67, anchor_c2: null, anchor_key: "67", best_key_real: "70", best_key_nominal: "70",
+            eligible_count: 6, completed_count: 6,
+            cells: { "67": mkCell("67", 67, null, 2100000, 3800000, null), "70": mkCell("70", 70, null, 2290000, 4150000, null) },
+          };
+          win.WC.projections.refreshSsSweepDomInPlace();
+          const p2Sel = doc.getElementById("ss-sweep-anchor-p2");
+          const lockedTags = Array.from(doc.querySelectorAll(".ss-sweep-cell-locked")).map((el) => el.textContent.trim());
+          const noCrossInspect = doc.getElementById("ss-sweep-inspection-strip")?.textContent || "";
+          doc.getElementById("btn-clear-ss-sweep").click();
+          await doc.flush();
+          checks.singleHouseholdPastLockedAndClearSaved =
+            Boolean(p2Sel?.disabled) &&
+            (doc.getElementById("ss-sweep-runtime-note")?.textContent || "").includes("typically under 30 seconds") &&
+            doc.getElementById("ss-sweep-anchor-p2-wrap")?.classList.contains("is-mode-inactive") === true &&
+            lockedTags.includes("Past") && lockedTags.includes("Locked") &&
+            noCrossInspect.includes("Not reached by plan end") &&
+            deleteUrls.length === 1 && deleteUrls[0].includes("optimization_goal=heirs") &&
+            doc.getElementById("ss-sweep-provenance-banner")?.hidden === true;
+
+          // 4. Static demo read-only mode: sweep actions disabled, heatmap inspection & Nominal $ toggle interactive
+          win.WC.state.runtimeConfig.mode = "static_demo";
+          win.WC.state.payload.widgets.decumulation_tax_projection.saved_ss_sweep = {
+            optimization_goal: "heirs", objective_label: "Ending After-Tax Wealth to Heirs",
+            domain: fullDomain, complete: completeObj, partial: null,
+          };
+          win.WC.projections.rerenderProjectionsTab(); await doc.flush();
+          const staticButtonsDisabled =
+            doc.getElementById("btn-run-ss-sweep")?.disabled === true &&
+            doc.getElementById("btn-clear-ss-sweep")?.disabled === true &&
+            doc.getElementById("btn-ss-sweep-load-whatif")?.disabled === true &&
+            (doc.getElementById("ss-sweep-action-hint")?.textContent || "").includes("Static browser demo");
+          doc.querySelector('[data-ss-sweep-metric="total"]').click(); await doc.flush();
+          doc.querySelector('[data-ss-sweep-cell="62:62"]').click(); await doc.flush();
+          const realInspect6262 = (doc.getElementById("ss-sweep-inspection-strip")?.textContent || "").includes("$3,820,000");
+          win.WC.state.payload.user_profile.projection_dollars_mode = "nominal";
+          win.WC.projections.refreshSsSweepDomInPlace();
+          const nomInspect6262 = (doc.getElementById("ss-sweep-inspection-strip")?.textContent || "").includes("$6,900,000");
+          checks.staticDemoInteractiveInspectionReadOnlyActions = staticButtonsDisabled && realInspect6262 && nomInspect6262;
+        } finally {
+          globalThis.fetch = origFetch;
+          win.WC.state.runtimeConfig.mode = "local";
+          win.WC.state.payload.user_profile.projection_dollars_mode = "real";
+        }
+
+        const gridTxt = (doc.getElementById("dashboard-grid")?.textContent || "").toLowerCase();
+        checks.zeroBannedJargonInSweepDom = !/\b(telemetry|lumpy|statutory|decumulation|waterfall|capex|regime|arbitrage|real-time|research-grade|deep-dive)\b/.test(gridTxt);
+        checks.zeroTitleAttributes = doc.querySelectorAll("#ss-claiming-sweep-accordion [title]").length === 0;
+
+        process.stdout.write(JSON.stringify({ checks, httpErrors }));
+        """,
+    )
+    assert res["httpErrors"] == []
+    for k, ok in res["checks"].items():
+        assert ok is True, f"SS claiming sweep GUI check {k!r} failed: got {ok!r}"
+
 
 

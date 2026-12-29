@@ -36,6 +36,7 @@ from scripts.build_static_demo import (
     DEFAULT_PUBLIC_SITE_ORIGIN,
     FULL_PROJECTION_OVERRIDES,
     MINIMAL_PROJECTION_OVERRIDES,
+    PRE_RENDERED_SS_SWEEP_SLUGS,
     VERIFIED_COVERAGE_TIERS,
     audit_static_demo_bundle,
     build_static_demo,
@@ -325,6 +326,11 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
         "fire",
         "ofx",
         "simplefin",
+        "ss_claiming_sweep.py",
+        "run_monte_carlo=False",
+        "Chebyshev",
+        "ss_claiming_sweeps",
+        "inputs_snapshot_json",
     ):
         assert llms_tok in llms_txt, f"Missing {llms_tok!r} in llms.txt"
 
@@ -381,6 +387,24 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     assert "SQLite" in home_html
     assert "SQLite WAL" not in home_html, "Avoid SQLite WAL jargon on home page /"
     assert "SQLite WAL" in arch_html, "Keep SQLite WAL concurrency detail on /architecture/"
+    for ss_internal_tok in ("ss_claiming_sweep.py", "ss_claiming_sweeps", "inputs_snapshot_json", "Chebyshev"):
+        assert ss_internal_tok.lower() not in home_html.lower(), (
+            f"Keep internal claiming-sweep token {ss_internal_tok!r} off home page /"
+        )
+        assert ss_internal_tok.lower() not in retirement_tax_html.lower(), (
+            f"Keep internal claiming-sweep token {ss_internal_tok!r} off /retirement-tax-planner/"
+        )
+        assert ss_internal_tok in arch_html, (
+            f"Document {ss_internal_tok!r} on /architecture/"
+        )
+    assert "run_monte_carlo=False" in arch_html and "&lt; 0.2 ms" in arch_html
+    assert "Roth, Social Security &amp; Healthcare Solver" in home_html
+    assert "81 couple claiming pairs" in home_html and "62–70" in home_html
+    assert 'id="ss-claiming-sweep"' in retirement_tax_html
+    for rt_ss_tok in ("9 × 9", "62–70", "100% of gross Social Security", "400%", "50%", "Data as of YYYY-MM-DD"):
+        assert rt_ss_tok in retirement_tax_html, f"Missing {rt_ss_tok!r} on /retirement-tax-planner/"
+    for cmp_ss_tok in ("81 couple claiming combinations", "62–70", "Standalone break-even Social Security calculators"):
+        assert cmp_ss_tok in compare_html, f"Missing {cmp_ss_tok!r} on /compare/"
     control_jargon_re = re.compile(r"\b(?:closed[- ]loop|non[- ]stationary|stationary)\b", re.IGNORECASE)
     assert not control_jargon_re.search(compare_html), "Keep control-theory jargon off /compare/"
     assert not control_jargon_re.search(retirement_tax_html), (
@@ -538,6 +562,7 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
         assert "https://www.linkedin.com/in/paulfdunn/" in person_node["sameAs"]
         assert GITHUB_REPO_URL in person_node["sameAs"]
         assert "mid-1990s" in person_node["description"]
+        assert "Social Security Claiming Optimization" in person_node.get("knowsAbout", [])
         title_match = re.search(r"<title>(.*?)</title>", html_doc, re.S)
         desc_match = re.search(r'<meta\s+name="description"\s+content="(.*?)"', html_doc, re.S)
         assert title_match is not None and desc_match is not None, f"Missing title/description in {label}"
@@ -574,9 +599,14 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
                 "fire",
                 "ofx",
                 "simplefin",
+                "social security claiming calculator",
+                "joint social security and roth conversion optimizer",
+                "spousal and survivor social security tax",
             ):
                 assert req_tag in sw_keywords_l, f"Missing SoftwareApplication keyword {req_tag!r}"
             assert "mcp-server" in sw_features_l and "model-context-protocol" in sw_features_l
+            assert "9 × 9 social security claiming" in sw_features_l and "62–70" in sw_features_l
+            assert "spousal" in sw_features_l and "survivor" in sw_features_l
             assert '<h1 class="brand-title">' not in html_doc
             assert len(re.findall(r"<h1\b", html_doc)) == 1
             for kw in ("self-hosted", "local-first", "source-available", "no subscription", "offline", "extensible"):
@@ -841,6 +871,11 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
             "retirement-tax-planner/index.html",
             retirement_tax_html,
             f"{VERIFIED_COVERAGE_TIERS['dp_and_tax']} test coverage",
+        ),
+        (
+            "retirement-tax-planner/index.html",
+            retirement_tax_html,
+            "Social Security claiming",
         ),
     ):
         meta_m = re.search(r'<meta\s+name="description"\s+content="(.*?)"', meta_src, re.S)
@@ -1396,3 +1431,52 @@ def test_repo_lastmod_resolver_per_source_dates_and_missing_git_omission(tmp_pat
     assert "<pubDate>Mon, 14 Dec 2026 12:00:00 GMT</pubDate>" in rss_xml
     assert "<pubDate>Wed, 16 Dec 2026 12:00:00 GMT</pubDate>" in rss_xml
     assert "<lastBuildDate>Wed, 16 Dec 2026 12:00:00 GMT</lastBuildDate>" in rss_xml
+
+
+def test_prerendered_ss_sweep_slug_gating_between_minimal_and_full_modes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verifies `PRE_RENDERED_SS_SWEEP_SLUGS` covers the two target demo households and respects `preset_mode`."""
+    import types
+    import scripts.build_static_demo as bsd_mod
+
+    assert set(PRE_RENDERED_SS_SWEEP_SLUGS) == {
+        "medicare_conversion_window",
+        "early_retiree_aca_bridge",
+    }
+    recorded_calls: List[Dict[str, object]] = []
+    fake_mod = types.ModuleType("ebenezer.finance.ss_claiming_sweep")
+
+    def _fake_sweep_sync(
+        *,
+        db_path: Path,
+        persist: bool = False,
+        max_workers: int = 1,
+        now_utc: object = None,
+    ) -> Dict[str, object]:
+        recorded_calls.append(
+            {
+                "db_path": Path(db_path),
+                "persist": persist,
+                "max_workers": max_workers,
+                "now_utc": now_utc,
+            }
+        )
+        return {"status": "completed"}
+
+    fake_mod.run_ss_claiming_sweep_sync = _fake_sweep_sync  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "ebenezer.finance.ss_claiming_sweep", fake_mod)
+
+    from datetime import datetime, timezone
+
+    anchor_dt = datetime(2026, 12, 20, 23, 0, tzinfo=timezone.utc)
+    bsd_mod._run_prerendered_ss_sweep_for_db(
+        db_path=tmp_path / "medicare_conversion_window.db",
+        anchor_now_utc=anchor_dt,
+        ss_sweep_workers=4,
+    )
+    assert len(recorded_calls) == 1
+    assert recorded_calls[0]["persist"] is True
+    assert recorded_calls[0]["now_utc"] == anchor_dt
+    assert int(recorded_calls[0]["max_workers"]) in (1, 4)

@@ -431,6 +431,84 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
 ]
 
 
+def _compact_ss_sweep_cell_for_mcp(cell: Any) -> Dict[str, Any] | None:
+    if not isinstance(cell, Mapping):
+        return None
+    real_s = cell.get("real") if isinstance(cell.get("real"), Mapping) else {}
+    nom_s = cell.get("nominal") if isinstance(cell.get("nominal"), Mapping) else {}
+    return {
+        "key": cell.get("key"),
+        "c1": cell.get("c1"),
+        "c2": cell.get("c2"),
+        "crossover_age_vs_anchor": cell.get("crossover_age_vs_anchor"),
+        "real": {
+            "objective_value": real_s.get("objective_value"),
+            "lifetime_spend_optimal": real_s.get("lifetime_spend_optimal"),
+            "ending_objective_value": real_s.get("ending_objective_value"),
+            "terminal_wealth_optimal": real_s.get("terminal_wealth_optimal"),
+            "retiree_spendable_optimal": real_s.get("retiree_spendable_optimal"),
+            "lifetime_tax_optimal": real_s.get("lifetime_tax_optimal"),
+            "solvency_passed": real_s.get("solvency_passed"),
+            "depleted_age": real_s.get("depleted_age"),
+        },
+        "nominal_objective_value": nom_s.get("objective_value"),
+    }
+
+
+def _summarize_ss_sweep_slot_for_mcp(rec: Any) -> Dict[str, Any] | None:
+    if not isinstance(rec, Mapping):
+        return None
+    top_cells = [
+        c_comp
+        for c_raw in list(rec.get("top_cells") or [])[:5]
+        if (c_comp := _compact_ss_sweep_cell_for_mcp(c_raw)) is not None
+    ]
+    return {
+        "status": rec.get("status"),
+        "anchor_c1": rec.get("anchor_c1"),
+        "anchor_c2": rec.get("anchor_c2"),
+        "anchor_key": rec.get("anchor_key"),
+        "has_partner": rec.get("has_partner"),
+        "dp_precision": rec.get("dp_precision"),
+        "eligible_count": rec.get("eligible_count"),
+        "completed_count": rec.get("completed_count"),
+        "as_of_local_date": rec.get("as_of_local_date"),
+        "computed_at": rec.get("computed_at"),
+        "staleness_diff": rec.get("staleness_diff"),
+        "anchor_cell": _compact_ss_sweep_cell_for_mcp(rec.get("anchor_cell")),
+        "best_cell_real": _compact_ss_sweep_cell_for_mcp(rec.get("best_cell_real")),
+        "delta_best_vs_anchor_real": rec.get("delta_best_vs_anchor_real"),
+        "top_cells": top_cells,
+    }
+
+
+def _summarize_saved_ss_sweep_for_mcp(raw_sweep: Any) -> Dict[str, Any] | None:
+    if not isinstance(raw_sweep, Mapping):
+        return None
+    dom = raw_sweep.get("domain")
+    compact_dom = (
+        {
+            "has_partner": dom.get("has_partner"),
+            "c1_eligible_ages": dom.get("c1_eligible_ages"),
+            "c2_eligible_ages": dom.get("c2_eligible_ages"),
+            "eligible_count": dom.get("eligible_count"),
+            "default_anchor_c1": dom.get("default_anchor_c1"),
+            "default_anchor_c2": dom.get("default_anchor_c2"),
+            "can_run_sweep": dom.get("can_run_sweep"),
+            "disabled_reason": dom.get("disabled_reason"),
+        }
+        if isinstance(dom, Mapping)
+        else None
+    )
+    return {
+        "optimization_goal": raw_sweep.get("optimization_goal"),
+        "objective_label": raw_sweep.get("objective_label"),
+        "domain": compact_dom,
+        "complete": _summarize_ss_sweep_slot_for_mcp(raw_sweep.get("complete")),
+        "partial": _summarize_ss_sweep_slot_for_mcp(raw_sweep.get("partial")),
+    }
+
+
 def _validate_optional_iso_date(args: Mapping[str, Any], key: str) -> str | None:
     raw = require_optional_str(args, key, default=None, max_len=32, allow_empty=False)
     if raw is None:
@@ -475,18 +553,52 @@ def build_read_tool_handlers(ctx: McpContext) -> Dict[str, Callable[[Dict[str, A
         buckets = {
             k: v
             for k, v in (widgets.get("net_worth_buckets") or {}).items()
-            if k not in ("by_portfolio", "ticker_dollars", "ticker_dollars_by_bucket", "positions", "account_balances")
+            if k
+            not in (
+                "by_portfolio",
+                "ticker_dollars",
+                "ticker_dollars_by_bucket",
+                "positions",
+                "account_balances",
+                "accounts_snapshot",
+                "history",
+            )
         }
+        if isinstance(buckets.get("liability_summary"), Mapping):
+            buckets["liability_summary"] = {
+                lk: lv
+                for lk, lv in buckets["liability_summary"].items()
+                if lk not in ("amortization_schedule", "yearly_schedule", "items")
+            }
         cash_flow = {
             k: v
             for k, v in (widgets.get("cash_flow_run_rate") or {}).items()
-            if k not in ("sankey_by_period", "category_summary", "cash_flow_timeseries", "top_payees")
+            if k
+            not in (
+                "sankey_by_period",
+                "category_summary",
+                "cash_flow_timeseries",
+                "top_payees",
+                "liability_summary",
+            )
         }
         capex_reg = widgets.get("capex_register") or {}
         lifecycle = {
             k: v
             for k, v in (widgets.get("lifecycle_telemetry") or {}).items()
-            if k not in ("all_stages", "accumulation_calculators")
+            if k
+            not in (
+                "all_stages",
+                "active_stage_telemetry",
+                "stage_catalog",
+                "accumulation_calculators",
+                "decumulation_calculators",
+                "sample_basis_badge",
+                "accumulation_basis_badge",
+                "plan_assumptions",
+                "solved_retirement_plan",
+                "liability_summary",
+            )
         }
         profile = payload.get("user_profile") or {}
         out: Dict[str, Any] = {
@@ -535,8 +647,16 @@ def build_read_tool_handlers(ctx: McpContext) -> Dict[str, Callable[[Dict[str, A
                         "summary",
                         "charts",
                         "mc_cones",
+                        "saved_ss_sweep",
+                        "retirement_year_1",
+                        "sample_basis_badge",
+                        "accumulation_basis_badge",
                     )
                 }
+                if "saved_ss_sweep" in decum:
+                    ret_summary["saved_ss_sweep"] = _summarize_saved_ss_sweep_for_mcp(
+                        decum.get("saved_ss_sweep")
+                    )
                 decum_kpi = decum.get("summary")
                 if isinstance(decum_kpi, dict):
                     for sk, sv in decum_kpi.items():
@@ -544,7 +664,7 @@ def build_read_tool_handlers(ctx: McpContext) -> Dict[str, Callable[[Dict[str, A
                 out["retirement_summary"] = ret_summary
                 traj = decum.get("trajectory") or []
                 if isinstance(traj, list):
-                    out["trajectory_preview"] = traj[:3]
+                    out["trajectory_preview"] = traj[:2]
                     out["trajectory_total_count"] = len(traj)
             out["portfolios_comparison"] = payload.get("portfolios_comparison")
         return redact_payload(out, redact_details=ctx.redact_details)

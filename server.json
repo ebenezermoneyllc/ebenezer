@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.ebenezermoneyllc/ebenezer",
   "title": "Ebenezer Money — Local Personal Finance, FIRE & US Retirement Tax",
-  "description": "Read-only SQLite register, Roth conversion, ACA/IRMAA, Monte Carlo SWR & portfolio backtest MCP.",
-  "version": "0.12.0",
+  "description": "Read-only SQLite register, Roth conversion, Social Security, ACA/IRMAA, SWR & backtest MCP.",
+  "version": "0.13.0",
   "websiteUrl": "https://ebenezermoney.com",
   "repository": {
     "url": "https://github.com/ebenezermoneyllc/ebenezer",
@@ -12,7 +12,7 @@
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/ebenezermoneyllc/ebenezer:0.12.0",
+      "identifier": "ghcr.io/ebenezermoneyllc/ebenezer:0.13.0",
       "runtimeHint": "docker",
       "transport": {
         "type": "stdio"

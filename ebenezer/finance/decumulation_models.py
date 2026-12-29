@@ -119,6 +119,7 @@ __all__ = [
     "resolve_nominal_fixed_income_sleeve_yields",
     "resolve_partner_work_horizon",
     "resolve_taxable_interest_yield_rate",
+    "sum_retirement_spending_rows",
     "summarize_retirement_spending_rows",
     "validate_advanced_simulation_params",
     "validate_bootstrap_threshold_months",
@@ -2666,6 +2667,17 @@ def summarize_retirement_spending_rows(
     )
 
 
+def sum_retirement_spending_rows(rows: Sequence[Any]) -> float:
+    """Sums non-negative retirement-phase `actual_spend` across `AnnualTrajectoryRow` or UI dicts."""
+    if not rows:
+        return 0.0
+    total = 0.0
+    for r in rows:
+        sp = r.actual_spend if isinstance(r, AnnualTrajectoryRow) else r[DecumulationKeys.ACTUAL_SPEND]
+        total += max(0.0, float(sp))
+    return round(total, 2)
+
+
 @dataclass(frozen=True)
 class SinglePathDecumulationResult:
     """Strongly typed result record for a single multi-year decumulation trajectory."""
@@ -2832,6 +2844,9 @@ class LifecycleTrajectorySummary:
     retiree_spendable_naive: float = 0.0
     retiree_spendable_delta: float = 0.0
     retiree_eff_tax_rate_pct: float = 0.0
+    lifetime_spend_optimal: float = 0.0
+    lifetime_spend_naive: float = 0.0
+    lifetime_spend_delta: float = 0.0
     optimization_goal: str = DEFAULT_OPTIMIZATION_GOAL
 
     def to_dict(self) -> Dict[str, Any]:
@@ -2843,6 +2858,9 @@ class LifecycleTrajectorySummary:
             DecumulationKeys.RETIREE_SPENDABLE_NAIVE: self.retiree_spendable_naive,
             DecumulationKeys.RETIREE_SPENDABLE_DELTA: self.retiree_spendable_delta,
             DecumulationKeys.RETIREE_EFF_TAX_RATE_PCT: self.retiree_eff_tax_rate_pct,
+            DecumulationKeys.LIFETIME_SPEND_OPTIMAL: self.lifetime_spend_optimal,
+            DecumulationKeys.LIFETIME_SPEND_NAIVE: self.lifetime_spend_naive,
+            DecumulationKeys.LIFETIME_SPEND_DELTA: self.lifetime_spend_delta,
             DecumulationKeys.OPTIMIZATION_GOAL: self.optimization_goal,
             DecumulationKeys.TOTAL_ROTH_CONVERSIONS: self.total_roth_conversions,
             DecumulationKeys.LIFETIME_TAX_OPTIMAL: self.lifetime_tax_optimal,

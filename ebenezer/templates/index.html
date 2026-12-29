@@ -61,15 +61,7 @@
         </div>
       {% if static_demo_csp_meta %}</a>{% else %}</div>{% endif %}
 
-      <button
-        type="button"
-        class="btn btn-sm mobile-menu-toggle"
-        id="btn-mobile-menu"
-        popovertarget="app-mobile-nav-panel"
-        aria-controls="app-mobile-nav-panel"
-        aria-expanded="false"
-        aria-label="Open navigation menu"
-      >
+      <button type="button" class="btn btn-sm mobile-menu-toggle" id="btn-mobile-menu" popovertarget="app-mobile-nav-panel" aria-controls="app-mobile-nav-panel" aria-expanded="false" aria-label="Open navigation menu">
         <span class="mobile-menu-icon" aria-hidden="true">☰</span>
         <span>Menu</span>
       </button>
@@ -77,14 +69,7 @@
       <div id="app-mobile-nav-panel" class="app-nav-drawer" popover="auto" aria-label="Navigation menu">
         <div class="app-nav-drawer-header">
           <strong class="app-nav-drawer-title">Menu</strong>
-          <button
-            type="button"
-            class="btn btn-sm app-nav-drawer-close"
-            id="btn-close-mobile-menu"
-            popovertarget="app-mobile-nav-panel"
-            popovertargetaction="hide"
-            aria-label="Close navigation menu"
-          >✕</button>
+          <button type="button" class="btn btn-sm app-nav-drawer-close" id="btn-close-mobile-menu" popovertarget="app-mobile-nav-panel" popovertargetaction="hide" aria-label="Close navigation menu">✕</button>
         </div>
 
         <nav class="app-tabs" role="tablist" aria-label="Sections">
@@ -98,26 +83,11 @@
         </nav>
 
         <div class="app-bar-actions">
-          <select
-            id="app-bar-datafile-select"
-            class="app-bar-datafile-select inline-control"
-            aria-label="Active data file"
-          >
+          <select id="app-bar-datafile-select" class="app-bar-datafile-select inline-control" aria-label="Active data file">
             <option value="my_household">My Household</option>
           </select>
-          <button
-            type="button"
-            class="btn btn-sm freshness-badge"
-            id="btn-app-freshness"
-            popovertarget="app-freshness-popover"
-            aria-controls="app-freshness-popover"
-          >Data status</button>
-          <div
-            id="app-freshness-popover"
-            popover="auto"
-            class="eb-popover app-freshness-popover"
-            aria-labelledby="app-freshness-title"
-          >
+          <button type="button" class="btn btn-sm freshness-badge" id="btn-app-freshness" popovertarget="app-freshness-popover" aria-controls="app-freshness-popover">Data status</button>
+          <div id="app-freshness-popover" popover="auto" class="eb-popover app-freshness-popover" aria-labelledby="app-freshness-title">
             <strong id="app-freshness-title">Data &amp; Sync Status</strong>
             <div class="app-freshness-list">
               <div class="app-freshness-row"><span>Data file</span><span id="freshness-datafile-name">My Household</span></div>
@@ -3035,6 +3005,7 @@
   <script src="/static/js/tab_portfolios.js"></script>
   <script src="/static/js/projections/proj_state_and_whatif.js"></script>
   <script src="/static/js/projections/proj_lifecycle_stages.js"></script>
+  <script src="/static/js/projections/proj_ss_sweep.js"></script>
   <script src="/static/js/projections/proj_decumulation_and_capex.js"></script>
   <script src="/static/js/projections/proj_charts.js"></script>
   <script src="/static/js/tab_projections.js"></script>

@@ -166,6 +166,7 @@ def test_fastapi_routes_polling_and_snapshot_sync(
         "/static/js/tab_portfolios.js",
         "/static/js/projections/proj_state_and_whatif.js",
         "/static/js/projections/proj_lifecycle_stages.js",
+        "/static/js/projections/proj_ss_sweep.js",
         "/static/js/projections/proj_decumulation_and_capex.js",
         "/static/js/projections/proj_charts.js",
         "/static/js/tab_projections.js",

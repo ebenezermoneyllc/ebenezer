@@ -39,85 +39,32 @@ from ebenezer.finance.date_utils import (
 )
 
 from ebenezer.config import (
-    ACCOUNT_MAX_NAME_LENGTH,
-    DEFAULT_USER_TIMEZONE,
-    USER_TIMEZONE_MAX_LEN,
-    CALC_DEFAULT_CHANGE_CAP_LOWER,
-    CALC_DEFAULT_CHANGE_CAP_UPPER,
-    CALC_DEFAULT_SWR_ADJUSTMENT,
-    CALC_DEFAULT_WITHDRAWAL_FLOOR,
-    CALC_MAX_CHANGE_CAP,
-    CALC_MAX_INFLATION_RATE,
-    CALC_MAX_MC_RUNS,
-    CALC_MAX_SLIPPAGE_RATE_PCT,
-    CALC_MAX_STOP_LOSS,
-    CALC_MAX_SWR_ADJUSTMENT,
-    CALC_MAX_TREND_WINDOW,
-    CALC_MAX_WITHDRAWAL_FLOOR,
-    CALC_MIN_CHANGE_CAP,
-    CALC_MIN_INFLATION_RATE,
-    CALC_MIN_MC_RUNS,
-    CALC_MIN_SLIPPAGE_RATE_PCT,
-    CALC_MIN_STOP_LOSS,
-    CALC_MIN_SWR_ADJUSTMENT,
-    CALC_MIN_TREND_WINDOW,
-    CALC_MIN_WITHDRAWAL_FLOOR,
-    CAPEX_MAX_RECURRENCE_YEARS,
-    CAPEX_MAX_YEAR,
-    CAPEX_MIN_YEAR,
-    DEFAULT_ASSET_LOCATION_MODE,
-    DEFAULT_BOOTSTRAP_THRESHOLD_MONTHS,
-    DEFAULT_DEFENSIVE_SWEEP_TICKER,
-    DEFAULT_DO_CONVERSIONS,
-    DEFAULT_ENABLE_SIMPLEFIN,
-    DEFAULT_EXTEND_SALT_CAP,
-    DEFAULT_EXTEND_SENIOR_BONUS,
-    DEFAULT_FUTURE_STATE,
-    DEFAULT_INFLATION_RATE,
-    DEFAULT_INTRADAY_POLL_INTERVAL,
-    DEFAULT_ITEMIZED_DEDUCTION_MODE,
-    DEFAULT_JOINT_PAYCHECK_P1_SHARE_PCT,
-    DEFAULT_LOCAL_TAX_RATE_PCT,
-    DEFAULT_MC_RUNS,
-    DEFAULT_OPTIMIZATION_GOAL,
-    DEFAULT_PERSON_1_AGE,
-    DEFAULT_PERSON_2_AGE,
-    DEFAULT_PLAN_END_AGE,
-    DEFAULT_PROJECTION_DOLLARS_MODE,
-    DEFAULT_RETIREMENT_PLANNING_MODE,
-    DEFAULT_RETIREMENT_SPEND_MODE,
-    DEFAULT_SLIPPAGE_RATE_PCT,
-    FILING_STATUS_MARRIED_JOINT,
-    PROFILE_MAX_ACA_BENCHMARK_PREMIUM,
-    PROFILE_MAX_CONTRIB_ANNUAL,
-    PROFILE_MAX_FUTURE_STATE_YEAR,
-    PROFILE_MAX_HOUSEHOLD_SIZE,
-    PROFILE_MAX_JOINT_PAYCHECK_SHARE_PCT,
-    PROFILE_MAX_LOCAL_TAX_RATE_PCT,
-    PROFILE_MAX_MMA_BAND_WEIGHT_PCT,
-    PROFILE_MAX_MONETARY_ANNUAL,
-    PROFILE_MAX_NAME_LENGTH,
-    PROFILE_MAX_PENSION_END_AGE,
-    PROFILE_MAX_PENSION_START_AGE,
-    PROFILE_MAX_PLAN_END_AGE,
-    PROFILE_MAX_PRIOR_MAGI,
-    PROFILE_MAX_RETIREMENT_AGE,
-    PROFILE_MAX_SS_CLAIM_AGE,
-    PROFILE_MAX_STATE_TAX_RATE_PCT,
-    PROFILE_MAX_SWR_TARGET_PCT,
-    PROFILE_MAX_TRACKED_TICKERS_LENGTH,
-    PROFILE_MIN_FUTURE_STATE_YEAR,
-    PROFILE_MIN_HOUSEHOLD_SIZE,
-    PROFILE_MIN_LOCAL_TAX_RATE_PCT,
-    PROFILE_MIN_MMA_BAND_WEIGHT_PCT,
-    PROFILE_MIN_PENSION_END_AGE,
-    PROFILE_MIN_PENSION_START_AGE,
-    PROFILE_MIN_PLAN_END_AGE,
-    PROFILE_MIN_RETIREMENT_AGE,
-    PROFILE_MIN_SS_CLAIM_AGE,
-    PROFILE_MIN_STATE_TAX_RATE_PCT,
-    PROFILE_MIN_SWR_TARGET_PCT,
-    TRANSACTIONS_MAX_UPLOAD_BYTES,
+    ACCOUNT_MAX_NAME_LENGTH, CALC_DEFAULT_CHANGE_CAP_LOWER, CALC_DEFAULT_CHANGE_CAP_UPPER,
+    CALC_DEFAULT_SWR_ADJUSTMENT, CALC_DEFAULT_WITHDRAWAL_FLOOR, CALC_MAX_CHANGE_CAP,
+    CALC_MAX_INFLATION_RATE, CALC_MAX_MC_RUNS, CALC_MAX_SLIPPAGE_RATE_PCT, CALC_MAX_STOP_LOSS,
+    CALC_MAX_SWR_ADJUSTMENT, CALC_MAX_TREND_WINDOW, CALC_MAX_WITHDRAWAL_FLOOR, CALC_MIN_CHANGE_CAP,
+    CALC_MIN_INFLATION_RATE, CALC_MIN_MC_RUNS, CALC_MIN_SLIPPAGE_RATE_PCT, CALC_MIN_STOP_LOSS,
+    CALC_MIN_SWR_ADJUSTMENT, CALC_MIN_TREND_WINDOW, CALC_MIN_WITHDRAWAL_FLOOR,
+    CAPEX_MAX_RECURRENCE_YEARS, CAPEX_MAX_YEAR, CAPEX_MIN_YEAR, DEFAULT_ASSET_LOCATION_MODE,
+    DEFAULT_BOOTSTRAP_THRESHOLD_MONTHS, DEFAULT_DEFENSIVE_SWEEP_TICKER, DEFAULT_DO_CONVERSIONS,
+    DEFAULT_ENABLE_SIMPLEFIN, DEFAULT_EXTEND_SALT_CAP, DEFAULT_EXTEND_SENIOR_BONUS,
+    DEFAULT_FUTURE_STATE, DEFAULT_INFLATION_RATE, DEFAULT_INTRADAY_POLL_INTERVAL,
+    DEFAULT_ITEMIZED_DEDUCTION_MODE, DEFAULT_JOINT_PAYCHECK_P1_SHARE_PCT,
+    DEFAULT_LOCAL_TAX_RATE_PCT, DEFAULT_MC_RUNS, DEFAULT_OPTIMIZATION_GOAL, DEFAULT_PERSON_1_AGE,
+    DEFAULT_PERSON_2_AGE, DEFAULT_PLAN_END_AGE, DEFAULT_PROJECTION_DOLLARS_MODE,
+    DEFAULT_RETIREMENT_PLANNING_MODE, DEFAULT_RETIREMENT_SPEND_MODE, DEFAULT_SLIPPAGE_RATE_PCT,
+    DEFAULT_USER_TIMEZONE, FILING_STATUS_MARRIED_JOINT, PROFILE_MAX_ACA_BENCHMARK_PREMIUM,
+    PROFILE_MAX_CONTRIB_ANNUAL, PROFILE_MAX_FUTURE_STATE_YEAR, PROFILE_MAX_HOUSEHOLD_SIZE,
+    PROFILE_MAX_JOINT_PAYCHECK_SHARE_PCT, PROFILE_MAX_LOCAL_TAX_RATE_PCT,
+    PROFILE_MAX_MMA_BAND_WEIGHT_PCT, PROFILE_MAX_MONETARY_ANNUAL, PROFILE_MAX_NAME_LENGTH,
+    PROFILE_MAX_PENSION_END_AGE, PROFILE_MAX_PENSION_START_AGE, PROFILE_MAX_PLAN_END_AGE,
+    PROFILE_MAX_PRIOR_MAGI, PROFILE_MAX_RETIREMENT_AGE, PROFILE_MAX_SS_CLAIM_AGE,
+    PROFILE_MAX_STATE_TAX_RATE_PCT, PROFILE_MAX_SWR_TARGET_PCT,
+    PROFILE_MAX_TRACKED_TICKERS_LENGTH, PROFILE_MIN_FUTURE_STATE_YEAR, PROFILE_MIN_HOUSEHOLD_SIZE,
+    PROFILE_MIN_LOCAL_TAX_RATE_PCT, PROFILE_MIN_MMA_BAND_WEIGHT_PCT, PROFILE_MIN_PENSION_END_AGE,
+    PROFILE_MIN_PENSION_START_AGE, PROFILE_MIN_PLAN_END_AGE, PROFILE_MIN_RETIREMENT_AGE,
+    PROFILE_MIN_SS_CLAIM_AGE, PROFILE_MIN_STATE_TAX_RATE_PCT, PROFILE_MIN_SWR_TARGET_PCT,
+    TRANSACTIONS_MAX_UPLOAD_BYTES, USER_TIMEZONE_MAX_LEN, VALID_RETURN_HAIRCUTS,
 )
 from ebenezer.finance.asset_location import normalize_asset_location_mode
 from ebenezer.finance.decumulation_models import (
@@ -127,10 +74,15 @@ from ebenezer.finance.decumulation_models import (
     normalize_retirement_spend_mode,
     validate_bootstrap_threshold_months,
 )
-from ebenezer.finance.dp_common import normalize_dp_precision
+from ebenezer.finance.dp_common import (
+    DP_PRECISION_HIGH,
+    DP_PRECISION_STANDARD,
+    normalize_dp_precision,
+)
 from ebenezer.finance.strategy_config import (
     normalize_defensive_sweep_ticker,
     normalize_portfolio_strategy_source,
+    normalize_retirement_return_basis,
     validate_and_merge_trend_strategies,
 )
 from ebenezer.finance.tax_engine import resolve_effective_has_partner
@@ -1824,6 +1776,86 @@ class WhatIfCommitRequest(WhatIfScenarioRequest):
 
 class WhatIfSaveDatafileRequest(WhatIfScenarioRequest):
     new_display_name: str = Field(..., min_length=1, max_length=80)
+
+
+class SsClaimingSweepRequest(_FiniteModel):
+    """Finite Pydantic v2 request body for `POST /api/projections/ss-sweep/stream`."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    optimization_goal: Optional[str] = Field(default=None, max_length=32)
+    anchor_c1: Optional[StrictIntNoBool] = Field(default=None, ge=62, le=70)
+    anchor_c2: Optional[StrictIntNoBool] = Field(default=None, ge=62, le=70)
+    anchor_ss_claim_age: Optional[StrictIntNoBool] = Field(default=None, ge=62, le=70)
+    anchor_spouse_ss_claim_age: Optional[StrictIntNoBool] = Field(default=None, ge=62, le=70)
+    include_corner_scouts: StrictBool = True
+    dp_precision: str = Field(default=DP_PRECISION_STANDARD, max_length=16)
+    resume: StrictBool = True
+    retirement_planning_mode: Optional[Literal["fixed_both", "solve_age", "solve_spend"]] = None
+    retirement_return_basis: Optional[str] = Field(default=None, max_length=96)
+    return_haircut: Optional[str] = Field(default=None, max_length=32)
+
+    @field_validator("optimization_goal", mode="before")
+    @classmethod
+    def _val_ss_sweep_goal(cls, v: Any) -> Optional[str]:
+        if v is None:
+            return None
+        return normalize_optimization_goal(v, strict=True)
+
+    @field_validator("dp_precision", mode="before")
+    @classmethod
+    def _val_ss_sweep_precision(cls, v: Any) -> str:
+        if v is None:
+            return DP_PRECISION_STANDARD
+        clean = normalize_dp_precision(v, strict=True)
+        if clean not in (DP_PRECISION_STANDARD, DP_PRECISION_HIGH):
+            raise ValueError("dp_precision must be 'standard' or 'high'.")
+        return clean
+
+    @field_validator(
+        "anchor_c1",
+        "anchor_c2",
+        "anchor_ss_claim_age",
+        "anchor_spouse_ss_claim_age",
+        mode="before",
+    )
+    @classmethod
+    def _val_ss_sweep_ages(cls, v: Any) -> Optional[int]:
+        if v is None:
+            return None
+        return _validate_strict_int(v, "Social Security claiming anchor age")
+
+    @field_validator("retirement_planning_mode", mode="before")
+    @classmethod
+    def _val_ss_sweep_planning_mode(cls, v: Any) -> Optional[str]:
+        if v is None:
+            return None
+        if isinstance(v, str) and not v.strip():
+            raise ValueError("retirement_planning_mode cannot be empty.")
+        return normalize_retirement_planning_mode(v, strict=True)
+
+    @field_validator("retirement_return_basis", mode="before")
+    @classmethod
+    def _val_ss_sweep_return_basis(cls, v: Any) -> Optional[str]:
+        if v is None:
+            return None
+        if not isinstance(v, str):
+            raise ValueError("retirement_return_basis must be a string.")
+        return normalize_retirement_return_basis(v, strict=True)
+
+    @field_validator("return_haircut", mode="before")
+    @classmethod
+    def _val_ss_sweep_haircut(cls, v: Any) -> Optional[str]:
+        if v is None:
+            return None
+        if not isinstance(v, str):
+            raise ValueError("return_haircut must be a string.")
+        clean = v.strip()
+        if clean not in VALID_RETURN_HAIRCUTS:
+            raise ValueError(
+                f"Invalid return_haircut {v!r}. Expected one of {sorted(VALID_RETURN_HAIRCUTS)}."
+            )
+        return clean
 
 
 VALID_POLL_TRIGGER_TYPES = Literal[

@@ -310,6 +310,8 @@ def _build_valid_payload(model_cls: Type[BaseModel]) -> Dict[str, Any]:
         return {"sort_order": 100, "expected_version": 1}
     if name == "ReportVisibilityRequest":
         return {"expected_version": 1}
+    if name == "SsClaimingSweepRequest":
+        return {}
     if name == "UiControlAndStrategyBounds":
         return {}
     raise AssertionError(f"Missing base payload builder for model {name}")
@@ -353,7 +355,7 @@ def test_reflection_fuzz_all_models_reject_nan_inf_and_bool():
         and issubclass(obj, BaseModel)
         and obj is not wc_models._FiniteModel
     ]
-    assert len(all_models) == 63
+    assert len(all_models) == 64
 
     forbid_extra_names = {
         "AuthUnlockRequest",
@@ -365,6 +367,7 @@ def test_reflection_fuzz_all_models_reject_nan_inf_and_bool():
         "QuickStartPositionItem",
         "QuickStartAccountItem",
         "QuickStartAccountsRequest",
+        "SsClaimingSweepRequest",
         "TransactionCapexLinkSpec",
         "WhatIfOneTimeEvent",
         "WhatIfScenarioRequest",

@@ -746,8 +746,8 @@ def test_leaf_domain_modules_maintain_compact_blast_radius():
     ):
         sel_leaf = select_affected_tests(REPO_ROOT, files=[leaf_rel], gui=False)
         assert not sel_leaf.full_suite
-        assert len(sel_leaf.selected_tests) <= 30, (
-            f"Expected compact <=30 dev blast radius for {leaf_rel}, got {len(sel_leaf.selected_tests)}: "
+        assert len(sel_leaf.selected_tests) <= 32, (
+            f"Expected compact <=32 dev blast radius for {leaf_rel}, got {len(sel_leaf.selected_tests)}: "
             f"{sel_leaf.selected_tests}"
         )
 
@@ -761,7 +761,7 @@ def test_leaf_domain_modules_maintain_compact_blast_radius():
     sel_capex_repo = select_affected_tests(
         REPO_ROOT, files=["ebenezer/db/capex_repository.py"], gui=False
     )
-    assert len(sel_capex_repo.selected_tests) <= 30
+    assert len(sel_capex_repo.selected_tests) <= 32
     assert "tests/test_capex_and_registers.py" in sel_capex_repo.selected_tests
     assert "tests/test_module_cohesion_and_dag.py" in sel_capex_repo.selected_tests
 

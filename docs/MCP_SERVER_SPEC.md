@@ -1,4 +1,4 @@
-# Ebenezer Money Local Read-Only MCP Server Specification (`v0.12.0`)
+# Ebenezer Money Local Read-Only MCP Server Specification (`v0.13.0`)
 
 *Functional Source License, Version 1.1, ALv2 Future License (`FSL-1.1-ALv2`) — Copyright © 2026 Ebenezer Money LLC.*
 
@@ -24,7 +24,7 @@ claude mcp add ebenezer-money -- docker exec -i ebenezer python -m ebenezer --mc
 
 # 4. Standalone OCI container command for JSON configs (mounts ebenezer_data:/data without keeping a web server running)
 docker run -i --rm -v ebenezer_data:/data -e EBENEZER_DATA_DIR=/data \
-  ghcr.io/ebenezermoneyllc/ebenezer:0.12.0 python -m ebenezer --mcp --mcp-redact-details
+  ghcr.io/ebenezermoneyllc/ebenezer:0.13.0 python -m ebenezer --mcp --mcp-redact-details
 ```
 
 * `--mcp`: Runs the stdio JSON-RPC 2.0 MCP server instead of the FastAPI web server, bypassing `ebenezer.lock` (`SingleInstanceLock`) and windowless GUI error capture so the desktop browser app and one or more stdio MCP clients run concurrently under SQLite WAL mode.
@@ -88,7 +88,7 @@ Tools `2` through `10` (`get_household_summary`, `list_accounts`, `query_transac
 | # | Tool Name | Purpose | Parameters (`*` = required) |
 |---:|---|---|---|
 | 1 | `list_datafiles` | Lists available household SQLite slugs, display names, active flag, and byte sizes (zero host paths). | `{}` |
-| 2 | `get_household_summary` | Returns net worth, liquid allocation, life stage, profile summary, market freshness, CapEx summary, and optional projections summary. | `datafile_slug?: string`, `include_projections?: boolean = false` |
+| 2 | `get_household_summary` | Returns net worth, liquid allocation, life stage, profile summary, market freshness, CapEx summary, and optional projections summary (when `include_projections=true`, `retirement_summary.saved_ss_sweep` attaches any saved Social Security `62–70` claiming sweep summary alongside its `"Data as of YYYY-MM-DD"` `staleness_diff` inside the `< 32 KB` envelope). | `datafile_slug?: string`, `include_projections?: boolean = false` |
 | 3 | `list_accounts` | Returns all accounts with cash balances, invested values, `balance_after_capex`, and reconciliation watermarks. | `datafile_slug?: string`, `include_closed?: boolean = true` |
 | 4 | `query_transactions` | Queries filtered register rows with untruncated SQL `total_count`, `hidden_after_end_count`, `running_cash`, and optional split legs. | `datafile_slug?: string`, `account_id?: int`, `start_date?: string`, `end_date?: string`, `category?: string`, `bucket?: string`, `search?: string`, `include_superseded?: boolean = false`, `include_closed?: boolean = true`, `sort_by?: "date" \| "payee" \| "category" \| "amount" = "date"`, `sort_dir?: "asc" \| "desc" = "desc"`, `offset?: int >= 0 = 0`, `limit?: int [1..250] = 100`, `include_splits?: boolean = false` |
 | 5 | `get_capex_items` | Lists Big Purchases & Replacements alongside sinking-fund reserves, monthly saving pace, and normalized annual run-rate telemetry. | `datafile_slug?: string`, `include_completed?: boolean = true` |

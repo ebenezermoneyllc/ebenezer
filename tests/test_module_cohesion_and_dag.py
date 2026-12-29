@@ -120,6 +120,7 @@ EXPECTED_DB_SUBMODULES: tuple[str, ...] = (
     "backup_validators",
     "backup_io",
     "reports_repository",
+    "ss_sweep_repository",
 )
 
 
@@ -564,6 +565,7 @@ def test_sourceless_bytecode_packaging_includes_db_finance_and_nested_js_syntax(
         "portfolios/port_strategy_and_dialogs.js",
         "projections/proj_state_and_whatif.js",
         "projections/proj_lifecycle_stages.js",
+        "projections/proj_ss_sweep.js",
         "projections/proj_decumulation_and_capex.js",
         "projections/proj_charts.js",
     }

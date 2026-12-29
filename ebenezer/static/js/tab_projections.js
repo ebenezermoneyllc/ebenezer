@@ -105,6 +105,8 @@
           S.CAPEX_ACCORDION_OPEN = Boolean(e.target.open);
         } else if (e.target && e.target.id === "beneficiary-rmd-accordion") {
           S.BENEFICIARY_ACCORDION_OPEN = Boolean(e.target.open);
+        } else {
+          P.handleSsSweepToggle?.(e);
         }
       },
       true
@@ -129,8 +131,11 @@
         if (WC.state.activeTab !== "projections" || !e.target) return;
         const action = e.target.getAttribute("data-action");
         if (!action) return;
+        const ssChange = P.handleSsSweepChange?.(e);
+        if (ssChange) { await ssChange; return; }
 
         if (action === "change-retirement-basis") {
+          P.cancelActiveSsSweepStream?.({ silent: true });
           const saved = P.getSavedProfileDefaults(WC.state.payload);
           const nextVal = String(e.target.value || "auto");
           S.PROJ_OVERRIDES.retirement_return_basis =
@@ -139,6 +144,8 @@
             "Testing retirement return basis…"
           );
         } else if (action === "change-optimization-goal") {
+          P.cancelActiveSsSweepStream?.({ silent: true });
+          P.resetSsSweepUiState?.();
           const saved = P.getSavedProfileDefaults(WC.state.payload);
           const nextGoal = String(e.target.value || "heirs");
           S.PROJ_OVERRIDES.optimization_goal =
@@ -147,6 +154,7 @@
             "Testing tax modeling objective…"
           );
         } else if (action === "change-haircut") {
+          P.cancelActiveSsSweepStream?.({ silent: true });
           const saved = P.getSavedProfileDefaults(WC.state.payload);
           const nextHc = String(e.target.value || "0%");
           S.PROJ_OVERRIDES.return_haircut = nextHc === saved.return_haircut ? null : nextHc;
@@ -191,6 +199,8 @@
       "click",
       runUiAsync(async (e) => {
         if (WC.state.activeTab !== "projections" || WC.state.busyDepth > 0) return;
+        const ssClick = P.handleSsSweepClick?.(e);
+        if (ssClick) { await ssClick; return; }
 
         if (e.target.closest("#btn-unconfigured-goto-settings")) {
           WC.ui.focusInlineProfileSettings();
@@ -755,9 +765,11 @@
     openCapexAccordion,
     onStateUpdated: P.onStateUpdated,
     resetOverrides: P.resetOverrides,
+    shouldDeferBackgroundRefresh: () => Boolean(S.SS_SWEEP_STREAMING),
   });
 
   P.rerenderProjectionsTab = rerenderProjectionsTab;
+  P.executeWhatIfRequest = executeWhatIfRequest;
   P.patchProfileField = patchProfileField;
   P.openCapexAccordion = openCapexAccordion;
 })();

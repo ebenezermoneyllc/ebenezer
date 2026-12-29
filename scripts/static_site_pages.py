@@ -460,6 +460,7 @@ def build_org_and_author_nodes(origin: str) -> List[Dict[str, Any]]:
                 "Python",
                 "Portfolio Backtesting",
                 "Retirement Tax Modeling",
+                "Social Security Claiming Optimization",
                 "Bellman Dynamic Programming",
             ],
         },
@@ -809,10 +810,10 @@ def build_home_sections_html(
               <td data-label="DIY Spreadsheet / Script">Local, manual copy-paste imports</td>
             </tr>
             <tr>
-              <th scope="row">Roth / ACA / IRMAA Solver</th>
-              <td data-label="Ebenezer Money (GitHub)">Multi-year backward tax solver + US federal &amp; 50-state rules</td>
-              <td data-label="Cloud SaaS ($150–$300/yr)">Closed heuristics behind paywalls</td>
-              <td data-label="DIY Spreadsheet / Script">Forward-only rows &amp; <code>#REF!</code> loops</td>
+              <th scope="row">Roth, Social Security &amp; Healthcare Solver</th>
+              <td data-label="Ebenezer Money (GitHub)">Backward Roth solver + joint 9 × 9 Social Security claiming grid (ages 62–70) across ACA, IRMAA, spousal &amp; survivor rules</td>
+              <td data-label="Cloud SaaS ($150–$300/yr)">Standalone break-even calculators or closed heuristics behind paywalls</td>
+              <td data-label="DIY Spreadsheet / Script">One claiming pair at a time, forward-only rows &amp; <code>#REF!</code> loops</td>
             </tr>
             <tr>
               <th scope="row">5-Year Cost</th>
@@ -839,10 +840,10 @@ def build_home_sections_html(
     </section>
 
     <section class="static-doc-card static-doc-spotlight" id="dp-spotlight">
-      <span class="static-doc-case-badge">Core Engine Spotlight · Multi-Year Tax Planning</span>
-      <h2>Multi-Year Roth Conversion &amp; Tax Cliff Simulator</h2>
-      <p>Row-by-row retirement spreadsheets calculate strictly forward from year 1 to year 36. They cannot see age-75 Required Minimum Distributions coming, trip over circular <code>#REF!</code> loops when Modified Adjusted Gross Income sets pre-65 ACA credits, and cannot search <code>20³⁵</code> path-dependent conversion combinations.</p>
-      <p>Ebenezer Money solves the full lifetime plan backward from age 95 using dynamic programming (Two-Stage Bellman DP), then refines tax-cliff boundaries down to <code>$1,000</code> or <code>$250</code> steps. In a hypothetical Colorado benchmark — a married couple retiring at age 60 with <strong>$2.15M</strong> investable assets ($1.8M Traditional IRA + $350K taxable brokerage at 75% basis, $0 Roth), $105K/yr real spending, $72K/yr combined Social Security at age 67, 4.4% state tax, and a constant 5% real return through age 95 — compared against a zero-conversion spreadsheet:</p>
+      <span class="static-doc-case-badge">Core Engine Spotlight · Multi-Year Tax &amp; Claiming Planning</span>
+      <h2>Multi-Year Roth Conversion &amp; Joint 9 × 9 Social Security Claiming Simulator</h2>
+      <p>Row-by-row retirement spreadsheets calculate strictly forward from year 1 to year 36. They cannot see age-75 Required Minimum Distributions coming, trip over circular <code>#REF!</code> loops when Modified Adjusted Gross Income sets pre-65 ACA credits, and cannot search <code>20³⁵</code> path-dependent conversion combinations. Standalone Social Security calculators have the mirror blind spot: they score claiming ages in isolation while ignoring Roth conversion room, 100% gross Social Security inclusion in pre-65 ACA 400% FPL cliffs, two-year Medicare IRMAA lookbacks, 50-state taxes, 50% spousal top-ups (0% delayed credits past 67), and compressed Single survivor tax brackets.</p>
+      <p>Ebenezer Money solves the full lifetime plan backward from age 95 using dynamic programming (Two-Stage Bellman DP) — refining tax-cliff boundaries down to <code>$1,000</code> or <code>$250</code> steps — and sweeps all <strong>81 couple claiming pairs (ages 62–70 × 62–70)</strong> by re-solving backward Roth conversions at every pair. In a hypothetical Colorado benchmark — a married couple retiring at age 60 with <strong>$2.15M</strong> investable assets ($1.8M Traditional IRA + $350K taxable brokerage at 75% basis, $0 Roth), $105K/yr real spending, $72K/yr combined Social Security at age 67, 4.4% state tax, and a constant 5% real return through age 95 — compared against a zero-conversion spreadsheet:</p>
       <div class="static-doc-spotlight-metrics">
         <div class="static-doc-metric-pill"><strong>+$1,010,903</strong><span>Age-95 after-tax estate gain (+27.2%, 24% heir rate)</span></div>
         <div class="static-doc-metric-pill"><strong>$109,901</strong><span>Pre-65 ACA credits captured</span></div>
@@ -1031,7 +1032,7 @@ def build_compare_sections_html(
               <td data-label="Data Storage">Local SQLite on macOS, Windows, Linux, or Docker (optional Tailscale/LAN remote access)</td>
               <td data-label="Pricing &amp; License">Free <a href="/fair-source/">Fair Source</a> (<code>FSL-1.1-ALv2</code> → Apache 2.0 after 2 yrs), no subscription</td>
               <td data-label="Source Access">Public GitHub Python &amp; JS repo + {metrics["test_count"]:,} automated tests</td>
-              <td data-label="Primary Architectural Scope">Unified register (Quicken, Moneydance, OFX, CSV, SimpleFIN) + portfolio backtester + US tax &amp; Bellman DP simulator + read-only local MCP server</td>
+              <td data-label="Primary Architectural Scope">Unified register (Quicken, Moneydance, OFX, CSV, SimpleFIN) + portfolio backtester + US tax, Bellman DP &amp; joint 9 × 9 Social Security claiming (ages 62–70) simulator + read-only local MCP server</td>
             </tr>
             <tr>
               <th scope="row">Cloud Budgeting &amp; Net-Worth SaaS (Quicken Simplifi, Monarch Money, YNAB)</th>
@@ -1073,7 +1074,7 @@ def build_compare_sections_html(
               <td data-label="Data Storage">Local Excel workbook (<code>.xlsm</code> with VBA macros)</td>
               <td data-label="Pricing &amp; License">Free community download</td>
               <td data-label="Source Access">Inspectable worksheet formulas &amp; macros; 0 automated unit or GUI tests</td>
-              <td data-label="Primary Architectural Scope">40-year deterministic cash-flow &amp; manual 1-year-at-a-time bracket tables without a transaction register, taxable cost-basis ledger, or backward solver</td>
+              <td data-label="Primary Architectural Scope">40-year deterministic cash-flow, 1-pair-at-a-time Social Security inputs &amp; manual 1-year-at-a-time bracket tables without a transaction register, taxable cost-basis ledger, or backward solver</td>
             </tr>
           </tbody>
         </table>
@@ -1102,6 +1103,7 @@ def build_compare_sections_html(
       <ul>
         <li><strong>Direct Register-to-Planner Wiring:</strong> Checking, taxable brokerage (with Average Cost basis), Traditional IRA/401(k), Roth IRA, and HSA balances — plus register mortgage interest, property taxes, charitable gifts, and medical outlays for Schedule A itemization — flow straight from your local SQLite register into the US tax simulator without re-typing account totals into a cloud form.</li>
         <li><strong>Algorithmic Contrast — Backward Bellman DP vs. Fixed Single-Bracket Sweeps:</strong> Across retirement planning tools and spreadsheets generally, a fixed single-bracket conversion sweep tests one uniform tax ceiling across every retirement year, whereas Two-Stage Bellman dynamic programming solves backward from the end of the plan so target conversion ceilings can shift across pre-65 ACA healthcare years, post-65 Medicare IRMAA windows, and age-73/75 Required Minimum Distribution phases.</li>
+        <li><strong>Joint 9 × 9 Social Security Claiming Grid vs. Standalone Break-Even Calculators:</strong> Standalone break-even Social Security calculators hold non-benefit taxes fixed, ignoring how earlier or later claiming shrinks Roth conversion room, enters pre-65 ACA 400% FPL MAGI at 100% of gross benefits, triggers 2-year Medicare IRMAA lookbacks, caps SSA spousal top-ups at 50% (0% delayed credits past 67), and interacts with compressed Single survivor tax brackets. Ebenezer Money evaluates all 81 couple claiming combinations (ages 62–70 × 62–70) straight from local SQLite balances, re-solving backward Bellman DP Roth conversions for every pair.</li>
         <li><strong>Inspectable Math &amp; Local Tests:</strong> Every bracket, phaseout, and backward-induction step lives in readable Python modules (<code>tax_engine.py</code>, <code>state_tax_tables.py</code>, <code>dp_backward_optimizer.py</code>) verified by {metrics["test_count"]:,} automated tests on GitHub.</li>
         <li><strong>Read-Only Local MCP Server (<code>--mcp --mcp-redact-details</code>):</strong> Unlike closed cloud apps that lock assistant integrations behind hosted accounts, Ebenezer Money includes a local stdio MCP server (<code>15</code> tools, <code>31</code> resources, <code>7</code> prompts) with SQLite <code>PRAGMA query_only=ON</code> and optional PII redaction (<a href="/self-hosted/#local-mcp-server">Local MCP Setup</a>).</li>
       </ul>
@@ -1117,7 +1119,7 @@ def build_compare_sections_html(
       <h2>Free DIY Retirement Spreadsheets &amp; Bogleheads Retiree Portfolio Model (RPM)</h2>
       <p>Community-built Excel workbooks such as the <strong>Bogleheads Retiree Portfolio Model (RPM)</strong> deserve real credit for giving DIY index investors a free offline spreadsheet to sketch retirement cash flows. As of December 2026, volunteer spreadsheets and Ebenezer Money take two distinct engineering approaches:</p>
       <ul>
-        <li><strong>1-Year-at-a-Time Manual Sheets vs. Register-Wired Backward Solver:</strong> Community retirement spreadsheets evaluate one year at a time using manual bracket inputs, without a day-to-day transaction register, a taxable brokerage cost-basis ledger, or pre-65 Affordable Care Act (ACA) subsidy dollar calculations. Ebenezer Money wires your local SQLite cash and brokerage cost-basis register directly into a multi-year backward dynamic-programming solver across federal and 50-state brackets, ACA 400% FPL cliffs, 2-year Medicare IRMAA lookbacks, and age-73/75 Required Minimum Distributions.</li>
+        <li><strong>1-Year-at-a-Time Manual Sheets vs. Register-Wired Backward Solver &amp; 81-Pair Claiming Sweep:</strong> Community retirement spreadsheets evaluate one year and one manually typed Social Security claiming pair at a time, without a day-to-day transaction register, a taxable brokerage cost-basis ledger, pre-65 Affordable Care Act (ACA) subsidy dollar calculations, or automated re-solving of backward Roth conversions across all 81 couple claiming combinations (ages 62–70 × 62–70). Ebenezer Money wires your local SQLite cash and brokerage cost-basis register directly into a multi-year backward dynamic-programming solver and joint 9 × 9 Social Security claiming sweep across federal and 50-state brackets, ACA 400% FPL cliffs (where 100% of gross Social Security enters ACA MAGI), 2-year Medicare IRMAA lookbacks, 50% spousal top-ups, Single survivor brackets, and age-73/75 Required Minimum Distributions.</li>
         <li><strong>Automated Software Verification vs. Untested Worksheet Formulas:</strong> A 16-tab, 40-column macro workbook ships with zero automated unit or UI tests, leaving multi-column worksheet formulas exposed whenever annual tax rules change. Ebenezer Money includes <strong>{metrics["test_lines"]:,} lines of automated test code</strong> (exceeding its {metrics["app_py_lines"]:,} lines of Python application code) across <strong>{metrics["test_count"]:,} automated function and headless Chrome GUI tests</strong>, maintaining <strong>{metrics["coverage_tiers"]["dp_and_tax"]}</strong> code test coverage on the tax and dynamic-programming engine.</li>
       </ul>
       <div class="static-doc-download-actions">
@@ -1149,8 +1151,8 @@ def build_retirement_tax_sections_html(
     cta_html = _render_standard_cta_html()
 
     return f"""    <section class="static-doc-card" id="retirement-tax-overview">
-      <h1>Local US Retirement Tax, Roth Conversion &amp; Portfolio Backtesting Software</h1>
-      <p>Most self-hosted personal finance tools stop at transaction tracking, while dedicated retirement tax planners require recurring cloud subscriptions and manual balance re-entry. Ebenezer Money wires your local SQLite household register directly into {metrics["finance_py_files"]} built-in Python financial, portfolio backtesting, and US tax simulation modules ({cov["dp_and_tax"]} code test coverage on Bellman DP and tax rules).</p>
+      <h1>Local US Retirement Tax, Roth Conversion, Social Security Claiming &amp; Portfolio Backtesting Software</h1>
+      <p>Most self-hosted personal finance tools stop at transaction tracking, while dedicated retirement tax planners require recurring cloud subscriptions and manual balance re-entry. Ebenezer Money wires your local SQLite household register directly into {metrics["finance_py_files"]} built-in Python financial, portfolio backtesting, Social Security claiming, and US tax simulation modules ({cov["dp_and_tax"]} code test coverage on Bellman DP and tax rules).</p>
 {cta_html}
     </section>
 
@@ -1174,6 +1176,21 @@ def build_retirement_tax_sections_html(
         <a class="btn" href="/guides/early-retirement-aca-healthcare-planning/">Early Retirement ACA Planning</a>
         <a class="btn" href="/guides/roth-vs-traditional-ira-part-1-marginal-vs-effective-tax/">Roth vs. Traditional IRA (Part 1)</a>
         <a class="btn" href="/guides/roth-vs-traditional-ira-part-2-full-lifetime-plan/">Full-Lifetime Roth Plan (Part 2)</a>
+      </div>
+    </section>
+
+    <section class="static-doc-card static-doc-spotlight" id="ss-claiming-sweep">
+      <span class="static-doc-case-badge">Joint 9 × 9 Claiming Grid · Ages 62–70</span>
+      <h2>Joint 9 × 9 Social Security Claiming Sweep Coupled With Roth Conversions</h2>
+      <p>Standalone Social Security calculators compare monthly benefit checks in isolation, and manual spreadsheets force you to test one pair of claiming ages at a time without re-solving multi-year Roth conversions. In practice, every claiming-age pair reshapes the rest of your tax return: benefits shrink low-bracket Roth conversion room, <strong>100% of gross Social Security</strong> counts inside pre-65 ACA <code>400%</code> FPL Modified Adjusted Gross Income cliffs, benefits shift two-year Medicare IRMAA lookbacks and 50-state taxes, SSA spousal top-ups cap at <code>50%</code> of the higher earner's Primary Insurance Amount (earning <code>0%</code> delayed credits past age <code>67</code>), and the surviving spouse eventually files in compressed <code>Single</code> tax brackets.</p>
+      <ul>
+        <li><strong>All 81 Couple Claiming Pairs Re-Solved End-to-End:</strong> Evaluates every combination of ages <code>62–70 × 62–70</code> (or all <code>9</code> ages <code>62–70</code> for single filers) by running a fresh backward Bellman DP Roth conversion schedule at each cell rather than holding conversions fixed.</li>
+        <li><strong>Center-Outward Live Progress &amp; Stop/Resume Checkpoints:</strong> Streams completed cells outward from age <code>67 / 67</code> across the interactive heatmap so middle claiming ages appear within seconds, and lets you pause and resume a saved sweep anytime without losing finished cells.</li>
+        <li><strong>Saved Plan-Change Tracking (<code>Data as of YYYY-MM-DD</code>):</strong> Stamps every saved heatmap with its run date and flags specific household assumptions — balances, spending, birth years, filing status, or benefit estimates — whenever your register or profile changes after a sweep.</li>
+      </ul>
+      <div class="static-doc-download-actions">
+        <a class="btn btn-primary" href="/demo/?scenario=medicare_conversion_window#projections">Inspect 9 × 9 Sweep on Medicare Window →</a>
+        <a class="btn" href="/demo/?scenario=early_retiree_aca_bridge#projections">Inspect 9 × 9 Sweep on ACA Bridge</a>
       </div>
     </section>
 
@@ -1237,6 +1254,7 @@ def build_architecture_sections_html(
         <li><strong>Stage 1 — Vectorized Backward Induction (<code>dp_stage1_tensor.py</code> &amp; <code>dp_beneficiary_window.py</code>):</strong> Builds tight reachable state envelopes quantized to <code>$250k</code> across <code>3D</code> (Traditional, Roth, Taxable) or <code>4D</code> (+ Beneficiary IRA) balance grids — including pre-60 <code>B_5yr</code> conversion-ladder gates, working-year conversions, 50-state bracket knees, and Constant-Risk Household Tax Location — in vectorized 64-bit NumPy with sticky Stage-1 tensor caching.</li>
         <li><strong>Stage 2 — Forward Cliff Refinement, Form 8606 FIFO &amp; HSA Sub-Ledger:</strong> Re-solves each year along the backward value surface at <code>$1,000</code> (Standard) or <code>$250</code> (High-Precision) conversion steps plus exact federal and state cliff edges (138%/200%/400% FPL, state knees, SALT phaseouts, and IRMAA Tier 1–5), tracking exact 5-year FIFO conversion vintages and medical-first HSA offsets.</li>
         <li><strong>Closed-Loop Monte Carlo Replay &amp; Accounting Oracle (<code>stochastic_tax_engine.py</code>, <code>verify_trajectory_invariants</code>):</strong> Queries cached 3D/4D policy surfaces closed-loop at each Monte Carlo path's realized balances to adapt conversions during bear-market drawdowns, while verifying dollar-for-dollar cash conservation, non-negative balances, and cost-basis bounds on every path.</li>
+        <li><strong>Joint 9 × 9 Social Security Claiming Sweep (<code>ss_claiming_sweep.py</code>):</strong> Evaluates all 81 couple claiming pairs (ages 62–70 × 62–70, or 9 single-filer ages) across an isolated <code>N − 2</code> core <code>spawn</code> process pool (<code>run_monte_carlo=False</code>), re-solving backward Bellman DP Roth conversions at every pair alongside 100% gross Social Security inclusion in pre-65 ACA 400% FPL MAGI, 2-year Medicare IRMAA lookbacks, 50-state brackets, SSA 50% spousal top-ups (0% delayed credits past 67), and Single-bracket survivor transitions. Streams cells over unbuffered Server-Sent Events (SSE) in center-outward Chebyshev rings from <code>(67, 67)</code>, persists resumable row checkpoints in SQLite table <code>ss_claiming_sweeps</code>, and computes a <code>&lt; 0.2 ms</code> <code>inputs_snapshot_json</code> staleness diff (<code>"Data as of YYYY-MM-DD"</code>) whenever household inputs change.</li>
       </ul>
       <div class="static-doc-download-actions">
         <a class="btn btn-primary" href="/guides/why-spreadsheets-fail-at-roth-conversions/">Read the Full Bellman DP Guide →</a>
@@ -1645,8 +1663,8 @@ def build_static_demo_llms_txt(
             f"- [Live Interactive Demo]({origin}/demo/): Zero-signup browser demo across 6 Stage 1–5 fictional households.",
             f"- [Self-Hosted Docker & Offline SQLite]({origin}/self-hosted/): Native desktop launcher, Docker Compose, Tailscale VPN, `git pull` upgrades, air-gapped offline mode, read-only OFX/CSV/SimpleFIN imports, open SQLite/CSV/JSON exports, and [Local Read-Only MCP Server]({origin}/self-hosted/#local-mcp-server).",
             f"- [Compare Alternatives]({origin}/compare/): Dated high-level architectural comparison and migration notes vs. Quicken Classic/Simplifi, Moneydance, GnuCash, Boldin, ProjectionLab, Actual Budget, Firefly III, Beancount, hledger, Monarch Money, YNAB, and free DIY retirement spreadsheets (Bogleheads Retiree Portfolio Model).",
-            f"- [Retirement Tax & Portfolio Backtester]({origin}/retirement-tax-planner/): {STATUTORY_TAX_MODEL_YEAR} OBBBA brackets, Senior Bonus, ACA 400% FPL cliffs, 2-year Medicare IRMAA, SECURE 2.0 RMDs, Rule 72(t) SEPP, Inherited IRAs, Two-Stage Bellman DP, and TWR/XIRR/MA/SMA/MMA backtesting.",
-            f"- [Architecture, Code Test Coverage & Fair Source]({origin}/architecture/): 64-bit Python/NumPy solver design, Two-Stage Bellman DP, {release_metrics['test_count']:,} automated tests, GitHub Actions CI, `.agents/` AI domain guides, [Why Fork Instead of Vibe-Coding]({origin}/architecture/#fork-vs-vibe-code), declarative built-in Reports, and Fair Source FSL-1.1-ALv2 overview.",
+            f"- [Retirement Tax & Portfolio Backtester]({origin}/retirement-tax-planner/): {STATUTORY_TAX_MODEL_YEAR} OBBBA brackets, Senior Bonus, joint 9 × 9 Social Security claiming sweep (ages 62–70 across 50% spousal top-ups, Single survivor brackets, and 100% gross SS in ACA MAGI), ACA 400% FPL cliffs, 2-year Medicare IRMAA, SECURE 2.0 RMDs, Rule 72(t) SEPP, Inherited IRAs, Two-Stage Bellman DP, and TWR/XIRR/MA/SMA/MMA backtesting.",
+            f"- [Architecture, Code Test Coverage & Fair Source]({origin}/architecture/): 64-bit Python/NumPy solver design, Two-Stage Bellman DP, N − 2 spawn process-pool Social Security claiming sweep (ss_claiming_sweep.py, run_monte_carlo=False, Chebyshev SSE streaming, ss_claiming_sweeps checkpoints, < 0.2 ms inputs_snapshot_json staleness diff), {release_metrics['test_count']:,} automated tests, GitHub Actions CI, `.agents/` AI domain guides, [Why Fork Instead of Vibe-Coding]({origin}/architecture/#fork-vs-vibe-code), declarative built-in Reports, and Fair Source FSL-1.1-ALv2 overview.",
             f"- [Why Ebenezer Money Is Fair Source (FSL-1.1-ALv2)]({origin}/fair-source/): Founder announcement explaining why Ebenezer Money LLC publishes its software under verbatim FSL-1.1-ALv2 (converting each release to Apache 2.0 after 2 years).",
             f"- [About & Founder]({origin}/about/): Founder Paul Dunn, mid-1990s personal investment software lineage, engineering background, verification standards, and methodology.",
             f"- [All {release_metrics['guide_count']} Financial Guides]({origin}/guides/) ([RSS Feed]({origin}/guides/feed.xml)): Free plain-English guides with interactive historical charts.",
@@ -1663,6 +1681,7 @@ def build_static_demo_llms_txt(
             "- Read-Only Imports: CSV/TSV, OFX/QFX, Quicken, Moneydance, and optional SimpleFIN Bridge (zero trade execution or funds transfer).",
             "- Local Read-Only MCP Server (`io.github.ebenezermoneyllc/ebenezer`, `server.json`): `python -m ebenezer --mcp [--mcp-redact-details]` exposes 15 read-only/stateless tools, 31 resources, and 7 prompts over stdio JSON-RPC 2.0 (`PRAGMA query_only=ON`, `< 32 KB` response budget, Settings 1-click config generator, tags: mcp-server, model-context-protocol, roth-conversion, portfolio-backtesting, tax-calculator, monte-carlo-simulation, fire, ofx, simplefin).",
             f"- Tax & Retirement Scope: {STATUTORY_TAX_MODEL_YEAR} US federal & 50-state + DC tax schedules in USD (OBBBA brackets, Senior Bonus, LTCG stacking, NIIT, Social Security §86, pre-65 ACA §36B cliffs, 2-year Medicare IRMAA lookback, SECURE 2.0 RMDs, Rule 72(t) SEPP, 10-year Inherited IRAs, and Two-Stage Bellman DP).",
+            "- Joint 9 × 9 Social Security Claiming Sweep (`ss_claiming_sweep.py`): Evaluates all 81 couple claiming pairs (`62–70 × 62–70`, or 9 single-filer ages) coupled with backward Bellman DP Roth conversions (`run_monte_carlo=False`, 100% gross SS in ACA MAGI, 50% spousal top-ups with 0% delayed credits past 67, and Single survivor brackets) via an `N − 2` `spawn` process pool, unbuffered SSE center-outward Chebyshev ring streaming, resumable `ss_claiming_sweeps` SQLite checkpoints, and `< 0.2 ms` `inputs_snapshot_json` `\"Data as of YYYY-MM-DD\"` staleness diffing.",
             "- Educational Software Only: Mathematical simulation and personal household organization only — not financial, investment, legal, or tax advice.",
             "",
         ]

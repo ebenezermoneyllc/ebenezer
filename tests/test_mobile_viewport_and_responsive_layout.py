@@ -1030,6 +1030,7 @@ ws.onopen = async () => {
         let registerIsoDates = { count: 0, wrapped: [], nonNowrap: [] };
         let guardrailsCheck = null;
         let guideStickyCheck = null;
+        let ssSweepTableCheck = null;
         for (const tab of ["overview", "accounts", "portfolios", "projections", "reports", "guides", "settings"]) {
           await waitIdle();
           document.querySelector('[data-app-tab="' + tab + '"]').click();
@@ -1154,6 +1155,17 @@ ws.onopen = async () => {
             await checkPopoverButton("#btn-proj-retirement-basis-info", "proj-retirement-portfolio-popover");
             await checkPopoverButton("#btn-proj-optimization-goal-info", "proj-optimization-goal-popover");
             await checkPopoverButton('[popovertarget="proj-return-basis-popover"]', "proj-return-basis-popover");
+            if (document.getElementById("btn-ss-claiming-sweep-info")) {
+              await checkPopoverButton("#btn-ss-claiming-sweep-info", "ss-claiming-sweep-popover");
+            }
+            const ssWrapEl = document.querySelector(".ss-sweep-table-wrapper");
+            if (ssWrapEl) {
+              ssSweepTableCheck = {
+                rowCount: ssWrapEl.querySelectorAll("tbody tr").length,
+                scrollHeight: ssWrapEl.scrollHeight,
+                clientHeight: ssWrapEl.clientHeight,
+              };
+            }
             if (document.getElementById("btn-decum-cashflows-info")) {
               await checkPopoverButton("#btn-decum-cashflows-info", "decum-cashflows-popover");
             }
@@ -1630,6 +1642,7 @@ ws.onopen = async () => {
           registerIsoDates,
           guardrailsCheck,
           guideStickyCheck,
+          ssSweepTableCheck,
           mobileHeaderCheck,
           settingsVisible,
           timeInputH: timeInputRect ? Math.round(timeInputRect.height) : 0,
@@ -1831,9 +1844,18 @@ ws.onopen = async () => {
                 "portfolio-execution-popover",
                 "lifecycle-stage-popover",
                 "proj-return-basis-popover",
+                "ss-claiming-sweep-popover",
                 "decum-cashflows-popover",
                 "dollars-mode-popover",
             }.issubset(checked_pop_ids), f"Missing core popovers ({vp_key}): {checked_pop_ids}"
+
+            ss_tbl = vp.get("ssSweepTableCheck")
+            assert ss_tbl is not None and ss_tbl["rowCount"] == 9, (
+                f"Expected all 9 claiming-age rows (62-70) in .ss-sweep-table-wrapper ({vp_key}): {ss_tbl}"
+            )
+            assert ss_tbl["scrollHeight"] <= ss_tbl["clientHeight"] + 2, (
+                f"Expected uncapped .ss-sweep-table-wrapper with zero vertical scroll clipping ({vp_key}): {ss_tbl}"
+            )
 
             accum_checks = vp["accumDualChecks"]
             assert vp["panelTitleLegendOverlaps"] == [], (

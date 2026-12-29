@@ -59,6 +59,7 @@ from ebenezer.finance.lifecycle import (
 )
 from ebenezer.finance.lifecycle_orchestrator import prepare_lifecycle_context
 from ebenezer.finance.plan_assumptions import build_plan_assumptions
+from ebenezer.finance.ss_claiming_sweep import build_dashboard_saved_ss_sweep_payload
 from ebenezer.finance.portfolio_engine import (
     collect_sleeves_required_eod_tickers, compute_sleeves_asset_allocation, evaluate_all_portfolios,
     evaluate_retirement_return_basis, get_valid_eod_tickers_set, resolve_effective_portfolio_sleeves,
@@ -1360,6 +1361,16 @@ def _build_uncached_dashboard_payload(
             decumulation["sample_basis_badge"] = retirement_badge
             decumulation["accumulation_basis_badge"] = accum_badge
             decumulation["plan_assumptions"] = plan_assumptions_dict
+            decumulation["saved_ss_sweep"] = build_dashboard_saved_ss_sweep_payload(
+                profile=resolved_profile,
+                buckets=buckets,
+                cash_flow=cash_flow,
+                capex_items=effective_capex_items,
+                plan_assumptions_dict=plan_assumptions_dict,
+                active_goal=plan_assumptions.optimization_goal,
+                db_path=db_path,
+                now_utc=now_utc,
+            )
 
             if check_superseded is not None:
                 check_superseded(start_rev)

@@ -941,6 +941,7 @@ def test_t1_f09_01_modular_js_load_order_and_legacy_app_js_removed(e2e_live_serv
         "/static/js/tab_portfolios.js",
         "/static/js/projections/proj_state_and_whatif.js",
         "/static/js/projections/proj_lifecycle_stages.js",
+        "/static/js/projections/proj_ss_sweep.js",
         "/static/js/projections/proj_decumulation_and_capex.js",
         "/static/js/projections/proj_charts.js",
         "/static/js/tab_projections.js",
