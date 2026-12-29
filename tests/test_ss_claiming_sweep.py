@@ -22,7 +22,7 @@ import pytest
 
 from tests.eod_test_fixture import OFFLINE_EOD_FIXTURE_PATH
 from ebenezer.capex_engine import build_lumpy_capex_schedule
-from ebenezer.config import APP_VERSION, DecumulationKeys
+from ebenezer.config import APP_VERSION, DecumulationKeys, parse_semver
 from ebenezer.database import (
     BACKUP_EXPORT_TABLES,
     CURRENT_BACKUP_SCHEMA_REVISION,
@@ -888,7 +888,7 @@ def test_v0126_to_v0130_forward_migration_backup_and_four_mode_backup_v1_round_t
          `merge`) round-trip cleanly on `0.13.0` databases.
     """
     assert any(ver == "0.13.0" for ver, _ in DB_SCHEMA_MIGRATIONS)
-    assert APP_VERSION == "0.13.0"
+    assert parse_semver(APP_VERSION) >= (0, 13, 0)
     assert len(BACKUP_EXPORT_TABLES) == 12
     assert "ss_claiming_sweeps" not in BACKUP_EXPORT_TABLES
     assert CURRENT_BACKUP_SCHEMA_REVISION == 1
@@ -911,7 +911,7 @@ def test_v0126_to_v0130_forward_migration_backup_and_four_mode_backup_v1_round_t
 
     with get_db_connection(db_path=legacy_db, write=False) as mconn:
         st = mconn.execute("SELECT app_version, migrated_at FROM system_state WHERE id = 1").fetchone()
-        assert st["app_version"] == "0.13.0"
+        assert st["app_version"] == APP_VERSION
         assert str(st["migrated_at"]).strip() != ""
         mig_tbls = {r["name"] for r in mconn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
         assert "ss_claiming_sweeps" in mig_tbls

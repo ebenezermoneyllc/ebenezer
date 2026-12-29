@@ -30,15 +30,24 @@ This Agreement and `FSL-1.1-ALv2` do not grant any right to use the **Ebenezer M
 
 The written financial guides and editorial articles in `ebenezer/data/guides/*` (and published at `https://ebenezermoney.com/guides/`) are licensed separately under the **Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License (`CC BY-NC-ND 4.0`)** (`ebenezer/data/guides/LICENSE.md`). They remain free to read locally and share unmodified for non-commercial purposes with attribution to Ebenezer Money LLC, and do not convert to the Apache License, Version 2.0 for commercial republication.
 
-## 4. 100% Open Local Data Ownership & Non-Hostage Guarantee
+## 4. Text and Data Mining (TDM) & AI Training Reservation
+
+Pursuant to Article 4(3) of Directive (EU) 2019/790 (Directive on Copyright in the Digital Single Market), Regulation (EU) 2024/1689 (EU AI Act), the W3C Text and Data Mining Reservation Protocol (`TDMRep`, `tdm-reservation: 1` in `.well-known/tdmrep.json` and `NOTICE`), and applicable copyright law, Licensor expressly reserves all rights with respect to automated text and data mining (TDM), bulk dataset harvesting, and foundation-model or commercial AI pre-training, fine-tuning, distillation, or synthetic-data generation:
+
+1. on each software release in the repository prior to that release's two-year Apache License, Version 2.0 conversion date under `FSL-1.1-ALv2` (including any commercial AI training or code-generation service that constitutes or enables a Competing Use); and
+2. permanently on all `CC BY-NC-ND 4.0` written financial guides and editorial articles (`ebenezer/data/guides/*` and `https://ebenezermoney.com/guides/`).
+
+Nothing in this TDM reservation restricts your Permitted Purposes under `FSL-1.1-ALv2`. Using interactive AI coding assistants (guided by `.agents/AGENTS.md`) to inspect, test, or customize your own local copy of the Software, or connecting a local AI client over `stdio` via `python -m ebenezer --mcp` to query your own local SQLite household database, remains an authorized Permitted Purpose.
+
+## 5. 100% Open Local Data Ownership & Non-Hostage Guarantee
 
 Your personal financial records belong exclusively to you at all times. The Software stores your accounts, transactions, split entries, category rules, portfolio strategies, big purchases, and tax planning settings locally in open SQLite (`ebenezer.db`, `~/Library/Application Support/Ebenezer Money/files/*.db` on macOS, `%LOCALAPPDATA%\Ebenezer Money\files\*.db` on Windows, and `~/.ebenezer/files/*.db` on Linux) and provides unrestricted export to documented `ebenezer_backup_v1` JSON (`docs/BACKUP_JSON_SPEC.md`) and `CSV` formats permanently without restriction.
 
-## 5. Local Privacy & Read-Only Financial Scope
+## 6. Local Privacy & Read-Only Financial Scope
 
 The Software executes locally on your hardware with zero cloud transmission of your personal registers or account balances, and operates strictly in read-only mode with respect to external financial institutions (zero trade execution and zero funds-transfer capabilities).
 
-## 6. No Financial, Tax, or Legal Advice; User Modification Responsibility; Disclaimer of Warranty & Limitation of Liability
+## 7. No Financial, Tax, or Legal Advice; User Modification Responsibility; Disclaimer of Warranty & Limitation of Liability
 
 The Software and `ebenezermoney.com` are personal financial organization, visualization, and mathematical simulation tools provided strictly for informational and educational purposes. Neither Licensor nor the Software provides personalized investment, tax, accounting, or legal advice. Consult a qualified CPA, tax attorney, or fiduciary advisor before executing tax elections, Roth conversions, Rule 72(t) distributions, Social Security claims, or investment trades. You bear sole responsibility for testing and verifying any manual or AI-generated modifications to calculations, tax rules, or importers.
 
@@ -46,10 +55,10 @@ TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE SOFTWARE AND WEBSITE ARE 
 
 IN NO EVENT SHALL EBENEZER MONEY LLC BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, INVESTMENT, OR TAX DAMAGES ARISING OUT OF OR RELATED TO YOUR USE OF OR INABILITY TO USE THE SOFTWARE OR WEBSITE, EVEN IF INFORMED OF THEIR POSSIBILITY IN ADVANCE, AND LICENSOR'S TOTAL CUMULATIVE LIABILITY UNDER THIS AGREEMENT SHALL NOT EXCEED USD $0.00 (OR ANY AMOUNT ACTUALLY PAID BY YOU TO LICENSOR FOR THE SOFTWARE).
 
-## 7. Governing Law
+## 8. Governing Law
 
 This Agreement and any dispute arising out of or relating to the Software or `ebenezermoney.com` are governed by and construed in accordance with the laws of the State of Colorado, without regard to its conflict-of-law principles.
 
-## 8. Contact Information
+## 9. Contact Information
 
 For licensing, trademark, legal, or support inquiries, contact **Ebenezer Money LLC** at [support@ebenezermoney.com](mailto:support@ebenezermoney.com).

@@ -1,0 +1,75 @@
+Ebenezer Money — Legal Notices & Text and Data Mining (TDM) Reservation
+Copyright © 2026 Ebenezer Money LLC. All rights reserved except as expressly granted in the applicable license files.
+
+================================================================================
+1. Governing Licenses (Unmodified)
+================================================================================
+
+* Software Source Code & Tests (`LICENSE`):
+  Published under the verbatim Functional Source License, Version 1.1, ALv2
+  Future License (`FSL-1.1-ALv2`), converting each software release automatically
+  to the Apache License, Version 2.0 on the second anniversary of the date that
+  release is made available. Nothing in this `NOTICE` file alters, restricts, or
+  supersedes the terms of `LICENSE`.
+
+* Editorial Financial Guides (`ebenezer/data/guides/LICENSE.md`):
+  All written financial guides, editorial articles, and guide prose under
+  `ebenezer/data/guides/*` (and published at `https://ebenezermoney.com/guides/`)
+  are licensed separately under the Creative Commons Attribution-NonCommercial-
+  NoDerivatives 4.0 International License (`CC BY-NC-ND 4.0`) and do not convert
+  to the Apache License, Version 2.0.
+
+* Trademarks & Brand Identity (`TRADEMARKS.md`):
+  The Ebenezer Money name, wordmark, projection-cone icons, and
+  `ebenezermoney.com` domain are trademarks of Ebenezer Money LLC.
+
+================================================================================
+2. Text and Data Mining (TDM) & Commercial AI Training Reservation
+================================================================================
+
+Pursuant to Article 4(3) of Directive (EU) 2019/790 (Directive on Copyright in
+the Digital Single Market), Regulation (EU) 2024/1689 (EU AI Act, Article
+53(1)(c)), the W3C Text and Data Mining Reservation Protocol (`TDMRep`,
+`tdm-reservation: 1` in `.well-known/tdmrep.json`), and applicable copyright law
+worldwide, Ebenezer Money LLC expressly reserves all rights with respect to
+automated text and data mining (TDM), bulk dataset harvesting, and foundation-
+model or commercial AI pre-training, fine-tuning, distillation, or synthetic-
+data generation:
+
+  1. on each software release in this repository prior to that release's
+     two-year Apache License, Version 2.0 conversion date under `FSL-1.1-ALv2`
+     (including any commercial AI training or code-generation service that
+     constitutes or enables a Competing Use under `FSL-1.1-ALv2`); and
+
+  2. permanently on all `CC BY-NC-ND 4.0` editorial financial guides and
+     articles (`ebenezer/data/guides/*` and `https://ebenezermoney.com/guides/`).
+
+Canonical TDM Policy URL:
+https://ebenezermoney.com/terms/#4-text-and-data-mining-tdm-ai-training-reservation
+
+================================================================================
+3. Expressly Permitted Local AI Coding & Read-Only MCP Usage
+================================================================================
+
+This TDM reservation applies to third-party dataset harvesting and model
+training — not to individual users or developers working with their own local
+copy of Ebenezer Money under `FSL-1.1-ALv2`:
+
+  * Inspecting, debugging, testing, or customizing a local clone or fork of
+    Ebenezer Money using interactive AI coding assistants (guided by
+    `.agents/AGENTS.md` and `.agents/skills/*/SKILL.md`) is an expressly
+    welcomed Permitted Purpose.
+
+  * Connecting a local or user-authorized AI assistant over `stdio` via
+    `python -m ebenezer --mcp` (`docs/MCP_SERVER_SPEC.md`) to query the user's
+    own local SQLite household datafile is an expressly authorized Permitted
+    Purpose.
+
+================================================================================
+4. Contact & Licensing Inquiries
+================================================================================
+
+Ebenezer Money LLC
+Email: support@ebenezermoney.com
+Website: https://ebenezermoney.com
+Repository: https://github.com/ebenezermoneyllc/ebenezer

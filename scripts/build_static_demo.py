@@ -63,6 +63,7 @@ from scripts.static_site_pages import (
     OG_IMAGE_HEIGHT,
     OG_IMAGE_WIDTH,
     PRIMARY_SCENARIO_SLUG,
+    TDM_POLICY_PATH,
     build_404_sections_html,
     build_architecture_sections_html,
     build_breadcrumb_node,
@@ -81,6 +82,7 @@ from scripts.static_site_pages import (
     build_static_demo_llms_txt,
     build_static_demo_redirects_txt,
     build_static_demo_robots_txt,
+    build_static_demo_tdmrep_json,
     render_static_doc_page_html,
     sanitize_static_showcase_legal_doc,
     serialize_json_ld,
@@ -1351,6 +1353,10 @@ def build_static_demo(
                 raise FileNotFoundError(f"Missing generated brand favicon: {favicon_src}")
             shutil.copy2(favicon_src, resolved_output / "favicon.ico")
 
+            clean_site_url = str(site_url or "").strip().rstrip("/")
+            effective_origin = clean_site_url or DEFAULT_PUBLIC_SITE_ORIGIN
+            tdm_policy_full_url = f"{effective_origin}{TDM_POLICY_PATH}"
+
             headers_content = (
                 "/*\n"
                 f"  Content-Security-Policy: {build_static_demo_csp_header()}\n"
@@ -1372,6 +1378,14 @@ def build_static_demo(
                 "\n"
                 "/static/screenshots/*\n"
                 "  Cache-Control: public, max-age=604800, stale-while-revalidate=86400\n"
+                "\n"
+                "/guides/*\n"
+                "  TDM-Reservation: 1\n"
+                f"  TDM-Policy: {tdm_policy_full_url}\n"
+                "\n"
+                "/.well-known/tdmrep.json\n"
+                "  X-Robots-Tag: noindex\n"
+                "  Cache-Control: public, max-age=86400\n"
                 "\n"
                 "/api/*\n"
                 "  X-Robots-Tag: noindex\n"
@@ -1395,8 +1409,6 @@ def build_static_demo(
                 viz_cfg, ensure_ascii=False, allow_nan=False, separators=(",", ":")
             ).replace("</", "<\\/")
 
-            clean_site_url = str(site_url or "").strip().rstrip("/")
-            effective_origin = clean_site_url or DEFAULT_PUBLIC_SITE_ORIGIN
             org_author_nodes = build_org_and_author_nodes(effective_origin)
             og_image_object = {
                 "@type": "ImageObject",
@@ -2131,6 +2143,10 @@ def build_static_demo(
                 )
                 _write_text_file(resolved_output / "sitemap.xml", sitemap_xml)
             _write_text_file(resolved_output / "robots.txt", build_static_demo_robots_txt(clean_site_url))
+            _write_text_file(
+                resolved_output / ".well-known" / "tdmrep.json",
+                build_static_demo_tdmrep_json(clean_site_url),
+            )
 
         audit_stats = audit_static_demo_bundle(resolved_output)
         return {

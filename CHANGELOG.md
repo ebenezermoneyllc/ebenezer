@@ -6,6 +6,12 @@ I record notable user-facing changes for each public Ebenezer Money release in t
 
 ---
 
+## v0.13.1 — W3C `TDMRep` AI-Training Reservation (`NOTICE`, `.well-known/tdmrep.json` & `/terms/`)
+
+* **Repository & Static-Site Text and Data Mining (`TDMRep`) Reservation ([`NOTICE`](NOTICE), [`.well-known/tdmrep.json`](.well-known/tdmrep.json), `ebenezer/data/legal/terms.md`, `scripts/static_site_pages.py`, `scripts/build_static_demo.py`, [`README.md`](README.md))**: I added a root `NOTICE` file, repository `.well-known/tdmrep.json` (`tdm-reservation: 1`), canonical `/terms/#4-text-and-data-mining-tdm-ai-training-reservation` policy clause, and static-site W3C `TDMRep` declarations (`/.well-known/tdmrep.json` ordered narrowest-first `/guides/*` -> `1` before `/` -> `0`, `/guides/*` `TDM-Reservation: 1` + `TDM-Policy` HTTP headers in `_headers`, and `<meta name="tdm-reservation" content="1">` on guide HTML pages) reserving third-party dataset harvesting and commercial AI training rights under EU Directive 2019/790 Art. 4(3) while leaving [`LICENSE`](LICENSE) verbatim `FSL-1.1-ALv2` and affirming local `.agents/AGENTS.md` AI coding assistant and read-only `--mcp` usage as Permitted Purposes.
+
+---
+
 ## v0.13.0 — Social Security Claiming Age Optimization Sweep (`62–70`), SSE Heatmap & Resumable Checkpoints
 
 * **Full Bellman DP Social Security Claiming Age Sweep (`ebenezer/finance/ss_claiming_sweep.py`, `ebenezer/finance/lifecycle_orchestrator.py`, `ebenezer/finance/decumulation.py`)**: I added a two-person (`9 × 9` ages `62–70`) and single-filer (`1 × 9` ages `62–70`) Social Security claiming age optimizer that evaluates every eligible claiming pair through the unmodified two-person Bellman backward induction and cent-exact Stage-2 playback engine across all three goals (`heirs`, `self`, and `roth_bequest`), scoring every cell and crossover age on `Lifetime Retirement Spending + Ending Value` (reconciling directly with `Cumulative Retirement Spending` on the Comparative Scorecard across fixed-spending, variable-guardrail, and early-depletion paths) while modeling SSA §202 `50%` spousal top-ups, survivor step-ups, OBBBA 2026 brackets and `$6,000` Senior Bonus phaseouts, Roth conversion runways, ACA §36B healthcare subsidies, 2-year Medicare IRMAA lookbacks, and SECURE 2.0 RMDs in both Today's `$` and Future Nominal `$`.

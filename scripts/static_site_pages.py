@@ -25,6 +25,8 @@ from ebenezer.markdown_renderer import render_markdown_to_html
 
 PRIMARY_SCENARIO_SLUG: str = "demo_data"
 DEFAULT_PUBLIC_SITE_ORIGIN: str = "https://ebenezermoney.com"
+TDM_POLICY_ANCHOR: str = "4-text-and-data-mining-tdm-ai-training-reservation"
+TDM_POLICY_PATH: str = f"/terms/#{TDM_POLICY_ANCHOR}"
 GITHUB_ORG_URL: str = "https://github.com/ebenezermoneyllc"
 GITHUB_REPO_URL: str = f"{GITHUB_ORG_URL}/ebenezer"
 GITHUB_DISCUSSIONS_URL: str = f"{GITHUB_REPO_URL}/discussions"
@@ -165,6 +167,34 @@ def build_static_demo_robots_txt(site_url: str = "") -> str:
         while lines and lines[-1] == "":
             lines.pop()
     return "\n".join(lines) + "\n"
+
+
+def build_static_demo_tdmrep_json(site_url: str = "") -> str:
+    """
+    Builds `/.well-known/tdmrep.json` under the W3C TDM Reservation Protocol (`TDMRep`,
+    `CG-FINAL-tdmrep-20240510`). Rules evaluate first-match-wins (narrowest path first):
+      1. `/guides/*` (`tdm-reservation: 1`) — reserves TDM and AI training rights on all
+         `CC BY-NC-ND 4.0` editorial financial guides, matching `Disallow: /guides/` for
+         `AI_TRAINING_ROBOTS` in `robots.txt`.
+      2. `/` (`tdm-reservation: 0`) — leaves public product and showcase pages open on
+         `ebenezermoney.com` (while source-code repository TDM rights remain reserved via
+         the repository's `.well-known/tdmrep.json` and `NOTICE`).
+    """
+    clean_origin = str(site_url or "").strip().rstrip("/") or DEFAULT_PUBLIC_SITE_ORIGIN
+    policy_url = f"{clean_origin}{TDM_POLICY_PATH}"
+    rules = [
+        {
+            "location": "/guides/*",
+            "tdm-reservation": 1,
+            "tdm-policy": policy_url,
+        },
+        {
+            "location": "/",
+            "tdm-reservation": 0,
+            "tdm-policy": policy_url,
+        },
+    ]
+    return json.dumps(rules, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
 
 
 def sanitize_static_showcase_legal_html(raw_html: str) -> str:
@@ -553,6 +583,12 @@ def render_static_doc_page_html(
         if robots_meta
         else ""
     )
+    tdm_policy_url = html.escape(f"{effective_origin}{TDM_POLICY_PATH}", quote=True)
+    tdm_meta_lines = (
+        f'\n  <meta name="tdm-reservation" content="1">\n  <meta name="tdm-policy" content="{tdm_policy_url}">'
+        if current_page == "guides"
+        else ""
+    )
     canonical_lines = (
         f'\n  <link rel="canonical" href="{esc_canonical}">\n  <meta property="og:url" content="{esc_canonical}">'
         if include_canonical
@@ -608,7 +644,7 @@ def render_static_doc_page_html(
   <meta http-equiv="Content-Security-Policy" content="{esc_csp}">
   <title>{full_title}</title>
   <meta name="description" content="{esc_desc}">
-  <meta name="author" content="{esc_author}">{robots_line}{canonical_lines}
+  <meta name="author" content="{esc_author}">{robots_line}{tdm_meta_lines}{canonical_lines}
   <link rel="alternate" type="application/rss+xml" title="{esc_app} Financial Guides" href="/guides/feed.xml">
   <meta property="og:site_name" content="{esc_app}">
   <meta property="og:locale" content="en_US">

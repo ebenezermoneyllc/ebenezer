@@ -51,10 +51,13 @@ from scripts.static_site_pages import (
     DISALLOWED_SCRAPER_ROBOTS,
     GITHUB_DISCUSSIONS_URL,
     GITHUB_REPO_URL,
+    TDM_POLICY_ANCHOR,
+    TDM_POLICY_PATH,
     build_architecture_sections_html,
     build_guides_rss_xml,
     build_home_sections_html,
     build_static_demo_redirects_txt,
+    build_static_demo_tdmrep_json,
     render_static_doc_page_html,
 )
 from ebenezer.db.backup_validators import parse_strict_json_str
@@ -253,7 +256,12 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     assert "https://*.ebenezermoney.pages.dev/*\n  X-Robots-Tag: noindex, nofollow" in headers_txt
     assert "/static/vendor/*\n  Cache-Control: public, max-age=2592000" in headers_txt
     assert "/static/brand/*\n  Cache-Control: public, max-age=604800" in headers_txt
-    for noindex_route in ("/api/*", "/scenarios/*", "/demo_snapshot.json"):
+    expected_tdm_policy_url = f"{DEFAULT_PUBLIC_SITE_ORIGIN}{TDM_POLICY_PATH}"
+    assert (
+        f"/guides/*\n  TDM-Reservation: 1\n  TDM-Policy: {expected_tdm_policy_url}"
+        in headers_txt
+    )
+    for noindex_route in ("/.well-known/tdmrep.json", "/api/*", "/scenarios/*", "/demo_snapshot.json"):
         assert f"{noindex_route}\n  X-Robots-Tag: noindex" in headers_txt
     assert "/downloads/*" not in headers_txt
 
@@ -365,6 +373,25 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
         bundle_dir / "guides" / "why-spreadsheets-fail-at-roth-conversions" / "index.html"
     ).read_text(encoding="utf-8")
     assert 'href="/fair-source/"' in sample_guide_html
+    assert f'id="{TDM_POLICY_ANCHOR}"' in terms_html
+    for guide_doc_label, guide_doc_src in (
+        ("guides/index.html", guides_index_html),
+        ("guides/why-spreadsheets-fail-at-roth-conversions/index.html", sample_guide_html),
+    ):
+        assert '<meta name="tdm-reservation" content="1">' in guide_doc_src, (
+            f"Missing TDM reservation meta tag in {guide_doc_label}"
+        )
+        assert f'<meta name="tdm-policy" content="{expected_tdm_policy_url}">' in guide_doc_src, (
+            f"Missing TDM policy meta tag in {guide_doc_label}"
+        )
+    for public_doc_label, public_doc_src in (
+        ("index.html", home_html),
+        ("demo/index.html", demo_html),
+        ("terms/index.html", terms_html),
+    ):
+        assert 'name="tdm-reservation"' not in public_doc_src, (
+            f"Public discovery/demo page {public_doc_label} should not carry guide TDM reservation meta"
+        )
     assert 'href="/fair-source/"' not in "<footer" + home_html.split("<footer", 1)[1]
     assert 'href="https://www.linkedin.com/in/paulfdunn/"' in about_html
     assert "Principal Software Engineer" in about_html and "Zendesk" in about_html and "mid-1990s" in about_html
@@ -500,9 +527,29 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     assert "Disallow: /downloads" not in robots_txt
     assert "Disallow: /api" not in robots_txt
     assert "Disallow: /demo" not in robots_txt
+    assert "Disallow: /static" not in robots_txt
     assert "Sitemap:" not in robots_txt
     robots_with_site = build_static_demo_robots_txt("https://example.org/")
     assert robots_with_site.endswith("\nSitemap: https://example.org/sitemap.xml\n")
+
+    tdmrep_raw = (bundle_dir / ".well-known" / "tdmrep.json").read_text(encoding="utf-8")
+    assert tdmrep_raw == build_static_demo_tdmrep_json("")
+    tdmrep_rules = parse_strict_json_str(tdmrep_raw)
+    assert tdmrep_rules == [
+        {
+            "location": "/guides/*",
+            "tdm-reservation": 1,
+            "tdm-policy": f"{DEFAULT_PUBLIC_SITE_ORIGIN}{TDM_POLICY_PATH}",
+        },
+        {
+            "location": "/",
+            "tdm-reservation": 0,
+            "tdm-policy": f"{DEFAULT_PUBLIC_SITE_ORIGIN}{TDM_POLICY_PATH}",
+        },
+    ]
+    custom_tdmrep_rules = parse_strict_json_str(build_static_demo_tdmrep_json("https://example.org/"))
+    assert custom_tdmrep_rules[0]["tdm-policy"] == f"https://example.org{TDM_POLICY_PATH}"
+    assert custom_tdmrep_rules[1]["tdm-policy"] == f"https://example.org{TDM_POLICY_PATH}"
 
     for label, html_doc, expect_scripts in (
         ("index.html", home_html, False),

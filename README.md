@@ -4,7 +4,7 @@ I built Ebenezer Money because I got tired of choosing between cloud finance sub
 
 It is a free, local-first personal finance register, Financial Independence (`FIRE`) planner, portfolio backtester, and U.S. retirement tax planning & tax calculator simulator written in Python and SQLite. Everything runs privately on hardware you own (`macOS`, `Windows`, `Linux`, or Docker — with optional remote access over Tailscale or home Wi-Fi) under the [Fair Source](https://ebenezermoney.com/fair-source/) [`FSL-1.1-ALv2`](LICENSE) license (converting each release to Apache 2.0 after two years) with no subscriptions and no cloud accounts.
 
-* **Release status & scope:** Public Beta (`v0.13.0`) · U.S. federal and 50-state (+ D.C.) tax rules in U.S. dollars (`USD`)
+* **Release status & scope:** Public Beta (`v0.13.1`) · U.S. federal and 50-state (+ D.C.) tax rules in U.S. dollars (`USD`)
 * **Verification:** `2,400+` automated tests — more lines of test code than app code, `90%+` overall and `95%+` tax & Bellman DP code test coverage
 * **Website & live interactive demo (no signup, 6 sample households):** https://ebenezermoney.com/ · https://ebenezermoney.com/demo/
 * **27 plain-English financial guides & architecture notes:** https://ebenezermoney.com/guides/ · https://ebenezermoney.com/architecture/
@@ -199,13 +199,14 @@ If you clone or fork the repository to customize reports, bank CSV profiles, or 
 .venv/bin/python scripts/run_affected_tests.py --release
 ```
 
-Ebenezer Money is in **Public Beta (`v0.13.0`)** — please double-check numbers before acting on them, and if you spot a bank CSV/OFX edge case or a tax rule discrepancy, open a GitHub Issue with a sample or IRS/state citation (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
+Ebenezer Money is in **Public Beta (`v0.13.1`)** — please double-check numbers before acting on them, and if you spot a bank CSV/OFX edge case or a tax rule discrepancy, open a GitHub Issue with a sample or IRS/state citation (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
 
 ---
 
 ## Documentation, Governance & License
 
 * [`LICENSE`](LICENSE) — Software source code: Functional Source License, Version 1.1, ALv2 Future License (`FSL-1.1-ALv2`, converting each software release to Apache 2.0 on its second anniversary; `Copyright © 2026 Ebenezer Money LLC`)
+* [`NOTICE`](NOTICE) & [`.well-known/tdmrep.json`](.well-known/tdmrep.json) — Text and Data Mining (`TDMRep`, EU DSM Art. 4(3)) & commercial AI model-training reservation (affirming local `.agents/AGENTS.md` AI coding assistant and read-only `--mcp` usage as Permitted Purposes)
 * [`ebenezer/data/guides/LICENSE.md`](ebenezer/data/guides/LICENSE.md) — Editorial financial guides (`ebenezer/data/guides/*`): Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 (`CC BY-NC-ND 4.0`; free to read and share unmodified non-commercially, does not convert to Apache 2.0)
 * [`TRADEMARKS.md`](TRADEMARKS.md) — Trademark & brand usage policy for forks
 * [`CONTRIBUTING.md`](CONTRIBUTING.md) — Bug reports, PR workflow (`FSL-1.1-ALv2` inbound = outbound), and feature proposal policy

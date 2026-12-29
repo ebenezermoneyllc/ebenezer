@@ -167,3 +167,45 @@ def test_terms_and_license_colorado_llc_and_governing_law_parity() -> None:
     disclaimer_md = get_legal_page("disclaimer", legal_dir=DEFAULT_LEGAL_DIR)["body_markdown"]
     assert "trademarks of their respective owners" in disclaimer_md
     assert "not affiliated with or endorsed by them" in disclaimer_md
+
+
+def test_notice_tdmrep_and_terms_tdm_reservation_parity() -> None:
+    from ebenezer.db.backup_validators import parse_strict_json_str
+
+    expected_policy_anchor = "4-text-and-data-mining-tdm-ai-training-reservation"
+    expected_policy_url = f"https://ebenezermoney.com/terms/#{expected_policy_anchor}"
+
+    notice_path = REPO_ROOT / "NOTICE"
+    assert notice_path.is_file()
+    notice_text = notice_path.read_text(encoding="utf-8")
+    for required_token in (
+        "Copyright © 2026 Ebenezer Money LLC",
+        "FSL-1.1-ALv2",
+        "CC BY-NC-ND 4.0",
+        "Directive (EU) 2019/790",
+        "Regulation (EU) 2024/1689",
+        "tdm-reservation: 1",
+        expected_policy_url,
+        ".agents/AGENTS.md",
+        "python -m ebenezer --mcp",
+        "Permitted Purpose",
+    ):
+        assert required_token in notice_text, f"Missing {required_token!r} in NOTICE"
+
+    repo_tdmrep_path = REPO_ROOT / ".well-known" / "tdmrep.json"
+    assert repo_tdmrep_path.is_file()
+    repo_tdmrep = parse_strict_json_str(repo_tdmrep_path.read_text(encoding="utf-8"))
+    assert repo_tdmrep == [
+        {
+            "location": "/",
+            "tdm-reservation": 1,
+            "tdm-policy": expected_policy_url,
+        }
+    ]
+
+    terms_page = get_legal_page("terms", legal_dir=DEFAULT_LEGAL_DIR)
+    assert f'id="{expected_policy_anchor}"' in terms_page["body_html"]
+    assert "Directive (EU) 2019/790" in terms_page["body_markdown"]
+    assert "TDMRep" in terms_page["body_markdown"]
+    assert ".agents/AGENTS.md" in terms_page["body_markdown"]
+    assert "python -m ebenezer --mcp" in terms_page["body_markdown"]

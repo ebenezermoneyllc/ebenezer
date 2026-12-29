@@ -80,7 +80,7 @@ I follow this checklist whenever building, refactoring, or auditing `ebenezermon
 
 ---
 
-## 5. AI Search Discoverability (`llms.txt`, `robots.txt` & RSS)
+## 5. AI Search Discoverability (`llms.txt`, `robots.txt`, `TDMRep` & RSS)
 
 1. **Complete `llms.txt`**:
    - List every core page, standalone legal page, RSS feed URL, and **100% of guides** grouped by track (never arbitrarily slice `[:8]`).
@@ -88,7 +88,9 @@ I follow this checklist whenever building, refactoring, or auditing `ebenezermon
    - Search engines, live AI search/citation retrieval, and social unfurlers (`ALLOWED_SEARCH_AND_PREVIEW_ROBOTS`): `Allow: /`.
    - Foundation-model training crawlers (`AI_TRAINING_ROBOTS`): `Allow: /` on public product pages, `Disallow: /guides/`.
    - Bulk commercial SEO and HTTP scrapers (`DISALLOWED_SCRAPER_ROBOTS`): `Disallow: /`.
-3. **RSS 2.0 Feed**:
+3. **W3C `TDMRep` Reservation (`/.well-known/tdmrep.json`, `_headers` & Guide `<meta>`)**:
+   - Emit `/.well-known/tdmrep.json` ordered narrowest-first (`"/guides/*"` with `tdm-reservation: 1` before `"/"` with `tdm-reservation: 0`), `/guides/*` `TDM-Reservation: 1` + `TDM-Policy` HTTP headers in `_headers`, and `<meta name="tdm-reservation" content="1">` on guide HTML pages, pointing `tdm-policy` to `/terms/#4-text-and-data-mining-tdm-ai-training-reservation` (while the GitHub repository's root `.well-known/tdmrep.json` and `NOTICE` reserve TDM across 100% of the repository).
+4. **RSS 2.0 Feed**:
    - Generate `/guides/feed.xml` covering all guides with `<atom:link rel="self">` and link it via `<link rel="alternate" type="application/rss+xml">` in `<head>`.
 
 ---
