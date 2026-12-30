@@ -6,6 +6,13 @@ I record notable user-facing changes for each public Ebenezer Money release in t
 
 ---
 
+## v0.13.4 — CodeQL Linear-Time Regex, RegExp Escaping & Path-Containment Hardening
+
+* **Linear-Time Category & Transfer-Payee Matching (`ebenezer/db/categories_and_payees.py`)**: I replaced the quadratic-backtracking `prop.*tax` check and whitespace-ambiguous transfer-payee patterns with linear-time `O(n)` substring bounds and collapsed-space regexes so pathological long strings cannot trigger polynomial backtracking (`py/polynomial-redos`).
+* **Full RegExp Metacharacter Escaping & Normalized Path-Containment Guards (`ebenezer/static/js/eb_core.js`, `ebenezer/datafile_manager.py`, `ebenezer/guides_loader.py`, `tests/*`)**: I escaped all RegExp metacharacters when humanizing dotted validation field labels, expressed datafile and guide directory-containment guards via `os.path.normpath` + `.startswith(... + os.sep)` barriers recognized by CodeQL, and tightened `<script>` closing-tag and parsed-URL hostname assertions in the test suite.
+
+---
+
 ## v0.13.3 — Incremental SimpleFIN Watermark Sync, Holdings Reconciliation & Refresh Guidance
 
 * **Incremental `start-date` Watermark Lookback & Protocol v1/v2 Upstream Notices (`ebenezer/simplefin_sync.py`)**: I added automatic SimpleFIN `start-date` resolution (`SIMPLEFIN_MAX_LOOKBACK_DAYS = 43` on account preview and initial pulls to stay cleanly inside SimpleFIN Bridge's recommended 45-day window across all time zones, stepping forward to `last_download_end - 14` days of settlement overlap or `last_reconciled_date` on post-migration accounts while preserving explicit `start_date` overrides), added Protocol v2 `connections` institution-name mapping, and surfaced credential-scrubbed `warnings` from upstream `errors` and `errlist` notices across `preview-simplefin` and `import-simplefin`.

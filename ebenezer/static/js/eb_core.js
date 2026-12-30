@@ -330,7 +330,7 @@
     let out = String(rawText || "");
     for (const [k, label] of Object.entries(FIELD_LABELS)) {
       if (k.includes(".")) {
-        out = out.replace(new RegExp(`\\b${k.replace(/\./g, "\\.")}\\b`, "g"), label);
+        out = out.replace(new RegExp(`\\b${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "g"), label);
       }
     }
     for (const [k, label] of Object.entries(FIELD_LABELS)) {

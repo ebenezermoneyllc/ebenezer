@@ -23,7 +23,10 @@ from ebenezer.db.cashflow_telemetry import (
     _build_calendar_month_windows,
     _build_calendar_quarter_windows,
 )
-from ebenezer.db.categories_and_payees import normalize_transfer_mirror_payee
+from ebenezer.db.categories_and_payees import (
+    infer_standard_expense_category_and_tier,
+    normalize_transfer_mirror_payee,
+)
 from ebenezer.main import app
 from ebenezer.moneydance_import import convert_moneydance_to_backup_dict
 from ebenezer.quicken_import import convert_quicken_to_backup_dict, preview_quicken_import_text
@@ -51,6 +54,15 @@ def test_a4_normalize_transfer_mirror_payee_helper_unit() -> None:
     assert normalize_transfer_mirror_payee("2026 RMD Distribution", "Beneficiary IRA") == "2026 RMD Distribution"
     assert normalize_transfer_mirror_payee("TransferTool Payment", "Checking") == "TransferTool Payment"
     assert normalize_transfer_mirror_payee("Transfer", "") == "Transfer"
+
+    # Linear-time O(n) guard against polynomial ReDoS inputs flagged by CodeQL
+    t0 = time.perf_counter()
+    assert infer_standard_expense_category_and_tier("Home: Property Tax") == ("property_tax", "essential")
+    assert infer_standard_expense_category_and_tier("Real Estate Taxes") == ("property_tax", "essential")
+    assert infer_standard_expense_category_and_tier("prop " * 25000 + "insurance") == ("insurance", "essential")
+    assert normalize_transfer_mirror_payee("Transfer —" + (" " * 100000), "Checking") == "Transfer —"
+    assert normalize_transfer_mirror_payee("transfer to" + (" " * 100000), "Checking") == "transfer to"
+    assert (time.perf_counter() - t0) < 0.25
 
 
 def test_a4_quicken_moneydance_and_transaction_crud_mirror_payees(tmp_path: Path) -> None:

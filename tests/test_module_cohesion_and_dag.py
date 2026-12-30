@@ -2214,7 +2214,7 @@ def test_network_access_passcode_and_strict_csp_ast_contract() -> None:
     for sym, defs in sec_owned.items():
         assert defs == [sec_rel], f"Expected `{sym}` defined strictly once in {sec_rel}, found: {defs}"
 
-    script_tag_re = re.compile(r"<script\b([^>]*)>(.*?)</script>", re.IGNORECASE | re.DOTALL)
+    script_tag_re = re.compile(r"<script\b([^>]*)>(.*?)</script\s*>", re.IGNORECASE | re.DOTALL)
     for label, html_text in (
         ("ebenezer/templates/index.html", (REPO_ROOT / "ebenezer" / "templates" / "index.html").read_text(encoding="utf-8")),
         ("render_passcode_unlock_html()", render_passcode_unlock_html()),

@@ -23,6 +23,7 @@ import re
 import sys
 import tomllib
 from typing import Dict, List, Optional, Set, Tuple
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -895,10 +896,18 @@ def test_vendored_frontend_and_fixture_assets_documented() -> None:
                 continue
             txt = asset_path.read_text(encoding="utf-8", errors="replace")
             for url in external_url_re.findall(txt):
+                parsed_url = urlsplit(url)
                 assert (
-                    url.startswith("https://ebenezermoney.com")
-                    or url.startswith("https://github.com/ebenezermoneyllc/ebenezer")
-                    or url.startswith("http://www.w3.org/")
+                    (parsed_url.scheme == "https" and parsed_url.hostname == "ebenezermoney.com")
+                    or (
+                        parsed_url.scheme == "https"
+                        and parsed_url.hostname == "github.com"
+                        and (
+                            parsed_url.path == "/ebenezermoneyllc/ebenezer"
+                            or parsed_url.path.startswith("/ebenezermoneyllc/ebenezer/")
+                        )
+                    )
+                    or (parsed_url.scheme == "http" and parsed_url.hostname == "www.w3.org")
                 ), (
                     f"Undeclared external URL {url!r} in {asset_path.relative_to(REPO_ROOT)}"
                 )

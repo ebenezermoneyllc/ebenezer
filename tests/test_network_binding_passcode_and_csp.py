@@ -414,7 +414,7 @@ def test_non_loopback_middleware_unlock_throttling_exports_sse_and_regeneration(
                 assert 'id="eb-unlock-form"' in r_prompt.text
                 assert "dashboard-grid" not in r_prompt.text
                 assert '<script src="/static/js/eb_auth_unlock.js" defer></script>' in r_prompt.text
-                for m in re.finditer(r"<script\b([^>]*)>(.*?)</script>", r_prompt.text, re.I | re.S):
+                for m in re.finditer(r"<script\b([^>]*)>(.*?)</script\s*>", r_prompt.text, re.I | re.S):
                     assert "src=" in m.group(1) and m.group(2).strip() == ""
 
                 # Static assets required by the unlock prompt load cleanly; internal JS modules & dot-dot paths return 401

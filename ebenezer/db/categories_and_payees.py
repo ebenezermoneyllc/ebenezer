@@ -160,7 +160,9 @@ def infer_standard_expense_category_and_tier(raw_path_or_key: str) -> Tuple[Opti
         return "mortgage", "essential"
     if re.search(r"\brent\b|lease", text):
         return "rent", "essential"
-    if re.search(r"prop.*tax|real\s*estate\s*tax", text):
+    if any(
+        "prop" in ln and ln.find("prop") < ln.rfind("tax") for ln in text.splitlines()
+    ) or re.search(r"real\s*estate\s*tax", text):
         return "property_tax", "essential"
     if re.search(r"\btax\b|taxes|\birs\b|federal|state\s*tax|medicare|fica", text):
         return "taxes", "essential"
@@ -393,11 +395,11 @@ def spend_tier_for_unselected_account_type(account_type: str) -> str:
 
 
 _GENERIC_OR_DIRECTIONAL_TRANSFER_PAYEE_RE = re.compile(
-    r"^(?:account\s+)?transfer(?:\s*(?:—|–|-|->|<-|→|←|:)\s*.+|\s+(?:to|from)\s+.+)?$",
+    r"^(?:account )?transfer(?: ?(?:->|<-|—|–|-|→|←|:) ?\S[^\r\n]*| (?:to|from) \S[^\r\n]*)?$",
     re.IGNORECASE,
 )
 _DIRECTIONAL_TRANSFER_SUFFIX_RE = re.compile(
-    r"(?:\btransfer\s+(?:to|from)\s+\S|(?:->|<-|→|←)\s*\S)",
+    r"(?:\btransfer (?:to|from) \S|(?:->|<-|→|←) ?\S)",
     re.IGNORECASE,
 )
 

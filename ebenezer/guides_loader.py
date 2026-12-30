@@ -13,6 +13,7 @@ Directory layout under `PACKAGE_DIR / "data" / "guides" / "<slug>"`:
 
 import json
 import math
+import os
 from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -671,9 +672,15 @@ def get_guide(slug: str, guides_dir: Optional[Path] = None) -> Dict[str, Any]:
     if not base_dir.is_dir():
         raise KeyError(f"Guide not found: '{clean_slug}'")
 
-    base_resolved = base_dir.resolve()
-    guide_dir = (base_resolved / clean_slug).resolve()
-    if guide_dir.parent != base_resolved or not guide_dir.is_dir():
+    base_resolved_str = os.path.normpath(str(base_dir.resolve()))
+    guide_resolved_str = os.path.normpath(str((Path(base_resolved_str) / clean_slug).resolve()))
+    if (
+        not guide_resolved_str.startswith(base_resolved_str + os.sep)
+        or os.path.dirname(guide_resolved_str) != base_resolved_str
+    ):
+        raise KeyError(f"Guide not found: '{clean_slug}'")
+    guide_dir = Path(guide_resolved_str)
+    if not guide_dir.is_dir():
         raise KeyError(f"Guide not found: '{clean_slug}'")
 
     guide_data = load_guide_metadata_and_markdown(guide_dir)

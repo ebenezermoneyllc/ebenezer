@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import sys
+from urllib.parse import urlsplit
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 import pytest
@@ -707,8 +708,8 @@ def test_market_data_curl_cffi_download_zero_raw_cache_and_non_market_skip(
     dl_df = md_mod.download_ticker_data("FAILOVERETF", min_days=30, period1=946857600)
     assert len(dl_df) == 40
     assert len(attempted_urls) == 2
-    assert "query2.finance.yahoo.com" in attempted_urls[0]
-    assert "query1.finance.yahoo.com" in attempted_urls[1]
+    assert urlsplit(attempted_urls[0]).hostname == "query2.finance.yahoo.com"
+    assert urlsplit(attempted_urls[1]).hostname == "query1.finance.yahoo.com"
 
     # 3. Uncached ticker uses standalone `download_ticker_data`, while CUSIP/`MD_*` are skipped
     calls = []

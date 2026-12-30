@@ -73,7 +73,7 @@ REQUIRED_BANNER_TEXT = (
     "Get free on GitHub or inspect the architecture."
 )
 
-_SCRIPT_TAG_RE = re.compile(r"<script\b([^>]*)>(.*?)</script>", re.IGNORECASE | re.DOTALL)
+_SCRIPT_TAG_RE = re.compile(r"<script\b([^>]*)>(.*?)</script\s*>", re.IGNORECASE | re.DOTALL)
 _LATEX_DELIMITER_RE = re.compile(r"\\\(|\\\)|\\\[|\\\]|\$\$")
 _LATEX_COMMAND_RE = re.compile(
     r"\\(?:approx|frac|cdot|times|div|pm|mp|leq?|geq?|neq|sqrt|sum|prod|int|infty|"

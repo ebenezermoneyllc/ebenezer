@@ -116,11 +116,11 @@ def validate_datafile_slug(
         if check_path.is_symlink():
             raise ValueError(f"Data file '{slug}' cannot be a symbolic link.")
 
-    resolved_files_dir = files_dir.resolve()
-    resolved_candidate = candidate.resolve()
+    resolved_files_str = os.path.normpath(str(files_dir.resolve()))
+    resolved_cand_str = os.path.normpath(str(candidate.resolve()))
     if (
-        resolved_candidate.parent != resolved_files_dir
-        or not resolved_candidate.is_relative_to(resolved_files_dir)
+        not resolved_cand_str.startswith(resolved_files_str + os.sep)
+        or os.path.dirname(resolved_cand_str) != resolved_files_str
     ):
         raise ValueError(f"Data file slug '{slug}' escapes the data files directory.")
 
@@ -192,7 +192,14 @@ def _resolve_datafile_path(slug: str, base_dir: Path) -> Path:
         base_dir / DATAFILES_SUBDIR,
         symlink_message="Data files directory cannot be a symbolic link.",
     )
-    db_path = files_dir / f"{clean_slug}.db"
+    files_norm_str = os.path.normpath(str(files_dir))
+    cand_norm_str = os.path.normpath(str(files_dir / f"{clean_slug}.db"))
+    if (
+        not cand_norm_str.startswith(files_norm_str + os.sep)
+        or os.path.dirname(cand_norm_str) != files_norm_str
+    ):
+        raise ValueError(f"Data file slug '{clean_slug}' escapes the data files directory.")
+    db_path = Path(cand_norm_str)
     validate_datafile_slug(clean_slug, data_dir=base_dir)
     return db_path
 
@@ -1601,7 +1608,14 @@ def _rebuild_stale_demo_db_if_needed(
         pass
 
     sample_name = "demo_data" if slug == DEMO_DATAFILE_SLUG else slug[len("demo_") :]
-    sample_json_path = get_bundle_package_dir() / "data" / "samples" / f"{sample_name}.json"
+    samples_dir_str = os.path.normpath(str((get_bundle_package_dir() / "data" / "samples").resolve()))
+    sample_cand_str = os.path.normpath(str((Path(samples_dir_str) / f"{sample_name}.json").resolve()))
+    if (
+        not sample_cand_str.startswith(samples_dir_str + os.sep)
+        or os.path.dirname(sample_cand_str) != samples_dir_str
+    ):
+        raise ValueError(f"Demo sample slug '{slug}' escapes bundled samples directory.")
+    sample_json_path = Path(sample_cand_str)
     _unlink_db_and_sidecars(db_path)
     init_database(db_path=db_path)
     if not sample_json_path.is_file():
