@@ -21,6 +21,7 @@ from tests.eod_test_fixture import OFFLINE_EOD_FIXTURE_PATH
 from ebenezer.database import checkpoint_database_wal, init_database
 from ebenezer.finance.date_utils import user_today
 from ebenezer.finance.decumulation_cache import BEN4D_HIGH_CACHE, STAGE1_HIGH_CACHE
+from ebenezer.finance.historical_data import set_fred_api_key
 from ebenezer.main import app
 from ebenezer.market_data import ensure_market_data_seeded, reset_yahoo_rate_limit_state
 from ebenezer.network_access import reset_unlock_rate_limiter, set_active_listener_binding
@@ -109,6 +110,7 @@ def _hermetic_test_sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     reset_yahoo_rate_limit_state()
     reset_unlock_rate_limiter()
     set_active_listener_binding(None, None)
+    set_fred_api_key(None)
     STAGE1_HIGH_CACHE.cache_clear()
     BEN4D_HIGH_CACHE.cache_clear()
     sandbox_dir = tmp_path / "_wc_sandbox"

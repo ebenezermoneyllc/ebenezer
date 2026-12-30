@@ -30,7 +30,6 @@ from ebenezer.guides_loader import get_guide, list_guides
 from ebenezer.mcp.resources_and_prompts import read_bundled_doc_markdown
 from ebenezer.mcp.schemas import (
     McpContext,
-    build_mcp_tool_annotations,
     redact_payload,
     reject_unknown_arg_keys,
     require_optional_bool,
@@ -59,7 +58,13 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {
         "name": "list_datafiles",
         "title": "List Local Household SQLite Datafiles",
-        "annotations": build_mcp_tool_annotations("List Local Household SQLite Datafiles"),
+        "annotations": {
+            "title": "List Local Household SQLite Datafiles",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "description": (
             "List all local household SQLite datafiles returning active_slug, count, and per-file slug, "
             "display_name, is_active, and size_bytes (host filesystem paths are always stripped). "
@@ -76,7 +81,13 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {
         "name": "get_household_summary",
         "title": "Get Household Net Worth, Cash Flow & Retirement Summary",
-        "annotations": build_mcp_tool_annotations("Get Household Net Worth, Cash Flow & Retirement Summary"),
+        "annotations": {
+            "title": "Get Household Net Worth, Cash Flow & Retirement Summary",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "description": (
             "Retrieve a single-call household snapshot returning net worth tax buckets, 12-month cash-flow "
             "run rates, 5-stage lifecycle status, user_profile assumptions, planned big-purchase reserve totals, "
@@ -108,7 +119,13 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {
         "name": "list_accounts",
         "title": "List Household Accounts, Balances & Reconciliation Dates",
-        "annotations": build_mcp_tool_annotations("List Household Accounts, Balances & Reconciliation Dates"),
+        "annotations": {
+            "title": "List Household Accounts, Balances & Reconciliation Dates",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "description": (
             "List household accounts returning id, name, account_type, owner, tax bucket, cash_balance, "
             "invested_value, total_balance, ending_total_balance, balance_after_capex, holdings positions, and "
@@ -136,7 +153,13 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {
         "name": "query_transactions",
         "title": "Query, Filter & Paginate Household Register Transactions",
-        "annotations": build_mcp_tool_annotations("Query, Filter & Paginate Household Register Transactions"),
+        "annotations": {
+            "title": "Query, Filter & Paginate Household Register Transactions",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "description": (
             "Filter, sort, and paginate household register rows, returning transactions (with running_cash and "
             "optional split legs) plus untruncated SQL counts (total_count, superseded_transaction_count, "
@@ -226,7 +249,13 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {
         "name": "get_capex_items",
         "title": "List Planned Big Purchases & Sinking-Fund Reserves",
-        "annotations": build_mcp_tool_annotations("List Planned Big Purchases & Sinking-Fund Reserves"),
+        "annotations": {
+            "title": "List Planned Big Purchases & Sinking-Fund Reserves",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "description": (
             "List planned big purchases, recurring replacements, and one-time windfalls, returning each item's "
             "cost, start_year, recurrence_years, and funding_account_id alongside sinking-fund cash reserves, "
@@ -255,7 +284,13 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {
         "name": "preview_account_reconcile",
         "title": "Preview Account Statement Reconciliation Balance & Diffs",
-        "annotations": build_mcp_tool_annotations("Preview Account Statement Reconciliation Balance & Diffs"),
+        "annotations": {
+            "title": "Preview Account Statement Reconciliation Balance & Diffs",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "description": (
             "Compute a read-only Statement-as-Truth reconciliation preview for one account, returning "
             "opening_balance_diff, projected_register_cash, ending_balance_diff, matched rows, downloaded_only "
@@ -304,7 +339,13 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {
         "name": "run_built_in_report",
         "title": "Run Deterministic Household Accounting or Tax Report",
-        "annotations": build_mcp_tool_annotations("Run Deterministic Household Accounting or Tax Report"),
+        "annotations": {
+            "title": "Run Deterministic Household Accounting or Tax Report",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "description": (
             "Execute a built-in or user-installed deterministic report by report_id, returning summary totals, "
             "subtotals, total_row_count, and up to limit detail rows (chart series omitted). Use this for "
@@ -349,7 +390,13 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {
         "name": "get_user_input_bounds_and_tax_rules",
         "title": "Get Profile Input Bounds, Model Portfolios & 2026 Tax Rules",
-        "annotations": build_mcp_tool_annotations("Get Profile Input Bounds, Model Portfolios & 2026 Tax Rules"),
+        "annotations": {
+            "title": "Get Profile Input Bounds, Model Portfolios & 2026 Tax Rules",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "description": (
             "Return canonical user_input_bounds (min/max/enum constraints for every user_profile field), 2026 "
             "OBBBA federal tax brackets/deductions/ACA/IRMAA/RMD thresholds, model_portfolios allocations, and "
@@ -372,7 +419,13 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {
         "name": "search_financial_guides",
         "title": "Search Bundled Plain-English Financial Education Guides",
-        "annotations": build_mcp_tool_annotations("Search Bundled Plain-English Financial Education Guides"),
+        "annotations": {
+            "title": "Search Bundled Plain-English Financial Education Guides",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "description": (
             "Search or retrieve metadata for Ebenezer Money's 27 bundled plain-English financial guides, "
             "returning count and matching guide entries (slug, title, track_id, track_title, reading_minutes, "
@@ -407,7 +460,13 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {
         "name": "get_methodology_and_specs",
         "title": "Get Import, Backup, Report, Tax & Trend Specification Docs",
-        "annotations": build_mcp_tool_annotations("Get Import, Backup, Report, Tax & Trend Specification Docs"),
+        "annotations": {
+            "title": "Get Import, Backup, Report, Tax & Trend Specification Docs",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "description": (
             "Retrieve canonical technical specification excerpts and methodology contracts for CSV/TSV imports, "
             "ebenezer_backup_v1 JSON backups, custom Python report plugins, 2026 dynamic-programming tax rules, "

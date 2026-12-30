@@ -8,9 +8,10 @@ memory cache clearable via `clear_historical_memory_cache()`, and zero on-disk `
 - Shiller S&P 500 long-rate and monthly dividend series supplemented by empirical `SPY`
   total-return vs. price-return dividend yields
 - Continuous Treasury and corporate bond yield curves (`3m`, Bengen `5y`, `20y`, `AAA`, `BAA`)
-- Public FRED inflation, Treasury, and TIPS real-yield series (`CPIAUCNS`, `TB3MS`,
+- FRED inflation, Treasury, and TIPS real-yield series (`CPIAUCNS`, `TB3MS`,
   `M1329AUSM193NNBR`, `GS1`, `GS3`, `GS5`, `GS10`, `GS20`, `AAA`, `BAA`, `DFII5`,
-  `DFII7`, `DFII10`, `DFII20`, `DFII30`, `T5YIE`, `T10YIE`)
+  `DFII7`, `DFII10`, `DFII20`, `DFII30`, `T5YIE`, `T10YIE`) via `api.stlouisfed.org`
+  using an explicit FRED API key (`set_fred_api_key()` / `--fred-api-key`)
 - Static S&P Dow Jones historical top-10 constituent snapshots (`2005–2025`, which have no
   public API) from `ebenezer/data/sp500_historical_top10_constituents.json`
 """
@@ -33,6 +34,7 @@ from ebenezer.config import ColumnNames, StrategyID, get_bundle_package_dir
 from ebenezer.finance.core import calculate_bond_returns
 from ebenezer.finance.date_utils import eastern_today
 from ebenezer.finance.trade_engine import simulate_backtest, simulate_ensemble_backtest
+from ebenezer.logging_setup import install_credential_redacting_filters
 from ebenezer.market_data import download_ticker_data
 from ebenezer.models import EnsembleParams, StrategyParams
 
@@ -51,6 +53,7 @@ _SAFE_STEM_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 
 _HISTORICAL_MEMORY_CACHE_LOCK = threading.Lock()
 _HISTORICAL_MEMORY_CACHE: Dict[Tuple[Any, ...], Any] = {}
+_CONFIGURED_FRED_API_KEY: Optional[str] = None
 
 __all__ = [
     "BOND_CORP_MATURITY_YEARS",
@@ -74,8 +77,28 @@ __all__ = [
     "load_sp500_raw_data",
     "load_sp500_top10_constituents",
     "load_yield_data",
+    "set_fred_api_key",
     "update_shiller_monthly_dividends",
 ]
+
+
+def _normalize_fred_api_key(api_key: Any) -> str:
+    """Validates that `api_key` is a non-empty, non-whitespace string and returns it stripped."""
+    if not isinstance(api_key, str) or not api_key.strip():
+        raise ValueError("fred_api_key must be a non-empty string.")
+    return api_key.strip()
+
+
+def set_fred_api_key(api_key: Optional[str]) -> None:
+    """Configures or clears the explicit in-process FRED API key for `api.stlouisfed.org` downloads."""
+    global _CONFIGURED_FRED_API_KEY
+    if api_key is None:
+        with _HISTORICAL_MEMORY_CACHE_LOCK:
+            _CONFIGURED_FRED_API_KEY = None
+        return
+    clean = _normalize_fred_api_key(api_key)
+    with _HISTORICAL_MEMORY_CACHE_LOCK:
+        _CONFIGURED_FRED_API_KEY = clean
 
 
 def clear_historical_memory_cache() -> None:
@@ -125,42 +148,91 @@ def _normalize_date_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _http_get_text(url: str, timeout: float = 25.0) -> str:
-    """Downloads text over HTTPS when online mode is active (using `FRED_API_KEY` for FRED series when present)."""
+    """Downloads text over HTTPS when online mode is active."""
     if _is_offline_mode():
         raise ValueError(
             f"Offline market mode (EBENEZER_OFFLINE_MARKET_DATA=1) is enabled; skipping outbound historical download from '{url}'."
         )
     headers = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"}
-    fred_api_key = os.environ.get("FRED_API_KEY", "").strip()
-    if fred_api_key and "fredgraph.csv?id=" in url:
-        series_id = url.split("id=", 1)[1].split("&", 1)[0].strip().upper()
-        api_url = "https://api.stlouisfed.org/fred/series/observations"
-        try:
-            with httpx.Client(timeout=timeout, follow_redirects=True, headers=headers) as client:
-                resp = client.get(
-                    api_url,
-                    params={"series_id": series_id, "api_key": fred_api_key, "file_type": "json"},
-                )
-                resp.raise_for_status()
-                payload = resp.json()
-        except httpx.HTTPError as exc:
-            status = exc.response.status_code if getattr(exc, "response", None) is not None else "network error"
-            raise RuntimeError(
-                f"FRED API observations request failed for series '{series_id}' ({status})."
-            ) from None
-        obs = payload.get("observations")
-        if not isinstance(obs, list):
-            raise ValueError(f"Unexpected FRED API JSON payload for series '{series_id}'.")
-        lines = [f"observation_date,{series_id}"]
-        for row in obs:
-            if isinstance(row, dict) and "date" in row and "value" in row:
-                lines.append(f"{row['date']},{row['value']}")
-        return "\n".join(lines) + "\n"
-
     with httpx.Client(timeout=timeout, follow_redirects=True, headers=headers) as client:
         resp = client.get(url)
         resp.raise_for_status()
         return resp.text
+
+
+def _fetch_fred_observations(
+    series_id: str,
+    *,
+    fred_api_key: Optional[str] = None,
+    timeout: float = 25.0,
+) -> pd.DataFrame:
+    """Fetches a FRED series from `api.stlouisfed.org` using an explicit FRED API key."""
+    install_credential_redacting_filters()
+    if _is_offline_mode():
+        raise ValueError(
+            f"Offline market mode (EBENEZER_OFFLINE_MARKET_DATA=1) is enabled; skipping outbound FRED API download for '{series_id}'."
+        )
+
+    if fred_api_key is not None:
+        resolved_key: Optional[str] = _normalize_fred_api_key(fred_api_key)
+    else:
+        with _HISTORICAL_MEMORY_CACHE_LOCK:
+            resolved_key = _CONFIGURED_FRED_API_KEY
+
+    if not resolved_key:
+        raise ValueError(
+            f"A FRED API key is required to download FRED series '{series_id}' from api.stlouisfed.org. "
+            f"Pass --fred-api-key <YOUR_FRED_API_KEY> to scripts/guides/<slug>/generate_charts.py "
+            f"(or call set_fred_api_key(...) / pass fred_api_key=...). "
+            f"Free keys are available at https://fredaccount.stlouisfed.org/apikeys."
+        )
+
+    headers = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"}
+    try:
+        with httpx.Client(timeout=timeout, follow_redirects=True, headers=headers) as client:
+            resp = client.get(
+                "https://api.stlouisfed.org/fred/series/observations",
+                params={"series_id": series_id, "api_key": resolved_key, "file_type": "json"},
+            )
+            resp.raise_for_status()
+            try:
+                payload = resp.json()
+            except ValueError:
+                raise ValueError(
+                    f"Unexpected non-JSON FRED API response for series '{series_id}'."
+                ) from None
+    except httpx.HTTPError as exc:
+        status = (
+            exc.response.status_code
+            if getattr(exc, "response", None) is not None
+            else "network error"
+        )
+        raise RuntimeError(
+            f"FRED API observations request failed for series '{series_id}' ({status})."
+        ) from None
+
+    obs = payload.get("observations") if isinstance(payload, dict) else None
+    if not isinstance(obs, list):
+        raise ValueError(f"Unexpected FRED API JSON payload for series '{series_id}'.")
+
+    df = pd.DataFrame(
+        [
+            {"date": row.get("date"), "value": row.get("value")}
+            for row in obs
+            if isinstance(row, dict) and "date" in row and "value" in row
+        ],
+        columns=["date", "value"],
+    )
+    df["date"] = pd.to_datetime(df["date"], errors="coerce").dt.tz_localize(None)
+    df["value"] = pd.to_numeric(df["value"], errors="coerce").astype(float)
+    df = (
+        df.dropna(subset=["date", "value"])[["date", "value"]]
+        .sort_values("date")
+        .reset_index(drop=True)
+    )
+    if df.empty:
+        raise ValueError(f"Downloaded FRED series '{series_id}' contained 0 valid observations.")
+    return df
 
 
 def _download_historical_yahoo_df(
@@ -180,37 +252,25 @@ def load_fred_public_data(
     series_id: str,
     *,
     force_refresh: bool = False,
+    fred_api_key: Optional[str] = None,
 ) -> pd.DataFrame:
-    """Fetches a public FRED series purely in memory with optional per-process memoization."""
+    """
+    Fetches a FRED series from `api.stlouisfed.org` purely in memory using an explicit
+    `fred_api_key` (or process key configured via `set_fred_api_key()`), with optional
+    per-process memoization.
+    """
     clean_id = (series_id or "").strip().upper()
     if not clean_id or not _SAFE_STEM_RE.match(clean_id):
         raise ValueError(f"Invalid FRED series_id: {series_id!r}")
+    normalized_key = _normalize_fred_api_key(fred_api_key) if fred_api_key is not None else None
 
     cache_key = ("fred", clean_id)
     cached_df = _get_memory_cached(cache_key, force_refresh=force_refresh)
     if cached_df is not None:
         return cached_df
 
-    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={clean_id}"
-    logger.info("Downloading FRED series '%s' in memory from public endpoint...", clean_id)
-    csv_text = _http_get_text(url, timeout=25.0)
-    df = pd.read_csv(io.StringIO(csv_text))
-    date_col = "observation_date" if "observation_date" in df.columns else "DATE"
-    if date_col not in df.columns or clean_id not in df.columns:
-        raise ValueError(
-            f"Unexpected FRED CSV columns for '{clean_id}': {list(df.columns)}"
-        )
-    df[date_col] = pd.to_datetime(df[date_col], errors="coerce").dt.tz_localize(None)
-    df[clean_id] = pd.to_numeric(df[clean_id], errors="coerce")
-    df = (
-        df.dropna(subset=[date_col, clean_id])
-        .rename(columns={date_col: "date", clean_id: "value"})[["date", "value"]]
-        .sort_values("date")
-        .reset_index(drop=True)
-    )
-    if df.empty:
-        raise ValueError(f"Downloaded FRED series '{clean_id}' contained 0 valid observations.")
-
+    logger.info("Downloading FRED series '%s' in memory from api.stlouisfed.org...", clean_id)
+    df = _fetch_fred_observations(clean_id, fred_api_key=normalized_key, timeout=25.0)
     _set_memory_cached(cache_key, df)
     return df.copy(deep=True)
 

@@ -6,6 +6,13 @@ I record notable user-facing changes for each public Ebenezer Money release in t
 
 ---
 
+## v0.13.2 — Explicit `--fred-api-key` Guide Chart Downloads & Inline MCP Tool Annotation Literals
+
+* **Explicit FRED API Key Configuration & `httpx` Log Credential Redaction (`ebenezer/finance/historical_data.py`, `ebenezer/logging_setup.py`, `ebenezer/simplefin_sync.py`, `scripts/guides/_chart_helpers.py`)**: I removed the unauthenticated `fredgraph.csv` scrape endpoint and implicit `FRED_API_KEY` environment-variable lookup from `load_fred_public_data()`, routing online FRED observations downloads strictly through `https://api.stlouisfed.org/fred/series/observations` via an explicit `set_fred_api_key()` / `fred_api_key=` parameter and shared `--fred-api-key` CLI flag across `scripts/guides/*/generate_charts.py` (with `httpx.URL` log-argument credential redaction across `httpx` and `httpcore` loggers plus HTTP/non-JSON error redaction, while runtime app Treasury yields remain zero-key via Yahoo Finance `^IRX` and bundled pre-2000 `TB3MS`).
+* **Inline MCP Tool Safety Annotation Literals (`ebenezer/mcp/{schemas,tools_read,tools_simulate_and_clone,tools_import_assist}.py`)**: I replaced helper-constructed MCP tool `annotations` calls with explicit inline dictionary literals (`title`, `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint`) across all 15 MCP tool definitions and removed the unused `build_mcp_tool_annotations` helper so static MCP directory AST scanners resolve safety hints directly.
+
+---
+
 ## v0.13.1 — W3C `TDMRep` AI-Training Reservation (`NOTICE`, `.well-known/tdmrep.json` & `/terms/`)
 
 * **Repository & Static-Site Text and Data Mining (`TDMRep`) Reservation ([`NOTICE`](NOTICE), [`.well-known/tdmrep.json`](.well-known/tdmrep.json), `ebenezer/data/legal/terms.md`, `scripts/static_site_pages.py`, `scripts/build_static_demo.py`, [`README.md`](README.md))**: I added a root `NOTICE` file, repository `.well-known/tdmrep.json` (`tdm-reservation: 1`), canonical `/terms/#4-text-and-data-mining-tdm-ai-training-reservation` policy clause, and static-site W3C `TDMRep` declarations (`/.well-known/tdmrep.json` ordered narrowest-first `/guides/*` -> `1` before `/` -> `0`, `/guides/*` `TDM-Reservation: 1` + `TDM-Policy` HTTP headers in `_headers`, and `<meta name="tdm-reservation" content="1">` on guide HTML pages) reserving third-party dataset harvesting and commercial AI training rights under EU Directive 2019/790 Art. 4(3) while leaving [`LICENSE`](LICENSE) verbatim `FSL-1.1-ALv2` and affirming local `.agents/AGENTS.md` AI coding assistant and read-only `--mcp` usage as Permitted Purposes.

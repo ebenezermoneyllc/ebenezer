@@ -414,6 +414,51 @@ def test_chart_helpers_cone_builders_cli_parser_and_viz_palette_validator(
     assert parse_guide_cli_args("test", ["--end-date", "2026-11-25"]) == "2026-11-25"
     with pytest.raises(ValueError, match="Invalid --end-date"):
         parse_guide_cli_args("test", ["--end-date", "2026-13-45"])
+    with pytest.raises(ValueError, match="--fred-api-key cannot be empty"):
+        parse_guide_cli_args("test", ["--fred-api-key", "   "])
+
+    import httpx
+    from ebenezer.finance.historical_data import (
+        clear_historical_memory_cache,
+        load_fred_public_data,
+        set_fred_api_key,
+    )
+
+    captured_fred_calls: list[tuple[str, dict]] = []
+
+    class _FakeFredResp:
+        status_code = 200
+
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {"observations": [{"date": "2024-01-01", "value": "4.12"}]}
+
+    def _fake_fred_get(self, url: str, params: dict | None = None, **kwargs):
+        del self, kwargs
+        captured_fred_calls.append((url, dict(params or {})))
+        return _FakeFredResp()
+
+    try:
+        monkeypatch.setenv("EBENEZER_OFFLINE_MARKET_DATA", "0")
+        monkeypatch.setattr(httpx.Client, "get", _fake_fred_get)
+        parsed_end = parse_guide_cli_args(
+            "test",
+            ["--fred-api-key", "  cli_key_123  ", "--end-date", "2026-11-25"],
+        )
+        assert parsed_end == "2026-11-25"
+        df_cli = load_fred_public_data("GS5", force_refresh=True)
+        assert len(df_cli) == 1
+        assert captured_fred_calls == [
+            (
+                "https://api.stlouisfed.org/fred/series/observations",
+                {"series_id": "GS5", "api_key": "cli_key_123", "file_type": "json"},
+            )
+        ]
+    finally:
+        set_fred_api_key(None)
+        clear_historical_memory_cache()
 
     monkeypatch.setenv("EBENEZER_OFFLINE_MARKET_DATA", "1")
     sliced = load_in_memory_eod_dataset(["SPY", "QQQ"], end_date="2024-12-31")

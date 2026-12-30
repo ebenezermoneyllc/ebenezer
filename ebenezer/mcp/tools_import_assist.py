@@ -20,7 +20,6 @@ from ebenezer.ingestion import (
 )
 from ebenezer.mcp.schemas import (
     McpContext,
-    build_mcp_tool_annotations,
     redact_payload,
     reject_unknown_arg_keys,
     require_optional_int,
@@ -68,7 +67,13 @@ IMPORT_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {
         "name": "diagnose_statement_file",
         "title": "Diagnose External Bank or Brokerage Export File Structure",
-        "annotations": build_mcp_tool_annotations("Diagnose External Bank or Brokerage Export File Structure"),
+        "annotations": {
+            "title": "Diagnose External Bank or Brokerage Export File Structure",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "description": (
             "Inspect an external local bank or brokerage export file (CSV, TSV, OFX/QFX, Quicken CSV, JSON, or "
             "magic-byte .xls/.xlsx/.pdf up to 64 MiB) and return a zero-PII structural summary (detected format, "
@@ -93,7 +98,13 @@ IMPORT_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {
         "name": "validate_import_file",
         "title": "Dry-Run Parse & Validate External Statement or Backup File",
-        "annotations": build_mcp_tool_annotations("Dry-Run Parse & Validate External Statement or Backup File"),
+        "annotations": {
+            "title": "Dry-Run Parse & Validate External Statement or Backup File",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "description": (
             "Dry-run parse and validate an external CSV, TSV, OFX/QFX, Quicken CSV, Moneydance JSON, or "
             "ebenezer_backup_v1 JSON file with zero SQLite writes, returning valid status, parsed_row_count, "

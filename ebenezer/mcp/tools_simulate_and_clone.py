@@ -44,7 +44,6 @@ from ebenezer.finance.portfolio_engine import (
 from ebenezer.finance.strategy_config import validate_and_merge_trend_strategies
 from ebenezer.mcp.schemas import (
     McpContext,
-    build_mcp_tool_annotations,
     redact_payload,
     reject_unknown_arg_keys,
     require_optional_bool,
@@ -72,7 +71,13 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {
         "name": "analyze_portfolios_and_wash_sales",
         "title": "Analyze Portfolio Returns, Trend Backtests & 30-Day Wash Sales",
-        "annotations": build_mcp_tool_annotations("Analyze Portfolio Returns, Trend Backtests & 30-Day Wash Sales"),
+        "annotations": {
+            "title": "Analyze Portfolio Returns, Trend Backtests & 30-Day Wash Sales",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "description": (
             "Evaluate household investment portfolios returning actual Time-Weighted Return (TWR) and Personal "
             "Return (XIRR), Buy & Hold vs. Next-Day Open (t+1) MA/SMA/MMA backtest metrics over the common "
@@ -113,7 +118,13 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {
         "name": "run_what_if_scenario",
         "title": "Run Stateless In-Memory Retirement & Tax What-If Scenario",
-        "annotations": build_mcp_tool_annotations("Run Stateless In-Memory Retirement & Tax What-If Scenario"),
+        "annotations": {
+            "title": "Run Stateless In-Memory Retirement & Tax What-If Scenario",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "description": (
             "Evaluate a stateless in-memory retirement, tax, and spending What-If comparison, returning baseline "
             "vs. scenario summary metrics, dollar and lifetime-tax deltas, optional Monte Carlo survival "
@@ -177,11 +188,13 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {
         "name": "create_scenario_datafile",
         "title": "Clone Isolated Household Scenario SQLite Datafile",
-        "annotations": build_mcp_tool_annotations(
-            "Clone Isolated Household Scenario SQLite Datafile",
-            read_only=False,
-            idempotent=False,
-        ),
+        "annotations": {
+            "title": "Clone Isolated Household Scenario SQLite Datafile",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
         "description": (
             "Duplicate an existing household SQLite datafile into a new isolated scenario datafile on disk and "
             "optionally persist validated profile_updates or portfolio_sleeves to the clone only, returning "

@@ -38,6 +38,7 @@ from ebenezer.db.connection import (
 )
 from ebenezer.db.statement_import_matching import import_statement_transaction
 from ebenezer.finance.date_utils import NYSE_TZ
+from ebenezer.logging_setup import install_credential_redacting_filters
 from ebenezer.progress_tracker import ProgressThrottler, progress_scope
 from ebenezer.secrets_store import (
     clear_simplefin_access_url,
@@ -133,6 +134,7 @@ def exchange_simplefin_setup_token(
         claim_url = validate_simplefin_https_url(claim_url, resolve_dns=True)
     except ValueError as exc:
         raise ValueError(scrub_claim_url(str(exc), claim_url)) from None
+    install_credential_redacting_filters()
     try:
         with httpx.Client(timeout=15.0, follow_redirects=False) as client:
             resp = client.post(claim_url)
@@ -174,6 +176,7 @@ def fetch_simplefin_accounts(
         )
         params["start-date"] = str(dt_epoch)
 
+    install_credential_redacting_filters()
     try:
         with httpx.Client(timeout=20.0, follow_redirects=False) as client:
             resp = (

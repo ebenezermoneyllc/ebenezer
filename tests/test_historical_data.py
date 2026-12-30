@@ -3,8 +3,12 @@ Hermetic zero-disk-cache unit and boundary tests for `ebenezer.finance.historica
 and `ebenezer.market_data.get_historical_tb3ms_rf_by_month`.
 """
 
+import ast
+import io
 import json
+import logging
 from pathlib import Path
+import re
 import socket
 from unittest.mock import patch
 
@@ -14,6 +18,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from tests._ast_repo_cache import get_cached_python_ast_and_source
 from tests.historical_mock_fixtures import install_mock_historical_upstream
 from ebenezer.config import ColumnNames
 import ebenezer.finance.historical_data as historical_data
@@ -30,6 +35,7 @@ from ebenezer.finance.historical_data import (
     load_shiller_dataset,
     load_sp500_raw_data,
     load_sp500_top10_constituents,
+    set_fred_api_key,
     update_shiller_monthly_dividends,
 )
 import ebenezer.market_data as market_data
@@ -186,18 +192,24 @@ def test_online_producers_and_missing_dividend_validation(
     monkeypatch.setenv("EBENEZER_OFFLINE_MARKET_DATA", "0")
     clear_historical_memory_cache()
 
+    def fake_fetch_fred_observations(
+        series_id: str,
+        *,
+        fred_api_key: str | None = None,
+        timeout: float = 25.0,
+    ) -> pd.DataFrame:
+        del series_id, fred_api_key, timeout
+        return pd.DataFrame(
+            {
+                "date": pd.to_datetime(
+                    ["1920-01-01", "1953-04-01", "2023-01-01", "2023-02-01", "2023-03-01"]
+                ),
+                "value": [3.5, 2.8, 4.1, 4.2, 4.3],
+            }
+        )
+
     def fake_http_get_text(url: str, timeout: float = 25.0) -> str:
         del timeout
-        if "id=" in url:
-            sid = url.split("id=")[-1].strip()
-            return (
-                f"observation_date,{sid}\n"
-                "1920-01-01,3.5\n"
-                "1953-04-01,2.8\n"
-                "2023-01-01,4.1\n"
-                "2023-02-01,4.2\n"
-                "2023-03-01,4.3\n"
-            )
         if "s-and-p-500" in url:
             return (
                 "Date,SP500,Dividend,Long Interest Rate\n"
@@ -230,6 +242,7 @@ def test_online_producers_and_missing_dividend_validation(
             }
         )
 
+    monkeypatch.setattr(historical_data, "_fetch_fred_observations", fake_fetch_fred_observations)
     monkeypatch.setattr(historical_data, "_http_get_text", fake_http_get_text)
     monkeypatch.setattr(historical_data, "download_ticker_data", fake_download_ticker)
 
@@ -326,9 +339,18 @@ def test_is_completed_macro_month_boundaries() -> None:
 
 
 def test_fred_api_key_json_observations_and_key_redaction(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Verifies `FRED_API_KEY` routes FRED fetches through `api.stlouisfed.org` and never leaks the key on errors."""
+    """
+    Verifies explicit `set_fred_api_key` / `fred_api_key=` behavior:
+      1. Ignores `os.environ["FRED_API_KEY"]` completely and fails fast with actionable guidance.
+      2. Routes FRED fetches strictly to `https://api.stlouisfed.org/fred/series/observations`,
+         strips whitespace, drops `"."` missing values, preserves configured key across
+         `clear_historical_memory_cache()`, and never leaks the key on HTTP errors.
+      3. Rejects blank/whitespace keys and clears on `set_fred_api_key(None)`.
+      4. Confirms zero occurrences of `"FRED_API_KEY"` or `"fredgraph.csv"` across `ebenezer/` and `scripts/`.
+    """
     monkeypatch.setenv("EBENEZER_OFFLINE_MARKET_DATA", "0")
-    monkeypatch.setenv("FRED_API_KEY", "unit_test_secret_fred_key")
+    monkeypatch.setenv("FRED_API_KEY", "env_fred_key_must_be_ignored")
+    set_fred_api_key(None)
     clear_historical_memory_cache()
     captured: list[tuple[str, dict]] = []
 
@@ -353,24 +375,172 @@ def test_fred_api_key_json_observations_and_key_redaction(monkeypatch: pytest.Mo
         return _FakeResp()
 
     monkeypatch.setattr(httpx.Client, "get", _fake_get)
-    df = load_fred_public_data("CPIAUCNS", force_refresh=True)
-    assert captured == [
-        (
-            "https://api.stlouisfed.org/fred/series/observations",
-            {"series_id": "CPIAUCNS", "api_key": "unit_test_secret_fred_key", "file_type": "json"},
+    try:
+        # 1. Environment variable FRED_API_KEY is ignored; missing explicit key fails fast with 0 HTTP calls
+        with pytest.raises(ValueError) as missing_exc:
+            load_fred_public_data("CPIAUCNS", force_refresh=True)
+        err_msg = str(missing_exc.value)
+        assert "--fred-api-key" in err_msg
+        assert "set_fred_api_key" in err_msg
+        assert "https://fredaccount.stlouisfed.org/apikeys" in err_msg
+        assert captured == []
+
+        # 2. Blank/whitespace or non-string keys raise ValueError with 0 HTTP calls
+        with pytest.raises(ValueError, match="fred_api_key must be a non-empty string"):
+            set_fred_api_key("   ")
+        with pytest.raises(ValueError, match="fred_api_key must be a non-empty string"):
+            set_fred_api_key(123)  # type: ignore[arg-type]
+        with pytest.raises(ValueError, match="fred_api_key must be a non-empty string"):
+            load_fred_public_data("CPIAUCNS", force_refresh=True, fred_api_key="   ")
+        assert captured == []
+
+        # 3. Configured key via set_fred_api_key(...) + per-call override via fred_api_key=...
+        set_fred_api_key("  unit_test_secret_fred_key  ")
+        clear_historical_memory_cache()  # must NOT clear _CONFIGURED_FRED_API_KEY
+        df = load_fred_public_data("CPIAUCNS", force_refresh=True)
+        assert len(df) == 2
+        assert df["value"].tolist() == pytest.approx([257.971, 258.115])
+
+        # Warm-cache call with invalid fred_api_key must still fail fast before returning cached data
+        with pytest.raises(ValueError, match="fred_api_key must be a non-empty string"):
+            load_fred_public_data("CPIAUCNS", force_refresh=False, fred_api_key="   ")
+        with pytest.raises(ValueError, match="fred_api_key must be a non-empty string"):
+            load_fred_public_data("CPIAUCNS", force_refresh=False, fred_api_key=123)  # type: ignore[arg-type]
+
+        df_override = load_fred_public_data(
+            "TB3MS",
+            force_refresh=True,
+            fred_api_key="  override_call_fred_key  ",
         )
-    ]
-    assert len(df) == 2
-    assert df["value"].tolist() == pytest.approx([257.971, 258.115])
+        assert len(df_override) == 2
+        assert captured == [
+            (
+                "https://api.stlouisfed.org/fred/series/observations",
+                {"series_id": "CPIAUCNS", "api_key": "unit_test_secret_fred_key", "file_type": "json"},
+            ),
+            (
+                "https://api.stlouisfed.org/fred/series/observations",
+                {"series_id": "TB3MS", "api_key": "override_call_fred_key", "file_type": "json"},
+            ),
+        ]
 
-    def _failing_get(self, url: str, params: dict | None = None, **kwargs):
-        del self, kwargs
-        req = httpx.Request("GET", url, params=params)
-        resp = httpx.Response(400, request=req)
-        raise httpx.HTTPStatusError("Bad request with secret", request=req, response=resp)
+        # 4. HTTP error never leaks the configured or override API key
+        def _failing_get(self, url: str, params: dict | None = None, **kwargs):
+            del self, kwargs
+            req = httpx.Request("GET", url, params=params)
+            resp = httpx.Response(400, request=req)
+            raise httpx.HTTPStatusError(
+                "Bad request with unit_test_secret_fred_key",
+                request=req,
+                response=resp,
+            )
 
-    monkeypatch.setattr(httpx.Client, "get", _failing_get)
-    with pytest.raises(RuntimeError) as exc_info:
-        load_fred_public_data("GS5", force_refresh=True)
-    assert "unit_test_secret_fred_key" not in str(exc_info.value)
+        monkeypatch.setattr(httpx.Client, "get", _failing_get)
+        with pytest.raises(RuntimeError) as exc_info:
+            load_fred_public_data("GS5", force_refresh=True)
+        assert "unit_test_secret_fred_key" not in str(exc_info.value)
+        assert exc_info.value.__cause__ is None
+        assert exc_info.value.__suppress_context__ is True
+
+        # 5. set_fred_api_key(None) clears the key
+        set_fred_api_key(None)
+        with pytest.raises(ValueError, match="A FRED API key is required"):
+            load_fred_public_data("GS10", force_refresh=True)
+    finally:
+        set_fred_api_key(None)
+        clear_historical_memory_cache()
+
+    # 6. AST + source scan across ebenezer/ and scripts/ confirms zero standalone FRED_API_KEY or fredgraph.csv occurrences
+    forbidden_re = re.compile(r"(?<![A-Za-z0-9_])FRED_API_KEY(?![A-Za-z0-9_])|fredgraph\.csv")
+    leaks: list[str] = []
+    for folder in ("ebenezer", "scripts"):
+        for py_path in sorted((REPO_ROOT / folder).rglob("*.py")):
+            if "__pycache__" in py_path.parts:
+                continue
+            rel = py_path.relative_to(REPO_ROOT).as_posix()
+            src, tree = get_cached_python_ast_and_source(py_path)
+            m = forbidden_re.search(src)
+            if m is not None:
+                leaks.append(f"{rel}: {m.group(0)}")
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                    if node.value == "FRED_API_KEY" or "fredgraph.csv" in node.value:
+                        leaks.append(f"{rel}:{node.lineno}: literal {node.value!r}")
+    assert leaks == [], f"Forbidden legacy FRED tokens found in production/script code: {leaks}"
+
+
+def test_fred_httpx_mock_transport_redacts_api_key_in_info_logs_and_rejects_non_json(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """
+    Exercises real `httpx.Client` request dispatch via `httpx.MockTransport` with an
+    unredacted `logging.StreamHandler` attached (simulating `logging.basicConfig(level=logging.INFO)`
+    in standalone CLI chart scripts):
+      1. `httpx`'s `HTTP Request: GET <httpx.URL>` `INFO` log scrubs `api_key=***` and never
+         emits the raw `fred_api_key` string in `StreamHandler` output or `caplog`.
+      2. A `200 OK` non-JSON body raises `ValueError("Unexpected non-JSON FRED API response...")`
+         with zero key leakage.
+    """
+    monkeypatch.setenv("EBENEZER_OFFLINE_MARKET_DATA", "0")
     clear_historical_memory_cache()
+    secret_key = "SUPER_SECRET_LIVE_FRED_KEY_987654"
+    response_mode = {"kind": "valid_json"}
+
+    def _mock_handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.params.get("api_key") == secret_key
+        if response_mode["kind"] == "html_non_json":
+            return httpx.Response(200, text="<html>Gateway Error</html>")
+        return httpx.Response(
+            200,
+            json={"observations": [{"date": "2024-06-01", "value": "314.175"}]},
+        )
+
+    real_client_cls = httpx.Client
+    mock_transport = httpx.MockTransport(_mock_handler)
+
+    def _client_with_mock_transport(*args, **kwargs):
+        kwargs["transport"] = mock_transport
+        return real_client_cls(*args, **kwargs)
+
+    monkeypatch.setattr(historical_data.httpx, "Client", _client_with_mock_transport)
+
+    httpx_logger = logging.getLogger("httpx")
+    prev_level = httpx_logger.level
+    prev_filters = list(httpx_logger.filters)
+    httpx_logger.filters = []  # verify _fetch_fred_observations installs CredentialRedactingFilter itself
+    httpx_logger.setLevel(logging.INFO)
+    raw_stream = io.StringIO()
+    raw_handler = logging.StreamHandler(raw_stream)
+    raw_handler.setFormatter(logging.Formatter("%(name)s %(levelname)s %(message)s"))
+    httpx_logger.addHandler(raw_handler)
+
+    try:
+        with caplog.at_level(logging.INFO, logger="httpx"):
+            df = load_fred_public_data("CPIAUCNS", force_refresh=True, fred_api_key=secret_key)
+            assert len(df) == 1
+            assert df["value"].iloc[0] == pytest.approx(314.175)
+
+            response_mode["kind"] = "html_non_json"
+            with pytest.raises(
+                ValueError,
+                match="Unexpected non-JSON FRED API response for series 'GS5'",
+            ) as non_json_exc:
+                load_fred_public_data("GS5", force_refresh=True, fred_api_key=secret_key)
+            assert secret_key not in str(non_json_exc.value)
+            assert non_json_exc.value.__cause__ is None
+            assert non_json_exc.value.__suppress_context__ is True
+
+        stream_output = raw_stream.getvalue()
+        assert "HTTP Request: GET https://api.stlouisfed.org/fred/series/observations" in stream_output
+        assert "api_key=***" in stream_output
+        assert secret_key not in stream_output
+        assert secret_key not in caplog.text
+        for rec in caplog.records:
+            assert secret_key not in rec.getMessage()
+    finally:
+        httpx_logger.removeHandler(raw_handler)
+        httpx_logger.setLevel(prev_level)
+        if not httpx_logger.filters and prev_filters:
+            httpx_logger.filters = prev_filters
+        clear_historical_memory_cache()

@@ -1,7 +1,7 @@
 """
 Compact deterministic in-memory upstream fixtures for `ebenezer.finance.historical_data`.
 
-Supplies deterministic raw FRED CSV responses, Shiller S&P 500 CSV responses, and Yahoo
+Supplies deterministic FRED observation DataFrames, Shiller S&P 500 CSV responses, and Yahoo
 daily OHLC DataFrames (`^GSPC`, `^N225`, `SPY`) strictly in memory so offline `pytest`
 (`EBENEZER_OFFLINE_MARKET_DATA=1` / zero network / zero disk cache) exercises 100% of
 `historical_data.py`, `decumulation_sweeps.py`, and `scripts/guides/*/generate_charts.py`.
@@ -9,8 +9,9 @@ daily OHLC DataFrames (`^GSPC`, `^N225`, `SPY`) strictly in memory so offline `p
 
 from __future__ import annotations
 
+import io
 import threading
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 import numpy as np
 import pandas as pd
@@ -218,14 +219,34 @@ def _ensure_mock_bundles_built() -> None:
             _build_yahoo_daily_bundle()
 
 
+def mock_fetch_fred_observations(
+    series_id: str,
+    *,
+    fred_api_key: Optional[str] = None,
+    timeout: float = 25.0,
+) -> pd.DataFrame:
+    del fred_api_key, timeout
+    _ensure_mock_bundles_built()
+    sid = str(series_id).strip().upper()
+    if sid not in _CACHED_CSV_TEXT:
+        raise AssertionError(f"Unmocked FRED series_id requested in offline test: {sid!r}")
+    df_raw = pd.read_csv(io.StringIO(_CACHED_CSV_TEXT[sid]))
+    return (
+        pd.DataFrame(
+            {
+                "date": pd.to_datetime(df_raw["observation_date"], errors="coerce").dt.tz_localize(None),
+                "value": pd.to_numeric(df_raw[sid], errors="coerce").astype(float),
+            }
+        )
+        .dropna(subset=["date", "value"])[["date", "value"]]
+        .sort_values("date")
+        .reset_index(drop=True)
+    )
+
+
 def mock_http_get_text(url: str, timeout: float = 25.0) -> str:
     del timeout
     _ensure_mock_bundles_built()
-    if "fredgraph.csv?id=" in url:
-        sid = url.split("id=")[-1].split("&")[0].strip().upper()
-        if sid in _CACHED_CSV_TEXT:
-            return _CACHED_CSV_TEXT[sid]
-        raise AssertionError(f"Unmocked FRED series_id requested in offline test: {sid!r}")
     if "s-and-p-500" in url:
         return _CACHED_CSV_TEXT["__SHILLER__"]
     raise AssertionError(f"Unmocked historical HTTP URL requested in offline test: {url!r}")
@@ -244,13 +265,29 @@ def mock_download_historical_yahoo_df(
 
 def install_mock_historical_upstream(monkeypatch: pytest.MonkeyPatch) -> Dict[str, Any]:
     """
-    Patches `historical_data` upstream network seams (`_http_get_text` and
-    `_download_historical_yahoo_df`) with deterministic in-memory fixtures while
-    recording call counts so tests can verify in-process memory caching.
+    Patches `historical_data` upstream network seams (`_fetch_fred_observations`,
+    `_http_get_text`, and `_download_historical_yahoo_df`) with deterministic
+    in-memory fixtures while recording call counts so tests can verify in-process
+    memory caching.
     """
     _ensure_mock_bundles_built()
     historical_data.clear_historical_memory_cache()
     stats: Dict[str, Any] = {"http_urls": [], "yahoo_tickers": []}
+
+    def _tracked_fred(
+        series_id: str,
+        *,
+        fred_api_key: Optional[str] = None,
+        timeout: float = 25.0,
+    ) -> pd.DataFrame:
+        stats["http_urls"].append(
+            f"https://api.stlouisfed.org/fred/series/observations?series_id={series_id}"
+        )
+        return mock_fetch_fred_observations(
+            series_id,
+            fred_api_key=fred_api_key,
+            timeout=timeout,
+        )
 
     def _tracked_http(url: str, timeout: float = 25.0) -> str:
         stats["http_urls"].append(url)
@@ -260,6 +297,7 @@ def install_mock_historical_upstream(monkeypatch: pytest.MonkeyPatch) -> Dict[st
         stats["yahoo_tickers"].append((ticker, min_days, period1))
         return mock_download_historical_yahoo_df(ticker, min_days=min_days, period1=period1)
 
+    monkeypatch.setattr(historical_data, "_fetch_fred_observations", _tracked_fred)
     monkeypatch.setattr(historical_data, "_http_get_text", _tracked_http)
     monkeypatch.setattr(historical_data, "_download_historical_yahoo_df", _tracked_yahoo)
     return stats

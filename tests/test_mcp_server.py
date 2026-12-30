@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Mapping, Tuple
 import pytest
 
 from sample_fixtures import load_sample_file
+from tests._ast_repo_cache import get_cached_python_ast_and_source
 from tests.eod_test_fixture import OFFLINE_EOD_FIXTURE_PATH
 from ebenezer.config import (
     APP_VERSION,
@@ -1370,3 +1371,96 @@ def test_mcp_gate2_regressions_guides_ofx_qif_rollback_and_what_if_validation(
             )
     assert not (seed["data_dir"] / "files" / "rollback_failure_scenario.db").exists()
     assert get_datafiles_status_readonly(data_dir=seed["data_dir"])["active_slug"] == primary_slug
+
+
+def test_mcp_tool_annotations_are_inline_ast_dict_literals() -> None:
+    """
+    AST-verifies that all 15 tool definitions across `READ_TOOL_SCHEMAS`,
+    `SIMULATE_TOOL_SCHEMAS`, and `IMPORT_TOOL_SCHEMAS` declare `"annotations"` as an
+    inline `ast.Dict` literal containing explicit `ast.Constant` `bool` values for
+    `"readOnlyHint"`, `"destructiveHint"`, `"idempotentHint"`, and `"openWorldHint"`
+    plus `"title"` matching the tool's top-level `"title"`, with zero helper calls.
+    """
+    _, schemas_tree = get_cached_python_ast_and_source(REPO_ROOT / "ebenezer" / "mcp" / "schemas.py")
+    helper_defs = [
+        node.name
+        for node in schemas_tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "build_mcp_tool_annotations"
+    ]
+    assert helper_defs == [], "Unused build_mcp_tool_annotations helper must not remain in schemas.py"
+
+    schema_specs = (
+        ("tools_read.py", "READ_TOOL_SCHEMAS", 10),
+        ("tools_simulate_and_clone.py", "SIMULATE_TOOL_SCHEMAS", 3),
+        ("tools_import_assist.py", "IMPORT_TOOL_SCHEMAS", 2),
+    )
+    required_bool_hints = ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
+    discovered_tools: List[str] = []
+
+    for filename, var_name, expected_count in schema_specs:
+        _, tree = get_cached_python_ast_and_source(REPO_ROOT / "ebenezer" / "mcp" / filename)
+        schema_list_node: ast.List | None = None
+        for node in tree.body:
+            if (
+                isinstance(node, ast.AnnAssign)
+                and isinstance(node.target, ast.Name)
+                and node.target.id == var_name
+                and isinstance(node.value, ast.List)
+            ):
+                schema_list_node = node.value
+                break
+            if (
+                isinstance(node, ast.Assign)
+                and any(isinstance(t, ast.Name) and t.id == var_name for t in node.targets)
+                and isinstance(node.value, ast.List)
+            ):
+                schema_list_node = node.value
+                break
+
+        assert schema_list_node is not None, f"Could not find list literal {var_name} in {filename}"
+        assert len(schema_list_node.elts) == expected_count, (
+            f"Expected {expected_count} tools in {filename}:{var_name}, got {len(schema_list_node.elts)}"
+        )
+
+        for tool_node in schema_list_node.elts:
+            assert isinstance(tool_node, ast.Dict), f"Tool entry in {filename}:{var_name} must be an ast.Dict"
+            top_map = {
+                k.value: v
+                for k, v in zip(tool_node.keys, tool_node.values)
+                if isinstance(k, ast.Constant) and isinstance(k.value, str)
+            }
+            name_node = top_map.get("name")
+            title_node = top_map.get("title")
+            ann_node = top_map.get("annotations")
+            assert isinstance(name_node, ast.Constant) and isinstance(name_node.value, str)
+            assert isinstance(title_node, ast.Constant) and isinstance(title_node.value, str)
+            tool_name = name_node.value
+            tool_title = title_node.value
+            discovered_tools.append(tool_name)
+
+            assert isinstance(ann_node, ast.Dict), (
+                f"{filename}:{tool_name} 'annotations' must be an inline ast.Dict literal, got {type(ann_node).__name__}"
+            )
+            ann_map = {
+                ak.value: av
+                for ak, av in zip(ann_node.keys, ann_node.values)
+                if isinstance(ak, ast.Constant) and isinstance(ak.value, str)
+            }
+            ann_title = ann_map.get("title")
+            assert isinstance(ann_title, ast.Constant) and ann_title.value == tool_title, (
+                f"{filename}:{tool_name} annotations['title'] must be a string literal matching {tool_title!r}"
+            )
+            for hint_key in required_bool_hints:
+                hint_val = ann_map.get(hint_key)
+                assert isinstance(hint_val, ast.Constant) and isinstance(hint_val.value, bool), (
+                    f"{filename}:{tool_name} annotations[{hint_key!r}] must be an inline bool literal"
+                )
+
+            expected_ro = tool_name != "create_scenario_datafile"
+            assert ann_map["readOnlyHint"].value is expected_ro
+            assert ann_map["idempotentHint"].value is expected_ro
+            assert ann_map["destructiveHint"].value is False
+            assert ann_map["openWorldHint"].value is False
+
+    assert len(discovered_tools) == 15
+    assert set(discovered_tools) == set(EXPECTED_MCP_TOOLS)

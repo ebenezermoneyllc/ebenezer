@@ -38,6 +38,8 @@ _MANAGED_LOGGER_NAMES: Tuple[str, ...] = (
     "uvicorn",
     "uvicorn.error",
     "uvicorn.access",
+    "httpx",
+    "httpcore",
 )
 _LOGGING_LOCK = threading.RLock()
 
@@ -123,7 +125,7 @@ def resolve_diagnostic_log_path(
 def _scrub_arg_value(val: Any) -> Any:
     if isinstance(val, str):
         return scrub_url_credentials(val)
-    if isinstance(val, BaseException):
+    if not isinstance(val, (int, float, bool, type(None))):
         raw = str(val)
         scrubbed = scrub_url_credentials(raw)
         if scrubbed != raw:
@@ -268,8 +270,10 @@ class PrivateRotatingFileHandler(RotatingFileHandler):
 
 
 def install_credential_redacting_filters() -> None:
-    """Idempotently attaches `CredentialRedactingFilter` to Ebenezer Money and Uvicorn loggers."""
-    for name in _MANAGED_LOGGER_NAMES:
+    """Idempotently attaches `CredentialRedactingFilter` to app, Uvicorn, and HTTP client loggers."""
+    prefixes = tuple(f"{n}." for n in _MANAGED_LOGGER_NAMES)
+    extra = [k for k, v in list(logging.root.manager.loggerDict.items()) if isinstance(v, logging.Logger) and k.startswith(prefixes)]
+    for name in (*_MANAGED_LOGGER_NAMES, *extra):
         lg = logging.getLogger(name)
         if not any(isinstance(flt, CredentialRedactingFilter) for flt in lg.filters):
             lg.addFilter(CredentialRedactingFilter())

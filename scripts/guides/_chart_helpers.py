@@ -1,5 +1,6 @@
 """
-Canonical app-locked visual token helpers and Plotly builders for `scripts/guides/*/generate_charts.py`.
+Canonical app-locked visual token helpers, shared CLI parser (`--end-date`, `--fred-api-key`),
+and Plotly builders for `scripts/guides/*/generate_charts.py`.
 
 Imports every color, opacity, and typography token strictly from `ebenezer.viz_config`
 with zero raw hex literals so guide charts share the exact visual language of the live
@@ -20,6 +21,7 @@ from ebenezer.finance.core import (
     extract_cone_failure_overlay,
     resolve_failure_path_line_alpha,
 )
+from ebenezer.finance.historical_data import set_fred_api_key
 from ebenezer.viz_config import (
     ASSET_CLASS_TOKENS,
     CASH_FLOW_TOKENS,
@@ -160,7 +162,7 @@ def parse_guide_cli_args(
     description: str,
     argv: Optional[Sequence[str]] = None,
 ) -> Optional[str]:
-    """Parses optional `--end-date YYYY-MM-DD` CLI argument for guide chart generators."""
+    """Parses optional `--end-date YYYY-MM-DD` and `--fred-api-key` CLI arguments for guide chart generators."""
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument(
         "--end-date",
@@ -168,16 +170,33 @@ def parse_guide_cli_args(
         default=None,
         help="Optional inclusive evaluation cutoff date (YYYY-MM-DD).",
     )
+    parser.add_argument(
+        "--fred-api-key",
+        type=str,
+        default=None,
+        help="FRED API key for api.stlouisfed.org series downloads when refreshing guide charts online (https://fredaccount.stlouisfed.org/apikeys).",
+    )
     args = parser.parse_args(argv)
-    if args.end_date is None:
-        return None
-    clean = str(args.end_date).strip()
-    if not clean:
-        return None
-    try:
-        return date.fromisoformat(clean).isoformat()
-    except ValueError as exc:
-        raise ValueError(f"Invalid --end-date {args.end_date!r}; expected YYYY-MM-DD.") from exc
+    clean_fred_key: Optional[str] = None
+    if args.fred_api_key is not None:
+        clean_fred_key = str(args.fred_api_key).strip()
+        if not clean_fred_key:
+            raise ValueError("--fred-api-key cannot be empty.")
+
+    resolved_end_date: Optional[str] = None
+    if args.end_date is not None:
+        clean_end = str(args.end_date).strip()
+        if clean_end:
+            try:
+                resolved_end_date = date.fromisoformat(clean_end).isoformat()
+            except ValueError as exc:
+                raise ValueError(
+                    f"Invalid --end-date {args.end_date!r}; expected YYYY-MM-DD."
+                ) from exc
+
+    if clean_fred_key is not None:
+        set_fred_api_key(clean_fred_key)
+    return resolved_end_date
 
 
 def build_wealth_cone_traces(
