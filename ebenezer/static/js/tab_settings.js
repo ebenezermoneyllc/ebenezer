@@ -2092,8 +2092,27 @@
 
     const sfSettingsBtn = document.getElementById("btn-settings-simplefin");
     const sfSettingsHint = document.getElementById("settings-simplefin-disabled-hint");
+    const sfStatusHint = document.getElementById("settings-simplefin-status-hint");
     if (sfSettingsBtn) sfSettingsBtn.disabled = !sfOn;
     if (sfSettingsHint) sfSettingsHint.hidden = sfOn;
+    if (sfStatusHint) {
+      if (!sfOn) {
+        sfStatusHint.hidden = true;
+        sfStatusHint.textContent = "";
+      } else {
+        const hasCreds = Boolean(WC.state.payload?.user_profile?.has_simplefin_credentials);
+        const accts = WC.state.payload?.widgets?.account_registers?.accounts;
+        const mappedCount = Array.isArray(accts)
+          ? accts.filter((a) => a && !a.is_closed && String(a.simplefin_account_id || "").trim()).length
+          : 0;
+        sfStatusHint.textContent = !hasCreds
+          ? "Not connected yet — click Configure SimpleFIN bank sync… to paste your setup token and map accounts."
+          : mappedCount === 0
+            ? "Token saved — click Configure SimpleFIN bank sync… to map at least one account so Refresh can pull entries."
+            : `Connected (${mappedCount} mapped account${mappedCount === 1 ? "" : "s"}) — press Refresh in the top bar anytime or use your daily schedule to pull new activity.`;
+        sfStatusHint.hidden = false;
+      }
+    }
 
     const sfImportBtn = document.getElementById("btn-import-pull-simplefin");
     const sfImportHint = document.getElementById("import-simplefin-disabled-hint");
@@ -2898,6 +2917,7 @@
       gridEl.hidden = true;
     }
     populateInlineProfileForm(false);
+    syncExternalSourcesDynamicState();
     renderSettingsDatafileStrip();
     renderSettingsCategoriesCard();
     WC.ui.refreshSettingsNetworkAccess?.();
@@ -2932,6 +2952,7 @@
       LOADED_PROFILE_VERSION = Number(payload.user_profile.version);
     }
     populateInlineProfileForm(resetDirtyForms);
+    syncExternalSourcesDynamicState();
     if (!resetDirtyForms && HAS_UNCOMMITTED_INPUT && payload) {
       syncSettingsLiveDerivedPanels(payload);
     }
@@ -2954,6 +2975,7 @@
   }
 
   WC.ui.applyStaticDemoSettingsLock = applyStaticDemoSettingsLock;
+  WC.ui.syncExternalSourcesDynamicState = syncExternalSourcesDynamicState;
 
   WC.registerTab("settings", {
     init,

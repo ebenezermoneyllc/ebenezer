@@ -1460,11 +1460,21 @@ def test_gui_controls_csv_exports_and_simplefin_mapping(
         await doc.flush();
         checks.allFourCsvButtonsDownloaded = downloads.length - dlBefore === 4;
 
-        // 6. SimpleFIN preview -> select[data-sfin-map-id] -> mapped import -> disconnect
+        // 6. SimpleFIN status hints, Data status popover states, preview warnings, mapped import, refresh toasts & disconnect
+        const sfStatusHint = doc.getElementById("settings-simplefin-status-hint");
+        const sfDisabledHint = doc.getElementById("settings-simplefin-disabled-hint");
+        const freshSfStatus = doc.getElementById("freshness-simplefin-status");
+        checks.sfinStatusNotConnectedWhenEnabled =
+          sfDisabledHint.hidden === true &&
+          sfStatusHint.hidden === false &&
+          sfStatusHint.textContent.includes("Not connected yet") &&
+          freshSfStatus.textContent === "Enabled (not connected)";
+
         doc.getElementById("btn-settings-simplefin").click();
         await doc.flush();
         doc.getElementById("simplefin-token").value = "https://gui_u:gui_pw@beta-bridge.simplefin.org/simplefin";
         const sfinMock = {{
+          errors: ["Re-authenticate institution connection in SimpleFIN Bridge"],
           accounts: [
             {{
               id: "gui-sfin-sav",
@@ -1498,13 +1508,42 @@ def test_gui_controls_csv_exports_and_simplefin_mapping(
         doc.getElementById("btn-simplefin-preview").click();
         await doc.flush();
         const mapSel = doc.querySelector('select[data-sfin-map-id="gui-sfin-sav"]');
+        const prevWarnsEl = doc.getElementById("simplefin-preview-warnings");
         checks.sfinPreviewRenderedAndSavedBannerShown =
-          Boolean(mapSel) && doc.getElementById("simplefin-saved-banner").hidden === false;
+          Boolean(mapSel) &&
+          doc.getElementById("simplefin-saved-banner").hidden === false &&
+          Boolean(prevWarnsEl && prevWarnsEl.textContent.includes("Re-authenticate institution connection")) &&
+          sfStatusHint.textContent.includes("Token saved") &&
+          freshSfStatus.textContent === "Token saved (map accounts)";
         mapSel.value = String(savAcct.id);
         mapSel.dispatchEvent(new MiniEvent("change"));
         await submitFormElement(doc.querySelector(".inline-simplefin-form"));
         await doc.flush();
         fetchHook = null;
+
+        const pullToastText = doc.getElementById("ui-notice-banner")?.textContent || "";
+        checks.sfinPullToastIncludesCountAndWarning =
+          pullToastText.includes("Bank pull complete (1 imported)") &&
+          pullToastText.includes("Note: Re-authenticate institution connection");
+        checks.sfinConnectedStatusAfterMapping =
+          sfStatusHint.textContent.includes("Connected (1 mapped account)") &&
+          freshSfStatus.textContent === "Connected (1 account)";
+
+        win.WC.ui.notifyMarketRefreshResult(
+          {{ simplefin_result: {{ imported_count: 2, warnings: ["Reconnect card feed"] }} }},
+          "Refreshed market prices and projections."
+        );
+        const refreshWarnToast = doc.getElementById("ui-notice-banner")?.textContent || "";
+        win.WC.ui.notifyMarketRefreshResult(
+          {{ simplefin: {{ imported_count: 0, warnings: [] }} }},
+          "Refreshed market prices and projections."
+        );
+        const refreshCleanToast = doc.getElementById("ui-notice-banner")?.textContent || "";
+        checks.sfinNotifyMarketRefreshToasts =
+          refreshWarnToast.includes("Refreshed market prices and projections.") &&
+          refreshWarnToast.includes("SimpleFIN: 2 entries imported.") &&
+          refreshWarnToast.includes("SimpleFIN notice: Reconnect card feed") &&
+          refreshCleanToast === "Refreshed market prices and projections. SimpleFIN synced.";
 
         const savTxsResp = await (await appFetch(`/api/transactions?account_id=${{savAcct.id}}`)).json();
         const savTxs = savTxsResp.transactions || savTxsResp;
@@ -1515,7 +1554,18 @@ def test_gui_controls_csv_exports_and_simplefin_mapping(
         doc.getElementById("btn-simplefin-disconnect").click();
         await doc.flush();
         checks.sfinDisconnectedCleanly =
-          doc.getElementById("simplefin-saved-banner").hidden === true;
+          doc.getElementById("simplefin-saved-banner").hidden === true &&
+          sfStatusHint.textContent.includes("Not connected yet") &&
+          freshSfStatus.textContent === "Enabled (not connected)";
+
+        const sfCheckbox = doc.getElementById("prof-enable-simplefin");
+        sfCheckbox.checked = false;
+        sfCheckbox.dispatchEvent(new MiniEvent("change"));
+        await doc.flush();
+        checks.sfinDisabledHidesStatusHint =
+          sfDisabledHint.hidden === false &&
+          sfStatusHint.hidden === true &&
+          freshSfStatus.textContent === "Disabled in Settings";
 
         process.stdout.write(JSON.stringify({{ checks, httpErrors }}));
         """,

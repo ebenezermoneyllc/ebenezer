@@ -22,7 +22,7 @@ Covers:
 """
 
 from __future__ import annotations
-from ebenezer.finance.date_utils import NYSE_TZ, eastern_today
+from ebenezer.finance.date_utils import NYSE_TZ, eastern_today, user_today
 
 import ast
 import base64
@@ -1994,4 +1994,410 @@ def test_ast_single_owner_chmod_gate_in_secrets_store() -> None:
         "Expected atomic temp-file creation consolidated solely in "
         f"secrets_store.atomic_write_private_bytes, found: {tempfile_sites}"
     )
+
+
+def _iso_to_utc_epoch_str(iso_ymd: str) -> str:
+    return str(int(datetime.strptime(iso_ymd, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()))
+
+
+def test_simplefin_incremental_start_date_watermark_lookback_and_overrides(
+    tmp_db_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Verifies SimpleFIN automatic `start-date` watermark resolution:
+      1. Fresh unmapped / un-downloaded account requests `today - 43 days` in both preview & sync.
+      2. Downloaded account (`last_download_end = today - 5d`) requests `today - 19d` (`-14d` overlap),
+         and clamps `> 45d` old `last_download_end` to `today - 43d`.
+      3. Multi-account sync (Account A downloaded yesterday, Account B never downloaded) uses `min`
+         (`today - 43d`) so Account B receives full history while Account A's overlap rows deduplicate.
+      4. Reconciled-only account (`last_download_end == ""`, `last_reconciled_date = today - 20d`)
+         uses `last_reconciled_date`.
+      5. Explicit `start_date` override on `POST /api/transactions/import-simplefin` takes precedence
+         in `params["start-date"]` and locally filters rows `< start_date`.
+    """
+    import httpx
+
+    assert simplefin_sync.SIMPLEFIN_MAX_LOOKBACK_DAYS == 43
+    database.init_database(tmp_db_path)
+    database.update_user_profile({"enable_simplefin": True}, db_path=tmp_db_path)
+    today_dt = user_today(database.get_active_user_timezone(db_path=tmp_db_path))
+    floor_iso = (today_dt - timedelta(days=simplefin_sync.SIMPLEFIN_MAX_LOOKBACK_DAYS)).isoformat()
+
+    acct_a = database.create_account("Checking A", "checking", owner="person_1", db_path=tmp_db_path)
+    acct_b = database.create_account("Savings B", "savings", owner="person_1", db_path=tmp_db_path)
+    acct_rec = database.create_account("Migrated Checking", "checking", owner="person_1", db_path=tmp_db_path)
+
+    access_url = "https://wm_user:wm_secret@beta-bridge.simplefin.org/simplefin"
+    seen_params: List[Dict[str, Any]] = []
+    feed_Holder: Dict[str, Any] = {
+        "accounts": [
+            {
+                "id": "sf-a",
+                "name": "Checking A",
+                "balance": "1000.00",
+                "balance-date": _iso_to_utc_epoch_str(today_dt.isoformat()),
+                "transactions": [
+                    {
+                        "id": "tx-a-old",
+                        "posted": _iso_to_utc_epoch_str((today_dt - timedelta(days=10)).isoformat()),
+                        "amount": "-25.00",
+                        "description": "COFFEE SHOP",
+                    },
+                    {
+                        "id": "tx-a-recent",
+                        "posted": _iso_to_utc_epoch_str((today_dt - timedelta(days=5)).isoformat()),
+                        "amount": "-40.00",
+                        "description": "GROCERY STORE",
+                    },
+                ],
+            },
+            {
+                "id": "sf-b",
+                "name": "Savings B",
+                "balance": "5000.00",
+                "balance-date": _iso_to_utc_epoch_str(today_dt.isoformat()),
+                "transactions": [
+                    {
+                        "id": "tx-b-init",
+                        "posted": _iso_to_utc_epoch_str((today_dt - timedelta(days=30)).isoformat()),
+                        "amount": "250.00",
+                        "description": "INITIAL SAVINGS DEPOSIT",
+                    }
+                ],
+            },
+        ]
+    }
+
+    class _FakeResp:
+        status_code = 200
+        is_redirect = False
+
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> Dict[str, Any]:
+            return feed_Holder
+
+    class _RecordingClient:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        def __enter__(self) -> "_RecordingClient":
+            return self
+
+        def __exit__(self, *args: Any) -> bool:
+            return False
+
+        def get(self, url: str, *args: Any, **kwargs: Any) -> _FakeResp:
+            assert url == access_url.rstrip("/") + "/accounts"
+            seen_params.append(dict(kwargs.get("params") or {}))
+            return _FakeResp()
+
+    monkeypatch.setattr(httpx, "Client", _RecordingClient)
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda host, port, *args, **kwargs: [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", int(port or 443)))
+        ],
+    )
+
+    with TestClient(app) as client:
+        # 1. Fresh preview & fresh sync both request `today - 43 days`
+        r_prev = client.post("/api/transactions/preview-simplefin", json={"setup_token": access_url})
+        assert r_prev.status_code == 200
+        assert seen_params[-1] == {"start-date": _iso_to_utc_epoch_str(floor_iso)}
+
+        r_sync_1 = client.post(
+            "/api/transactions/import-simplefin",
+            json={"account_mappings": {"sf-a": acct_a["id"]}},
+        )
+        assert r_sync_1.status_code == 200
+        assert seen_params[-1] == {"start-date": _iso_to_utc_epoch_str(floor_iso)}
+        assert r_sync_1.json()["imported_count"] == 2
+
+        # 2. `acct_a` now has `last_download_end = today - 5d` -> next sync requests `today - 19d`
+        expected_19d = (today_dt - timedelta(days=5 + simplefin_sync.SIMPLEFIN_WATERMARK_OVERLAP_DAYS)).isoformat()
+        r_sync_2 = client.post("/api/transactions/import-simplefin", json={})
+        assert r_sync_2.status_code == 200
+        assert seen_params[-1] == {"start-date": _iso_to_utc_epoch_str(expected_19d)}
+        assert r_sync_2.json()["imported_count"] == 0
+        assert r_sync_2.json()["deduplicated_count"] == 2
+
+        # Clamp `> 45d` old `last_download_end` to `today - 43d`
+        stale_dl_iso = (today_dt - timedelta(days=65)).isoformat()
+        with database.get_db_connection(tmp_db_path, write=True) as conn:
+            conn.execute(
+                "UPDATE accounts SET last_download_end = ? WHERE id = ?",
+                (stale_dl_iso, acct_a["id"]),
+            )
+        r_sync_clamped = client.post("/api/transactions/import-simplefin", json={})
+        assert r_sync_clamped.status_code == 200
+        assert seen_params[-1] == {"start-date": _iso_to_utc_epoch_str(floor_iso)}
+
+        # 3. Multi-account sync: Account A downloaded yesterday (`today - 1d`), newly mapped Account B never downloaded -> `min` (`today - 43d`)
+        with database.get_db_connection(tmp_db_path, write=True) as conn:
+            conn.execute(
+                "UPDATE accounts SET last_download_end = ? WHERE id = ?",
+                ((today_dt - timedelta(days=1)).isoformat(), acct_a["id"]),
+            )
+        r_multi = client.post(
+            "/api/transactions/import-simplefin",
+            json={"account_mappings": {"sf-a": acct_a["id"], "sf-b": acct_b["id"]}},
+        )
+        assert r_multi.status_code == 200
+        assert seen_params[-1] == {"start-date": _iso_to_utc_epoch_str(floor_iso)}
+        assert r_multi.json()["imported_count"] == 1  # Only Account B's initial row
+        assert r_multi.json()["deduplicated_count"] == 2  # Account A's 2 overlap rows deduplicated cleanly
+        assert len(database.list_transactions(account_id=acct_a["id"], db_path=tmp_db_path)) == 2
+        assert len(database.list_transactions(account_id=acct_b["id"], db_path=tmp_db_path)) == 1
+
+        # 4. Reconciled-only account (`last_download_end == ""` and `last_reconciled_date = today - 20d`)
+        rec_iso = (today_dt - timedelta(days=20)).isoformat()
+        with database.get_db_connection(tmp_db_path, write=True) as conn:
+            conn.execute(
+                "UPDATE accounts SET last_download_end = '', last_reconciled_date = ? WHERE id = ?",
+                (rec_iso, acct_rec["id"]),
+            )
+        r_rec = client.post(
+            "/api/transactions/import-simplefin",
+            json={"account_id": acct_rec["id"]},
+        )
+        assert r_rec.status_code == 200
+        assert seen_params[-1] == {"start-date": _iso_to_utc_epoch_str(rec_iso)}
+
+        # 5. Explicit `start_date` override takes precedence and locally filters rows `< start_date`
+        acct_ovr = database.create_account("Override Checking", "checking", owner="person_1", db_path=tmp_db_path)
+        explicit_iso = (today_dt - timedelta(days=7)).isoformat()
+        r_ovr = client.post(
+            "/api/transactions/import-simplefin",
+            json={
+                "account_mappings": {"sf-a": acct_ovr["id"]},
+                "start_date": explicit_iso,
+            },
+        )
+        assert r_ovr.status_code == 200
+        assert seen_params[-1] == {"start-date": _iso_to_utc_epoch_str(explicit_iso)}
+        assert r_ovr.json()["imported_count"] == 1  # `today - 10d` filtered out; `today - 5d` imported
+
+
+def test_simplefin_v1_errors_v2_errlist_connections_and_credential_scrubbing(
+    tmp_db_path: Path,
+) -> None:
+    database.init_database(tmp_db_path)
+    database.update_user_profile({"enable_simplefin": True}, db_path=tmp_db_path)
+    chk = database.create_account("V2 Checking", "checking", owner="person_1", db_path=tmp_db_path)
+    today_dt = user_today(database.get_active_user_timezone(db_path=tmp_db_path))
+    now_ts = int(datetime.strptime(today_dt.isoformat(), "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp())
+
+    long_tail = "x" * 300
+    v2_payload = {
+        "errors": [
+            "Feed delayed at https://leak_user:ULTRA_SECRET_99@beta-bridge.simplefin.org/simplefin/accounts",
+            "<b>Action needed</b>\n\x07at https://beta-bridge.simplefin.org/simplefin/claim/CLAIM_TOK_888",
+            "Action needed at https://beta-bridge.simplefin.org/simplefin/claim/CLAIM_TOK_888",
+            f"Institution notice {long_tail}",
+        ],
+        "errlist": [
+            {
+                "code": "urn:sfin:err:auth",
+                "msg": "Re-authenticate at <https://tok_only_secret@bridge.simplefin.org/v2>",
+            }
+        ],
+        "connections": [
+            {"conn_id": "conn-ally-v2", "org_name": "Ally Bank V2"},
+        ],
+        "accounts": [
+            {
+                "id": "sf-v2-chk",
+                "conn_id": "conn-ally-v2",
+                "name": "Interest Checking",
+                "balance": "3210.45",
+                "balance-date": now_ts,
+                "transactions": [
+                    {
+                        "id": "tx-v2-1",
+                        "posted": now_ts,
+                        "amount": "-15.50",
+                        "description": "BAKERY CAFE",
+                    }
+                ],
+            }
+        ],
+    }
+
+    with TestClient(app) as client:
+        r_prev = client.post("/api/transactions/preview-simplefin", json={"mock_payload": v2_payload})
+        assert r_prev.status_code == 200, r_prev.text
+        prev_data = r_prev.json()
+        assert prev_data["accounts"][0]["org_name"] == "Ally Bank V2"
+
+        r_imp = client.post(
+            "/api/transactions/import-simplefin",
+            json={"account_mappings": {"sf-v2-chk": chk["id"]}, "mock_payload": v2_payload},
+        )
+        assert r_imp.status_code == 200, r_imp.text
+        imp_data = r_imp.json()
+
+        for payload_out in (prev_data, imp_data):
+            warns = payload_out["warnings"]
+            assert len(warns) == 4  # Duplicate HTML/non-HTML claim warning collapsed to 1
+            assert all(len(w) <= 240 for w in warns)
+            assert any("[urn:sfin:err:auth]" in w for w in warns)
+            dumped = json.dumps(payload_out)
+            for secret in ("leak_user", "ULTRA_SECRET_99", "CLAIM_TOK_888", "tok_only_secret", "<b>", "\x07"):
+                assert secret not in dumped
+
+
+def test_simplefin_holdings_implied_cash_and_investment_positions_watermark(
+    tmp_db_path: Path,
+) -> None:
+    """
+    Verifies SimpleFIN demo-style payload with `holdings`, `"00.01"` leading-zero amounts,
+    `mcc: null`, and an empty third account separates implied cash (`$7,820.72` =
+    `$113,705.52 - $105,884.80`) for `last_download_ledger_bal` and records
+    `last_download_positions` (`550` shares `AAPL`) strictly on investment accounts.
+    """
+    database.init_database(tmp_db_path)
+    database.update_user_profile({"enable_simplefin": True}, db_path=tmp_db_path)
+    today_dt = user_today(database.get_active_user_timezone(db_path=tmp_db_path))
+    now_ts = int(datetime.strptime(today_dt.isoformat(), "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp())
+
+    tax_acct = database.create_account("Brokerage Taxable", "taxable", owner="person_1", db_path=tmp_db_path)
+    chk_acct = database.create_account("Everyday Checking", "checking", owner="person_1", db_path=tmp_db_path)
+    sav_acct = database.create_account("Cash Savings", "savings", owner="person_1", db_path=tmp_db_path)
+
+    demo_payload = {
+        "errors": [],
+        "accounts": [
+            {
+                "id": "ACT-investment",
+                "name": "SimpleFIN Brokerage",
+                "currency": "USD",
+                "balance": "113705.52",
+                "balance-date": now_ts,
+                "transactions": [
+                    {
+                        "id": "TXN-lead-zero",
+                        "posted": now_ts,
+                        "amount": "00.01",
+                        "description": "FRACTIONAL INTEREST",
+                        "mcc": None,
+                    }
+                ],
+                "holdings": [
+                    {
+                        "id": "HOL-aapl",
+                        "created": now_ts,
+                        "currency": "USD",
+                        "cost_basis": "82500.00",
+                        "description": "Apple Inc.",
+                        "market_value": "105884.8",
+                        "purchase_price": "150.00",
+                        "shares": "550.0",
+                        "symbol": "AAPL",
+                    }
+                ],
+            },
+            {
+                "id": "ACT-checking",
+                "name": "SimpleFIN Checking",
+                "currency": "USD",
+                "balance": "2450.10",
+                "balance-date": now_ts,
+                "transactions": [
+                    {
+                        "id": "TXN-chk-zero",
+                        "posted": now_ts,
+                        "amount": "-00.01",
+                        "description": "MICRO TEST DEBIT",
+                        "mcc": None,
+                    }
+                ],
+                "holdings": [],
+            },
+            {
+                "id": "ACT-empty",
+                "name": "Empty Third Account",
+                "currency": "USD",
+                "transactions": [],
+            },
+        ],
+    }
+
+    res_1 = ingestion.sync_simplefin_transactions(
+        mock_payload=demo_payload,
+        account_mappings={
+            "ACT-investment": tax_acct["id"],
+            "ACT-checking": chk_acct["id"],
+            "ACT-empty": 0,
+        },
+        db_path=tmp_db_path,
+    )
+    assert res_1["imported_count"] == 2
+    accts_by_id = {a["id"]: a for a in database.list_accounts(db_path=tmp_db_path)}
+    assert accts_by_id[tax_acct["id"]]["last_download_ledger_bal"] == pytest.approx(7820.72)
+    assert accts_by_id[tax_acct["id"]]["last_download_positions"] == [
+        {"ticker": "AAPL", "shares": 550.0}
+    ]
+    assert accts_by_id[chk_acct["id"]]["last_download_ledger_bal"] == pytest.approx(2450.10)
+    assert accts_by_id[chk_acct["id"]]["last_download_positions"] == []
+    tax_txs = database.list_transactions(account_id=tax_acct["id"], db_path=tmp_db_path)
+    assert len(tax_txs) == 1 and tax_txs[0]["amount"] == pytest.approx(0.01)
+
+    # Mapping the same holdings-bearing feed to a `savings` account separates implied cash ($7,820.72)
+    # while omitting `last_download_positions` on non-investment accounts
+    res_sav = ingestion.sync_simplefin_transactions(
+        mock_payload={"accounts": [demo_payload["accounts"][0]]},
+        account_mappings={"ACT-investment": sav_acct["id"]},
+        db_path=tmp_db_path,
+    )
+    assert res_sav["imported_count"] == 1
+    sav_hydrated = {a["id"]: a for a in database.list_accounts(db_path=tmp_db_path)}[sav_acct["id"]]
+    assert sav_hydrated["last_download_ledger_bal"] == pytest.approx(7820.72)
+    assert sav_hydrated["last_download_positions"] == []
+
+    # Missing `market_value` on holdings sets `last_download_ledger_bal = None` (never total equity)
+    # while still recording share positions on investment accounts
+    no_mv_acct = database.create_account("No MV Taxable", "taxable", owner="person_1", db_path=tmp_db_path)
+    no_mv_feed = json.loads(json.dumps({"accounts": [demo_payload["accounts"][0]]}))
+    del no_mv_feed["accounts"][0]["holdings"][0]["market_value"]
+    ingestion.sync_simplefin_transactions(
+        mock_payload=no_mv_feed,
+        account_mappings={"ACT-investment": no_mv_acct["id"]},
+        db_path=tmp_db_path,
+    )
+    no_mv_hydrated = {a["id"]: a for a in database.list_accounts(db_path=tmp_db_path)}[no_mv_acct["id"]]
+    assert no_mv_hydrated["last_download_ledger_bal"] is None
+    assert no_mv_hydrated["last_download_positions"] == [{"ticker": "AAPL", "shares": 550.0}]
+
+    # Explicit `"CASH"` symbols inside `holdings` (with or without `market_value`) must NOT be
+    # subtracted from `last_download_ledger_bal` or invalidate `all_mv_finite` (`$25k - $20k = $5k`)
+    cash_sym_acct = database.create_account("Cash Holding Taxable", "taxable", owner="person_1", db_path=tmp_db_path)
+    cash_sym_feed = {
+        "accounts": [
+            {
+                "id": "ACT-cash-holding",
+                "name": "Brokerage With Cash Holding",
+                "currency": "USD",
+                "balance": "25000.00",
+                "balance-date": now_ts,
+                "transactions": [],
+                "holdings": [
+                    {"symbol": "AAPL", "shares": "100", "market_value": "20000.00"},
+                    {"symbol": "CASH", "shares": "5000.00", "market_value": "5000.00"},
+                    {"ticker": "cash", "shares": "0"},
+                ],
+            }
+        ]
+    }
+    ingestion.sync_simplefin_transactions(
+        mock_payload=cash_sym_feed,
+        account_mappings={"ACT-cash-holding": cash_sym_acct["id"]},
+        db_path=tmp_db_path,
+    )
+    cash_sym_hydrated = {a["id"]: a for a in database.list_accounts(db_path=tmp_db_path)}[cash_sym_acct["id"]]
+    assert cash_sym_hydrated["last_download_ledger_bal"] == pytest.approx(5000.0)
+    assert cash_sym_hydrated["last_download_positions"] == [{"ticker": "AAPL", "shares": 100.0}]
+
 

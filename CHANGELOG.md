@@ -6,6 +6,14 @@ I record notable user-facing changes for each public Ebenezer Money release in t
 
 ---
 
+## v0.13.3 — Incremental SimpleFIN Watermark Sync, Holdings Reconciliation & Refresh Guidance
+
+* **Incremental `start-date` Watermark Lookback & Protocol v1/v2 Upstream Notices (`ebenezer/simplefin_sync.py`)**: I added automatic SimpleFIN `start-date` resolution (`SIMPLEFIN_MAX_LOOKBACK_DAYS = 43` on account preview and initial pulls to stay cleanly inside SimpleFIN Bridge's recommended 45-day window across all time zones, stepping forward to `last_download_end - 14` days of settlement overlap or `last_reconciled_date` on post-migration accounts while preserving explicit `start_date` overrides), added Protocol v2 `connections` institution-name mapping, and surfaced credential-scrubbed `warnings` from upstream `errors` and `errlist` notices across `preview-simplefin` and `import-simplefin`.
+* **Holdings-Aware Statement Cash & Position Watermarks (`ebenezer/simplefin_sync.py`)**: When a SimpleFIN account includes `holdings`, I separate implied statement cash (`balance - Σ holdings.market_value`) for `last_download_ledger_bal` and record share quantities into `last_download_positions` on investment accounts for 1-click Reconcile while leaving bank, card, loan, and cash-only feeds unchanged.
+* **Connection Status & Top-Bar Refresh Guidance (`ebenezer/templates/index.html`, `ebenezer/static/js/{eb_core,tab_settings}.js`, `ebenezer/static/js/accounts/import_dialogs.js`, [`docs/DEPLOYMENT_OPERATIONS.md`](docs/DEPLOYMENT_OPERATIONS.md))**: I added live connection-state readouts (`Not connected`, `Token saved`, and `Connected (N mapped accounts)`) in **Settings** and the top-bar **Data status** popover, surfaced SimpleFIN sync counts and upstream notices in refresh and pull toasts, and documented the one-time Setup Token and incremental daily/manual refresh workflow.
+
+---
+
 ## v0.13.2 — Explicit `--fred-api-key` Guide Chart Downloads & Inline MCP Tool Annotation Literals
 
 * **Explicit FRED API Key Configuration & `httpx` Log Credential Redaction (`ebenezer/finance/historical_data.py`, `ebenezer/logging_setup.py`, `ebenezer/simplefin_sync.py`, `scripts/guides/_chart_helpers.py`)**: I removed the unauthenticated `fredgraph.csv` scrape endpoint and implicit `FRED_API_KEY` environment-variable lookup from `load_fred_public_data()`, routing online FRED observations downloads strictly through `https://api.stlouisfed.org/fred/series/observations` via an explicit `set_fred_api_key()` / `fred_api_key=` parameter and shared `--fred-api-key` CLI flag across `scripts/guides/*/generate_charts.py` (with `httpx.URL` log-argument credential redaction across `httpx` and `httpcore` loggers plus HTTP/non-JSON error redaction, while runtime app Treasury yields remain zero-key via Yahoo Finance `^IRX` and bundled pre-2000 `TB3MS`).

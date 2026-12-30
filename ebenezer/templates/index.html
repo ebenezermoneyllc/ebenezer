@@ -984,21 +984,23 @@
             <input type="checkbox" id="prof-enable-simplefin">
             <span>
               <strong>SimpleFIN Bank Sync</strong>
-              <span class="field-hint" style="display:block;">Allows optional read-only activity pulls from SimpleFIN Bridge when you enter a token.</span>
+              <span class="field-hint" style="display:block;">Connect read-only bank feeds from SimpleFIN Bridge without sharing bank passwords. Paste your one-time setup token once to map accounts; after that, pressing Refresh in the top bar (or running your daily schedule) pulls new activity since each account's last download automatically.</span>
             </span>
           </label>
           <div class="simplefin-source-actions">
             <button type="button" class="btn btn-sm" id="btn-settings-simplefin">Configure SimpleFIN bank sync…</button>
             <p id="settings-simplefin-disabled-hint" class="field-hint disabled-control-hint" hidden>Turn on SimpleFIN Bank Sync above to connect or pull accounts.</p>
+            <p id="settings-simplefin-status-hint" class="field-hint" style="margin:0.35rem 0 0;" hidden></p>
           </div>
         </div>
         <div class="form-grid form-grid-wide-selects" style="margin-top:0.75rem;">
           <div class="form-field">
             <label for="market-poll-select">Refresh prices</label>
-            <select id="market-poll-select" name="market_poll_interval">
+            <select id="market-poll-select" name="market_poll_interval" aria-describedby="market-poll-hint">
               <option value="Daily">Automatic daily after market close</option>
               <option value="Manual">Only when I press Refresh</option>
             </select>
+            <span class="field-hint" id="market-poll-hint">Updates settled daily closing prices (and syncs mapped SimpleFIN accounts when connected).</span>
           </div>
           <div class="form-field">
             <label for="projection-poll-select">Recalculate projections</label>
@@ -2476,9 +2478,9 @@
     </div>
     <form class="inline-simplefin-form">
       <div class="dialog-error-banner" data-dialog-error role="alert" hidden></div>
-      <p class="field-hint">SimpleFIN Bridge is an optional read-only bank feed service. Paste your SimpleFIN setup token or access link below to preview discovered accounts, map each one to a Ebenezer Money account, or pull recent activity without sharing bank passwords.</p>
+      <p class="field-hint">SimpleFIN Bridge is an optional read-only bank feed service. Paste your one-time setup token below and click Preview accounts to map each feed to an Ebenezer Money account. Initial pulls load about 6 weeks of recent activity; once mapped, your daily schedule and the top-bar Refresh button pull new entries since your last download automatically.</p>
       <div id="simplefin-saved-banner" class="sample-basis-badge simplefin-saved-banner" hidden>
-        <span>Saved SimpleFIN connection active for this data file — preview or pull entries anytime without re-entering a token.</span>
+        <span>Saved SimpleFIN connection active for this data file — mapped accounts sync automatically on daily updates and whenever you press Refresh in the top bar.</span>
         <button type="button" class="btn btn-sm" id="btn-simplefin-disconnect">Disconnect saved link</button>
       </div>
       <div class="form-grid" style="margin-top:0.5rem;">

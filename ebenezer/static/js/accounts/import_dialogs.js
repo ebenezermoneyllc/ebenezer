@@ -1128,13 +1128,18 @@
     banner.hidden = !hasCreds;
   }
 
-  function renderSimplefinPreviewAccounts(discoveredAccounts) {
+  function renderSimplefinPreviewAccounts(discoveredAccounts, warnings = []) {
     const prevWrap = document.getElementById("simplefin-preview-container");
     const singleWrap = document.getElementById("simplefin-single-account-wrap");
     if (!prevWrap) return;
     const list = Array.isArray(discoveredAccounts) ? discoveredAccounts : [];
+    const warnList = Array.isArray(warnings) ? warnings.filter(Boolean) : [];
+    const warnHtml =
+      warnList.length > 0
+        ? `<div id="simplefin-preview-warnings" class="sample-basis-badge" role="status" style="margin-bottom:0.5rem;"><strong>SimpleFIN notice:</strong> ${warnList.map((w) => escapeHtml(w)).join(" · ")}</div>`
+        : "";
     if (list.length === 0) {
-      prevWrap.innerHTML = `<p class="field-hint">No SimpleFIN accounts were returned by this feed.</p>`;
+      prevWrap.innerHTML = `${warnHtml}<p class="field-hint">No SimpleFIN accounts were returned by this feed.</p>`;
       prevWrap.hidden = false;
       if (singleWrap) singleWrap.hidden = false;
       return;
@@ -1172,6 +1177,7 @@
       .join("");
 
     prevWrap.innerHTML = `
+      ${warnHtml}
       <div tabindex="0" role="region" aria-label="Discovered SimpleFIN accounts" class="table-wrapper">
         <table class="data-table">
           <thead>
@@ -1327,7 +1333,9 @@
               tokInp.value = "";
             }
             syncSimplefinSavedCredentialsBanner();
-            renderSimplefinPreviewAccounts(res?.accounts || []);
+            WC.ui.renderHeader?.();
+            WC.ui.syncExternalSourcesDynamicState?.();
+            renderSimplefinPreviewAccounts(res?.accounts || [], res?.warnings || []);
           });
         } catch (err) {
           if (sfForm) {
@@ -1352,6 +1360,8 @@
             resetSimplefinPreviewUi();
             syncSimplefinSavedCredentialsBanner();
             await WC.api.refreshAccountsOrDeferDashboard({ resetDirtyForms: false });
+            WC.ui.renderHeader?.();
+            WC.ui.syncExternalSourcesDynamicState?.();
             showNotice("Disconnected saved SimpleFIN link.", false);
           });
         } catch (err) {
@@ -1542,14 +1552,23 @@
             S.REGISTER_QUERY_RESULT = null;
             resetSimplefinPreviewUi();
             closeFormDialog(form);
+            if (WC.state.payload?.user_profile && sfRes?.has_simplefin_credentials !== undefined) {
+              WC.state.payload.user_profile.has_simplefin_credentials = Boolean(
+                sfRes.has_simplefin_credentials
+              );
+            }
             await WC.api.refreshAccountsOrDeferDashboard({ skipRegisterFetch: true });
+            WC.ui.renderHeader?.();
+            WC.ui.syncExternalSourcesDynamicState?.();
             if (WC.state.activeTab === "accounts") {
               await A.fetchFilteredRegisterTransactions();
             }
             const sfXferNote = formatMatchedTransfersSuffix(sfRes);
+            const sfWarns = Array.isArray(sfRes?.warnings) ? sfRes.warnings.filter(Boolean) : [];
+            const sfWarnNote = sfWarns.length > 0 ? ` Note: ${sfWarns[0]}` : "";
             showNotice(
-              `Bank pull complete (${sfRes?.imported_count ?? 0} imported)${sfXferNote}.`,
-              false
+              `Bank pull complete (${sfRes?.imported_count ?? 0} imported)${sfXferNote}.${sfWarnNote}`,
+              sfWarns.length > 0
             );
           });
   }

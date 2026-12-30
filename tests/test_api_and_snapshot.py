@@ -382,7 +382,7 @@ def test_profile_age_birth_year_sync_and_new_ticker_seeding(api_client: TestClie
         "/api/transactions",
         json={
             "account_id": taxable_acct["id"],
-            "posted_date": "2026-09-15",
+            "posted_date": (eastern_today() - timedelta(days=15)).isoformat(),
             "payee": "Opening AVUV Shares",
             "amount": 0.0,
             "category": "opening",
@@ -398,7 +398,11 @@ def test_profile_age_birth_year_sync_and_new_ticker_seeding(api_client: TestClie
     # Also verify POST /api/accounts/{id}/reconcile REST endpoint
     r_rec = api_client.post(
         f"/api/accounts/{taxable_acct['id']}/reconcile",
-        json={"as_of_date": "2026-09-30", "target_cash_balance": 1500.0, "use_opening_date": False},
+        json={
+            "as_of_date": eastern_today().isoformat(),
+            "target_cash_balance": 1500.0,
+            "use_opening_date": False,
+        },
     )
     assert r_rec.status_code == 200
     assert r_rec.json()["account"]["cash_balance"] == pytest.approx(1500.0)

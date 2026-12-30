@@ -1,3 +1,3 @@
 """Ebenezer Money — Personal finance, portfolio, CapEx, and 5-stage retirement/tax telemetry."""
 
-__version__ = "0.13.2"
+__version__ = "0.13.3"

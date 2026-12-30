@@ -907,13 +907,24 @@
     const netUnreach = Boolean(res?.network_unreachable || sub.network_unreachable);
     const allFailed = (res?.refreshed === false || sub.refreshed === false) && failedList.length > 0;
     const isWarn = rateLim || netUnreach || allFailed || (checkInitialEodSync && Boolean(STATE?.market_price_freshness?.requires_initial_eod_sync));
+    const sfin =
+      res?.simplefin_result && typeof res.simplefin_result === "object"
+        ? res.simplefin_result
+        : res?.simplefin && typeof res.simplefin === "object"
+          ? res.simplefin
+          : null;
+    const sfinWarns = sfin && Array.isArray(sfin.warnings) ? sfin.warnings.filter(Boolean) : [];
+    const sfinImp = Number(sfin?.imported_count || 0);
+    const sfinSuffix = sfin
+      ? `${sfinImp > 0 ? ` SimpleFIN: ${sfinImp} ${sfinImp === 1 ? "entry" : "entries"} imported.` : " SimpleFIN synced."}${sfinWarns.length > 0 ? ` SimpleFIN notice: ${sfinWarns[0]}` : ""}`
+      : "";
     showNotice(
       rateLim
         ? "Market quote downloads are temporarily paused due to provider rate limits — try again shortly."
         : isWarn
           ? "Closing market prices could not be downloaded right now — check your network connection and try again."
-          : successMessage,
-      isWarn
+          : `${successMessage}${sfinSuffix}`,
+      isWarn || sfinWarns.length > 0
     );
   }
 
@@ -982,7 +993,22 @@
 
     const extFlags = getExternalSourceSettings(STATE);
     const sfStEl = document.getElementById("freshness-simplefin-status");
-    if (sfStEl) sfStEl.textContent = extFlags.simplefinEnabled ? "Enabled" : "Disabled in Settings";
+    if (sfStEl) {
+      if (!extFlags.simplefinEnabled) {
+        sfStEl.textContent = "Disabled in Settings";
+      } else {
+        const hasSfCreds = Boolean(STATE?.user_profile?.has_simplefin_credentials);
+        const sfAccts = STATE?.widgets?.account_registers?.accounts;
+        const sfMapped = Array.isArray(sfAccts)
+          ? sfAccts.filter((a) => a && !a.is_closed && String(a.simplefin_account_id || "").trim()).length
+          : 0;
+        sfStEl.textContent = !hasSfCreds
+          ? "Enabled (not connected)"
+          : sfMapped === 0
+            ? "Token saved (map accounts)"
+            : `Connected (${sfMapped} ${sfMapped === 1 ? "account" : "accounts"})`;
+      }
+    }
 
     const revEl = document.getElementById("freshness-revision");
     if (revEl) revEl.textContent = `Rev #${rev.toLocaleString("en-US")}`;
