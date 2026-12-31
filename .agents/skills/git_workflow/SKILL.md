@@ -49,7 +49,7 @@ Unless the user explicitly requests a specific execution mode, route tasks acros
 | `git status` / `git diff` / `git log` / `git branch` | **PERMITTED** | Auditing working tree state, diff hunks, and commit history. |
 | `git add` / `git commit` | **PERMITTED** | Creating verified local checkpoints when requested or on worktree branches. |
 | `git checkout -b` / `git merge` / `git cherry-pick` / `git worktree` | **PERMITTED** | Managing local feature branches and isolated workspaces. |
-| `git tag` / `gh release` | **RESTRICTED** | Leave routine per-commit `PATCH` bumps untagged; create annotated `vX.Y.Z` tags and GitHub Releases strictly on `MINOR`/`MAJOR` milestones or explicit user request. |
+| `git tag` / `gh release` | **RESTRICTED** | Leave routine app/UI/site per-commit `PATCH` bumps untagged; create annotated `vX.Y.Z` tags and GitHub Releases on `MINOR`/`MAJOR` milestones, on `PATCH` releases that modify `ebenezer/mcp/*` schemas or `server.json` (so GHCR publishes `:<X.Y.Z>` + `:<X.Y>`, `publish-mcp-registry` updates `registry.modelcontextprotocol.io`, and Glama release SemVers match GitHub), or on explicit user request. |
 | `git push` | **RESTRICTED** | Execute ONLY when explicitly requested by the user; when pushing `main` or `vX.Y.Z` tags, verify `.github/workflows/docker-publish.yml` succeeds (`gh run watch --exit-status`) and NEVER run manual single-arch `docker push` to GHCR. |
 | `git reset --hard` / `git clean -fd` / `git rebase` | **RESTRICTED** | Execute ONLY with explicit user confirmation so uncommitted work is never lost. |
 

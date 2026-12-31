@@ -1,4 +1,4 @@
-# Ebenezer Money Local Read-Only MCP Server Specification (`v0.14.0`)
+# Ebenezer Money Local Read-Only MCP Server Specification (`v0.14.1`)
 
 *Functional Source License, Version 1.1, ALv2 Future License (`FSL-1.1-ALv2`) — Copyright © 2026 Ebenezer Money LLC.*
 
@@ -24,7 +24,7 @@ claude mcp add ebenezer-money -- docker exec -i ebenezer python -m ebenezer --mc
 
 # 4. Standalone OCI container command for JSON configs (mounts ebenezer_data:/data without keeping a web server running)
 docker run -i --rm -v ebenezer_data:/data -e EBENEZER_DATA_DIR=/data \
-  ghcr.io/ebenezermoneyllc/ebenezer:0.14.0 python -m ebenezer --mcp --mcp-redact-details
+  ghcr.io/ebenezermoneyllc/ebenezer:0.14.1 python -m ebenezer --mcp --mcp-redact-details
 ```
 
 * `--mcp`: Runs the stdio JSON-RPC 2.0 MCP server instead of the FastAPI web server, bypassing `ebenezer.lock` (`SingleInstanceLock`) and windowless GUI error capture so the desktop browser app and one or more stdio MCP clients run concurrently under SQLite WAL mode.

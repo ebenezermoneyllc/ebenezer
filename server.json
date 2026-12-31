@@ -3,7 +3,7 @@
   "name": "io.github.ebenezermoneyllc/ebenezer",
   "title": "Ebenezer Money — Local Personal Finance, FIRE & US Retirement Tax",
   "description": "Local SQLite register, Roth conversion, Social Security, ACA/IRMAA, SWR & backtest MCP (21 tools).",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "websiteUrl": "https://ebenezermoney.com",
   "repository": {
     "url": "https://github.com/ebenezermoneyllc/ebenezer",
@@ -12,7 +12,7 @@
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/ebenezermoneyllc/ebenezer:0.14.0",
+      "identifier": "ghcr.io/ebenezermoneyllc/ebenezer:0.14.1",
       "runtimeHint": "docker",
       "transport": {
         "type": "stdio"

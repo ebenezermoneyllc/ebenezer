@@ -104,7 +104,7 @@ py -3 -m venv .venv
 
 ### Option C: Docker Compose (Home Server, NAS, Portainer, Linux, macOS, Windows)
 
-Pre-built multi-architecture (`linux/amd64` and `linux/arm64`) images publish to `ghcr.io/ebenezermoneyllc/ebenezer:latest` (plus `:0.14.0` and `:0.14`), so you can start from a cloned repository or paste [`docker-compose.yml`](docker-compose.yml) straight into Portainer, Dockge, Unraid, Synology, or any empty folder (`compose.yaml`) without running `git clone`:
+Pre-built multi-architecture (`linux/amd64` and `linux/arm64`) images publish to `ghcr.io/ebenezermoneyllc/ebenezer:latest` (plus `:0.14.1` and `:0.14`), so you can start from a cloned repository or paste [`docker-compose.yml`](docker-compose.yml) straight into Portainer, Dockge, Unraid, Synology, or any empty folder (`compose.yaml`) without running `git clone`:
 
 ```bash
 # If you have not cloned the repo, download compose.yaml into any empty folder first:
