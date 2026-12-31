@@ -38,13 +38,19 @@ from ebenezer.datafile_manager import (
     get_datafiles_status_readonly,
     import_sqlite_datafile,
     is_demo_datafile_slug,
+    list_bundled_samples,
+    load_bundled_sample_dict,
     resolve_active_db_path,
+    set_datafile_created_via_mcp,
     switch_datafile,
 )
 from ebenezer.db.accounts_and_portfolios import compute_account_ledgers, get_portfolio
 from ebenezer.db.backup_io import export_backup_dict, import_backup_dict
-from ebenezer.db.backup_validators import parse_strict_json_str
-from ebenezer.db.connection import DB_WRITE_LOCK, init_database
+from ebenezer.db.backup_validators import (
+    parse_strict_json_str,
+    unwrap_compressed_backup_envelope,
+)
+from ebenezer.db.connection import DB_WRITE_LOCK, init_database, is_mcp_readonly_mode
 from ebenezer.db.profile_and_quotes import get_user_profile
 from ebenezer.db.transactions import query_transactions
 from ebenezer.finance.decumulation_models import normalize_projection_dollars_mode
@@ -81,7 +87,6 @@ logger = logging.getLogger("ebenezer")
 
 PACKAGE_DIR = get_bundle_package_dir()
 SAMPLES_DIR = PACKAGE_DIR / "data" / "samples"
-_SAMPLE_NAME_RE = re.compile(r"^[a-z0-9_]{1,64}$")
 
 TX_MAX_UPLOAD_BYTES: int = TRANSACTIONS_MAX_UPLOAD_BYTES
 
@@ -293,42 +298,21 @@ def register_exports_and_imports_routes(
     def api_list_samples():
         """Lists bundled sample files (plain `ebenezer_backup_v1` JSON, identical in format to a user export)."""
         samples_dir: Path = _resolve_dep(runtime_ns, "SAMPLES_DIR", SAMPLES_DIR)
-        samples: List[Dict[str, Any]] = []
-        for path in sorted(samples_dir.glob("*.json")):
-            meta = json.loads(path.read_text(encoding="utf-8")).get("meta", {})
-            raw_hl = meta.get("highlights")
-            highlights = (
-                [str(h).strip() for h in raw_hl if str(h).strip()]
-                if isinstance(raw_hl, list)
-                else ([str(raw_hl).strip()] if raw_hl and str(raw_hl).strip() else [])
-            )
-            samples.append(
-                {
-                    "name": path.stem,
-                    "display_name": str(meta.get("display_name") or path.stem),
-                    "title": str(meta.get("title") or meta.get("display_name") or path.stem),
-                    "stage_badge": str(meta.get("stage_badge") or ""),
-                    "household_summary": str(meta.get("household_summary") or ""),
-                    "net_worth_summary": str(meta.get("net_worth_summary") or ""),
-                    "highlights": highlights,
-                    "description": str(meta.get("description") or ""),
-                    "sort_order": int(meta.get("sort_order", 999)),
-                    "reference_date": meta.get("reference_date"),
-                }
-            )
-        samples.sort(key=lambda s: (int(s["sort_order"]), str(s["name"])))
-        return {"samples": samples}
+        return {"samples": list_bundled_samples(samples_dir=samples_dir)}
 
     @app.get("/api/samples/{sample_name}")
     def api_get_sample(sample_name: str):
         """Returns one bundled sample file; load it through `/api/backup/import`."""
-        if not _SAMPLE_NAME_RE.match(sample_name):
-            raise HTTPException(status_code=404, detail="Unknown sample dataset.")
         samples_dir: Path = _resolve_dep(runtime_ns, "SAMPLES_DIR", SAMPLES_DIR)
-        path = samples_dir / f"{sample_name}.json"
-        if not path.is_file():
-            raise HTTPException(status_code=404, detail="Unknown sample dataset.")
-        return JSONResponse(content=json.loads(path.read_text(encoding="utf-8")))
+        try:
+            _, _, sample_dict = load_bundled_sample_dict(
+                sample_name,
+                samples_dir=samples_dir,
+                allow_demo_aliases=False,
+            )
+        except (ValueError, FileNotFoundError) as exc:
+            raise HTTPException(status_code=404, detail="Unknown sample dataset.") from exc
+        return JSONResponse(content=sample_dict)
 
     @app.get("/api/backup/export")
     def api_export_backup():
@@ -444,6 +428,9 @@ def register_exports_and_imports_routes(
                         )
                         else state_payload
                     )
+                    unwrapped = unwrap_compressed_backup_envelope(
+                        unwrapped, max_decompressed_bytes=max_backup_bytes
+                    )
                     return await asyncio.to_thread(preview_backup_fn, unwrapped)
 
             clean_text = (decoded_text or "").lstrip("\ufeff")
@@ -472,6 +459,9 @@ def register_exports_and_imports_routes(
                         and "all_items" not in parsed_json
                     )
                     else parsed_json
+                )
+                unwrapped = unwrap_compressed_backup_envelope(
+                    unwrapped, max_decompressed_bytes=max_backup_bytes
                 )
                 res = await asyncio.to_thread(preview_backup_fn, unwrapped)
             else:
@@ -644,9 +634,13 @@ def register_exports_and_imports_routes(
                     and "tables" not in state_payload
                     and "all_items" not in state_payload
                 ):
-                    raw_dict = state_payload["payload"]
+                    raw_dict = unwrap_compressed_backup_envelope(
+                        state_payload["payload"], max_decompressed_bytes=max_backup_bytes
+                    )
                 else:
-                    raw_dict = state_payload
+                    raw_dict = unwrap_compressed_backup_envelope(
+                        state_payload, max_decompressed_bytes=max_backup_bytes
+                    )
 
             if decoded_text is not None:
                 clean_text = decoded_text.lstrip("\ufeff")
@@ -672,9 +666,13 @@ def register_exports_and_imports_routes(
                         and "tables" not in parsed_json
                         and "all_items" not in parsed_json
                     ):
-                        raw_dict = parsed_json["payload"]
+                        raw_dict = unwrap_compressed_backup_envelope(
+                            parsed_json["payload"], max_decompressed_bytes=max_backup_bytes
+                        )
                     else:
-                        raw_dict = parsed_json
+                        raw_dict = unwrap_compressed_backup_envelope(
+                            parsed_json, max_decompressed_bytes=max_backup_bytes
+                        )
                 else:
                     diag_channel = "quicken_csv"
                     diag_raw_text = clean_text
@@ -740,6 +738,8 @@ def register_exports_and_imports_routes(
                             import_mode=eff_db_mode,
                             preserve_category_rules=eff_preserve_cat_rules,
                         )
+                        if not is_mcp_readonly_mode():
+                            set_datafile_created_via_mcp(target_db, False)
                         seed_market_fn(db_path=target_db)
                         if created_slug:
                             switched_state = switch_df_fn(created_slug)

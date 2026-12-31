@@ -137,7 +137,7 @@ HOST=100.64.0.12 PORT=8080 docker compose up -d
 
 ## 4b. Local Read-Only MCP Server (`--mcp` & `--mcp-redact-details`)
 
-Ebenezer Money ships a built-in stdio JSON-RPC 2.0 MCP server (`15` tools, `31` resources, `7` prompts; see [`docs/MCP_SERVER_SPEC.md`](MCP_SERVER_SPEC.md)) that runs concurrently with the desktop/Docker web server under SQLite WAL mode without acquiring `ebenezer.lock`:
+Ebenezer Money ships a built-in stdio JSON-RPC 2.0 MCP server (`21` tools: `12` read, `7` simulate/sandbox, `2` import assist; `31` resources; `7` prompts; see [`docs/MCP_SERVER_SPEC.md`](MCP_SERVER_SPEC.md)) that runs concurrently with the desktop/Docker web server under SQLite WAL mode without acquiring `ebenezer.lock`:
 
 ```bash
 # 1. Local Python .venv
@@ -148,10 +148,10 @@ docker exec -i ebenezer python -m ebenezer --mcp --mcp-redact-details
 
 # 3. Standalone OCI container mounting the named ebenezer_data volume
 docker run -i --rm -v ebenezer_data:/data -e EBENEZER_DATA_DIR=/data \
-  ghcr.io/ebenezermoneyllc/ebenezer:0.12.0 python -m ebenezer --mcp --mcp-redact-details
+  ghcr.io/ebenezermoneyllc/ebenezer:0.14.0 python -m ebenezer --mcp --mcp-redact-details
 ```
 
-* **SQLite Safety & Privacy**: `--mcp` enforces `PRAGMA query_only=ON` on all existing household `.db` files (permitting writes strictly on newly created scenario clones in `create_scenario_datafile` or empty-dir startup initialization), skips intraday warmup threads, and exposes zero delete tools or `secrets.json` access. Passing `--mcp-redact-details` masks `person_1_name`/`person_2_name`, `capex_items.notes`, `payee_rules`, `gdrive_sync_path`, host `db_path`, `payee`, `memo`, `external_id`, and `4+`-digit account numbers to `"••••"` while preserving `$0.01` numeric parity.
+* **SQLite Provenance Guard (`created_via_mcp`) & Privacy**: `--mcp` checks `system_state.created_via_mcp` via `is_mcp_writable_db_file` read-only URI probing (`PRAGMA query_only=ON` on `my_household.db` and all `created_via_mcp = 0` user files; writes permitted strictly on `created_via_mcp = 1` sandboxes/clones/demos via `update_mcp_datafile`, `create_scenario_datafile`, `load_demo_datafile`, or empty-dir startup initialization, while Web UI `CSV`/`OFX`/`SimpleFIN`/backup/SQLite imports automatically lock datafiles to `created_via_mcp = 0`), skips intraday warmup threads, and exposes zero delete tools or `secrets.json` access. `export_mcp_datafile_backup` exports lossless 3-tier `< 32 KB` backups strictly from `created_via_mcp = 1` datafiles (`ebenezer_backup_v1` or `ebenezer_backup_v1_gzip_b64`). Passing `--mcp-redact-details` masks `person_1_name`/`person_2_name`, `capex_items.notes`, `payee_rules`, `gdrive_sync_path`, host `db_path`, `payee`, `memo`, `external_id`, and `4+`-digit account numbers to `"••••"` while preserving `$0.01` numeric parity (including restore-safe backup normalization).
 * **1-Click Client Config**: From `127.0.0.1`, **Settings → Data Files, Backups & Portability → Connect AI Assistant (Local Read-Only MCP)** renders copyable configs for Claude Desktop, Claude Code CLI, Cursor/Windsurf, and Generic MCP JSON.
 
 ---

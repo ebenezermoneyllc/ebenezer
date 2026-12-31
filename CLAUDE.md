@@ -5,7 +5,7 @@ Ebenezer Money is a local-first Python and SQLite personal finance register, por
 ## Local Read-Only MCP Server
 
 * Launch over `stdio` JSON-RPC 2.0: `.venv/bin/python -m ebenezer --mcp --mcp-redact-details` (or `docker exec -i ebenezer python -m ebenezer --mcp --mcp-redact-details`).
-* Exposes `15` tools, `31` resources, and `7` prompts (`PRAGMA query_only=ON` on existing SQLite files, zero delete tools, zero `secrets.json` access, `< 32 KB` response budget).
+* Exposes `21` tools, `31` resources, and `7` prompts (`PRAGMA query_only=ON` on user `created_via_mcp = 0` SQLite files, writes scoped strictly to `created_via_mcp = 1` sandboxes/clones/demos with automatic read-only lock-down on web imports, zero delete tools, zero `secrets.json` access, `< 32 KB` response budget).
 * `--mcp-redact-details` masks `person_1_name` / `person_2_name`, payees, memos, `capex_items.notes`, `payee_rules`, `gdrive_sync_path`, host `db_path`, `external_id`, and `4+`-digit account numbers to `"••••"` while preserving `$0.01` numeric parity.
 * Full MCP contract: [`docs/MCP_SERVER_SPEC.md`](docs/MCP_SERVER_SPEC.md) · Registry metadata: [`server.json`](server.json).
 

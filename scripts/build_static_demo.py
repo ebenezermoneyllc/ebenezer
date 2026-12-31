@@ -60,6 +60,7 @@ from scripts.static_site_pages import (
     CONTENT_PUBLISHED_DATE,
     DEFAULT_PUBLIC_SITE_ORIGIN,
     GITHUB_REPO_URL,
+    GLAMA_MCP_SERVER_URL,
     OG_IMAGE_HEIGHT,
     OG_IMAGE_WIDTH,
     PRIMARY_SCENARIO_SLUG,
@@ -76,6 +77,7 @@ from scripts.static_site_pages import (
     build_guides_rss_xml,
     build_home_sections_html,
     build_legal_page_sections_html,
+    build_mcp_sections_html,
     build_org_and_author_nodes,
     build_retirement_tax_sections_html,
     build_self_hosted_sections_html,
@@ -1534,6 +1536,7 @@ def build_static_demo(
                         "license": f"{effective_origin}/terms/",
                         "codeRepository": GITHUB_REPO_URL,
                         "downloadUrl": GITHUB_REPO_URL,
+                        "sameAs": [GITHUB_REPO_URL, GLAMA_MCP_SERVER_URL],
                         "softwareHelp": f"{effective_origin}/self-hosted/",
                         "url": f"{effective_origin}/",
                         "image": og_image_object,
@@ -1551,7 +1554,7 @@ def build_static_demo(
                         ),
                         "featureList": [
                             "Local-first, offline-capable SQLite household register with zero cloud accounts",
-                            "Local read-only stdio MCP server (model-context-protocol, mcp-server) with 15 tools, 31 resources, 7 prompts, and privacy redaction",
+                            "Local read-only stdio MCP server (model-context-protocol, mcp-server) with 21 tools, 31 resources, 7 prompts, isolated sandboxes, and privacy redaction",
                             "Self-hosted Docker Compose and Tailscale private-network support",
                             "Read-only CSV/TSV, OFX/QFX, Quicken, Moneydance, and SimpleFIN Bridge imports",
                             "Portfolio tracking and empirical Next-Day Open trend rule backtesting (Buy & Hold, MA, SMA, MMA)",
@@ -2086,6 +2089,64 @@ def build_static_demo(
             )
             _write_text_file(resolved_output / "fair-source" / "index.html", fair_html)
 
+            mcp_desc = (
+                "Local personal finance & US retirement tax MCP server (21 tools, SQLite, zero cloud "
+                "uploads) for Claude, Gemini, Codex, Cursor & Ollama. Try on Glama."
+            )
+            mcp_crumbs = [("Home", "/"), ("MCP Server", "/mcp/")]
+            _, mcp_pub_dt_iso, mcp_mod_dt_iso = _page_dates(
+                "/mcp/",
+                (
+                    REPO_ROOT / "docs" / "MCP_SERVER_SPEC.md",
+                    REPO_ROOT / "server.json",
+                    REPO_ROOT / "scripts" / "static_site_pages.py",
+                ),
+            )
+            mcp_json_ld: Dict[str, Any] = {
+                "@context": "https://schema.org",
+                "@graph": [
+                    *org_author_nodes,
+                    {
+                        "@type": "TechArticle",
+                        "@id": f"{effective_origin}/mcp/#article",
+                        "headline": f"{APP_NAME} — Personal Finance & US Retirement Tax MCP Server",
+                        "description": mcp_desc,
+                        "url": f"{effective_origin}/mcp/",
+                        "mainEntityOfPage": {"@type": "WebPage", "@id": f"{effective_origin}/mcp/"},
+                        "image": og_image_object,
+                        "inLanguage": "en-US",
+                        "isAccessibleForFree": True,
+                        "datePublished": mcp_pub_dt_iso,
+                        "dateModified": mcp_mod_dt_iso,
+                        "about": {"@id": f"{effective_origin}/#software"},
+                        "author": {"@id": f"{effective_origin}/#author"},
+                        "publisher": {"@id": f"{effective_origin}/#organization"},
+                    },
+                    build_breadcrumb_node(effective_origin, mcp_crumbs),
+                ],
+            }
+            mcp_html = render_static_doc_page_html(
+                page_title="Personal Finance & Retirement Tax MCP",
+                page_description=mcp_desc,
+                current_page="mcp",
+                body_sections_html=build_mcp_sections_html(release_metrics),
+                viz_css_vars=viz_css,
+                theme_color=theme_color,
+                csp_meta=csp_meta,
+                site_url=clean_site_url,
+                canonical_path="/mcp/",
+                og_type="article",
+                article_meta={
+                    "author_url": AUTHOR_LINKEDIN_URL,
+                    "section": "Model Context Protocol",
+                    "published_time": mcp_pub_dt_iso,
+                    "modified_time": mcp_mod_dt_iso,
+                },
+                json_ld_payload=mcp_json_ld,
+                breadcrumbs=mcp_crumbs,
+            )
+            _write_text_file(resolved_output / "mcp" / "index.html", mcp_html)
+
             # Emit real 404.html so Cloudflare Pages returns HTTP 404 (not SPA-fallback Soft 404 HTTP 200).
             not_found_html = render_static_doc_page_html(
                 page_title="Page Not Found",
@@ -2116,6 +2177,7 @@ def build_static_demo(
                     "/compare/",
                     "/retirement-tax-planner/",
                     "/architecture/",
+                    "/mcp/",
                     "/fair-source/",
                     "/about/",
                     "/guides/",

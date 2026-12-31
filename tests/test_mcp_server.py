@@ -6,6 +6,7 @@ Oracles for Ebenezer Money's Local Stdio MCP Server (`v0.12.0`).
 from __future__ import annotations
 
 import ast
+import base64
 from contextlib import closing
 from datetime import timedelta
 import hashlib
@@ -21,6 +22,7 @@ import sys
 import threading
 from typing import Any, Dict, List, Mapping, Tuple
 
+from fastapi.testclient import TestClient
 import pytest
 
 from sample_fixtures import load_sample_file
@@ -33,25 +35,42 @@ from ebenezer.config import (
 )
 from ebenezer.database import (
     checkpoint_database_wal,
+    compute_account_ledgers,
     create_account,
     create_capex_item,
     create_transaction,
+    export_backup_dict,
     get_db_connection,
+    get_system_state,
+    import_backup_dict,
     init_database,
+    list_accounts,
+    list_portfolio_sleeves,
+    query_transactions,
 )
 from ebenezer.datafile_manager import (
     create_datafile,
     get_datafiles_status_readonly,
+    import_sqlite_datafile,
     list_datafiles,
+    switch_datafile,
 )
+from ebenezer.db.backup_validators import unwrap_compressed_backup_envelope
 from ebenezer.db.connection import (
     mcp_clone_write_scope,
+    mcp_demo_write_scope,
     mcp_first_boot_scope,
     mcp_readonly_scope,
 )
 from ebenezer.db.profile_and_quotes import update_user_profile
 from ebenezer.finance.date_utils import user_today
 from ebenezer.guides_loader import list_guides
+from ebenezer.ingestion import (
+    import_csv_transactions,
+    import_ofx_transactions,
+    sync_simplefin_transactions,
+)
+from ebenezer.main import app
 from ebenezer.market_data import ensure_market_data_seeded
 from ebenezer.mcp.protocol import SUPPORTED_PROTOCOL_VERSIONS
 from ebenezer.mcp.resources_and_prompts import list_mcp_prompts
@@ -82,6 +101,12 @@ EXPECTED_MCP_TOOLS: Tuple[str, ...] = (
     "validate_import_file",
     "search_financial_guides",
     "get_methodology_and_specs",
+    "get_retirement_and_lifecycle_detail",
+    "get_categories_and_cashflow_breakdown",
+    "analyze_social_security_claiming",
+    "load_demo_datafile",
+    "update_mcp_datafile",
+    "export_mcp_datafile_backup",
 )
 
 EXPECTED_MCP_PROMPTS: Tuple[str, ...] = (
@@ -441,10 +466,10 @@ def test_mcp_subprocess_stdio_framing_protocol_counts_and_errors(
     assert by_id[11]["result"] == {}
     assert by_id[18]["result"] == {}
 
-    # Exact 15 tools + TDQS Tier-A deterministic schema invariants (titles, annotations, 100% param descriptions)
+    # Exact 21 tools + TDQS Tier-A deterministic schema invariants (titles, annotations, 100% param descriptions)
     tools = by_id[12]["result"]["tools"]
     tool_names = [t["name"] for t in tools]
-    assert len(tool_names) == 15
+    assert len(tool_names) == 21
     assert set(tool_names) == set(EXPECTED_MCP_TOOLS)
     for t_def in tools:
         t_name = t_def["name"]
@@ -455,9 +480,14 @@ def test_mcp_subprocess_stdio_framing_protocol_counts_and_errors(
         ann = t_def.get("annotations")
         assert isinstance(ann, dict) and ann.get("title") == t_title, f"Tool {t_name} missing annotations.title"
         assert ann.get("destructiveHint") is False and ann.get("openWorldHint") is False
-        expected_ro = t_name != "create_scenario_datafile"
+        expected_ro = t_name not in (
+            "create_scenario_datafile",
+            "load_demo_datafile",
+            "update_mcp_datafile",
+        )
+        expected_idem = t_name not in ("create_scenario_datafile", "update_mcp_datafile")
         assert ann.get("readOnlyHint") is expected_ro, f"Tool {t_name} readOnlyHint mismatch"
-        assert ann.get("idempotentHint") is expected_ro, f"Tool {t_name} idempotentHint mismatch"
+        assert ann.get("idempotentHint") is expected_idem, f"Tool {t_name} idempotentHint mismatch"
         props = t_def["inputSchema"].get("properties") or {}
         for p_key, p_schema in props.items():
             p_desc = p_schema.get("description")
@@ -1034,6 +1064,26 @@ def test_mcp_redact_details_zero_pii_and_numeric_parity_oracle(
         "Checking 4829,2026-05-01,SECRET_MERCHANT_ALPHA,dining,-45.00\n",
         encoding="utf-8",
     )
+    curr_yr_red = user_today("America/New_York").year
+    update_user_profile(
+        {
+            "person_1_name": "Charlie SecretP3",
+            "filing_status": "single",
+            "has_partner": False,
+            "household_size": 1,
+            "birth_year": curr_yr_red - 68,
+            "retirement_age": 68,
+            "is_retired": True,
+            "plan_end_age": 84,
+            "ss_annual_fra": 36000.0,
+            "ss_claim_age": 69,
+            "retirement_spend_mode": "planned_budget",
+            "planned_retirement_spend": 42000.0,
+        },
+        db_path=seed["second_db"],
+        skip_market_seed=True,
+    )
+    checkpoint_database_wal(seed["second_db"])
 
     tool_calls: List[Tuple[str, Dict[str, Any]]] = [
         ("list_datafiles", {}),
@@ -1048,6 +1098,9 @@ def test_mcp_redact_details_zero_pii_and_numeric_parity_oracle(
         ("run_what_if_scenario", {"profile_updates": {"state": "TX"}, "include_yearly_table": True}),
         ("analyze_portfolios_and_wash_sales", {"portfolio_id": "primary", "include_recent_trades": True}),
         ("validate_import_file", {"file_path": str(quicken_csv), "format_hint": "quicken"}),
+        ("get_retirement_and_lifecycle_detail", {"section": "all", "include_naive_baseline": True}),
+        ("get_categories_and_cashflow_breakdown", {"sankey_period": "last_12m"}),
+        ("analyze_social_security_claiming", {"datafile_slug": seed["second_slug"], "mode": "key_ages"}),
     ]
     reqs = b"".join(
         _frame_ndjson({"jsonrpc": "2.0", "id": idx, "method": "tools/call", "params": {"name": name, "arguments": args}})
@@ -1079,6 +1132,7 @@ def test_mcp_redact_details_zero_pii_and_numeric_parity_oracle(
     forbidden_pii_tokens = (
         "Alice SecretP1",
         "Bob SecretP2",
+        "Charlie SecretP3",
         "SECRET_CAPEX_NOTE_XYZ",
         "SECRET_MERCHANT_ALPHA",
         "SECRET_MEMO_TOKEN_777",
@@ -1172,6 +1226,13 @@ def test_mcp_redact_details_zero_pii_and_numeric_parity_oracle(
     assert red[6]["opening_balance_diff"] == pytest.approx(unred[6]["opening_balance_diff"], abs=0.01)
     assert red[6]["ending_balance_diff"] == pytest.approx(unred[6]["ending_balance_diff"], abs=0.01)
     assert red[10]["delta"]["lifetime_tax_optimal"] == pytest.approx(unred[10]["delta"]["lifetime_tax_optimal"], abs=0.01)
+    assert red[13]["summary"]["terminal_wealth_optimal"] == pytest.approx(
+        unred[13]["summary"]["terminal_wealth_optimal"], abs=0.01
+    )
+    assert red[14]["sankey"]["hub_total"] == pytest.approx(unred[14]["sankey"]["hub_total"], abs=0.01)
+    assert red[15]["best_cell_real"]["real"]["objective_value"] == pytest.approx(
+        unred[15]["best_cell_real"]["real"]["objective_value"], abs=0.01
+    )
 
 
 def test_mcp_32kb_serialized_response_budget_under_large_payloads(
@@ -1390,8 +1451,8 @@ def test_mcp_tool_annotations_are_inline_ast_dict_literals() -> None:
     assert helper_defs == [], "Unused build_mcp_tool_annotations helper must not remain in schemas.py"
 
     schema_specs = (
-        ("tools_read.py", "READ_TOOL_SCHEMAS", 10),
-        ("tools_simulate_and_clone.py", "SIMULATE_TOOL_SCHEMAS", 3),
+        ("tools_read.py", "READ_TOOL_SCHEMAS", 12),
+        ("tools_simulate_and_clone.py", "SIMULATE_TOOL_SCHEMAS", 7),
         ("tools_import_assist.py", "IMPORT_TOOL_SCHEMAS", 2),
     )
     required_bool_hints = ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
@@ -1456,11 +1517,892 @@ def test_mcp_tool_annotations_are_inline_ast_dict_literals() -> None:
                     f"{filename}:{tool_name} annotations[{hint_key!r}] must be an inline bool literal"
                 )
 
-            expected_ro = tool_name != "create_scenario_datafile"
+            expected_ro = tool_name not in (
+                "create_scenario_datafile",
+                "load_demo_datafile",
+                "update_mcp_datafile",
+            )
+            expected_idem = tool_name not in ("create_scenario_datafile", "update_mcp_datafile")
             assert ann_map["readOnlyHint"].value is expected_ro
-            assert ann_map["idempotentHint"].value is expected_ro
+            assert ann_map["idempotentHint"].value is expected_idem
             assert ann_map["destructiveHint"].value is False
             assert ann_map["openWorldHint"].value is False
 
-    assert len(discovered_tools) == 15
+    assert len(discovered_tools) == 21
     assert set(discovered_tools) == set(EXPECTED_MCP_TOOLS)
+
+
+def test_mcp_demo_write_scope_isolation_and_user_db_protection(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Verifies `mcp_demo_write_scope` strictly rejects `my_household.db`, user datafiles,
+    symlinks, non-`.db` files, and paths outside `<data_dir>/files/`, while keeping
+    `my_household.db` under `PRAGMA query_only=ON` even while `demo_household.db` is writable.
+    """
+    seed = _seed_multi_datafile_sandbox(tmp_path, monkeypatch)
+    data_dir: Path = seed["data_dir"]
+    files_dir = data_dir / "files"
+    primary_db: Path = seed["primary_db"]
+    second_db: Path = seed["second_db"]
+
+    outside_demo = tmp_path / "demo_household.db"
+    txt_demo = files_dir / "demo_household.txt"
+    sym_demo = files_dir / "demo_symlink.db"
+    sym_demo.symlink_to(primary_db)
+    imported_demo_like = files_dir / "imported_demo_household.db"
+    valid_demo = files_dir / "demo_household.db"
+
+    with mcp_readonly_scope(True):
+        for forbidden_target in (
+            primary_db,
+            second_db,
+            outside_demo,
+            txt_demo,
+            sym_demo,
+            imported_demo_like,
+        ):
+            with pytest.raises(PermissionError):
+                with mcp_demo_write_scope(forbidden_target):
+                    pass
+
+        with mcp_demo_write_scope(valid_demo):
+            init_database(db_path=valid_demo)
+            # Even while valid_demo is inside mcp_demo_write_scope, primary_db MUST stay read-only!
+            with pytest.raises(PermissionError):
+                with get_db_connection(db_path=primary_db, write=True):
+                    pass
+            with get_db_connection(db_path=primary_db, write=False) as ro_conn:
+                assert int(ro_conn.execute("PRAGMA query_only;").fetchone()[0]) == 1
+                with pytest.raises(sqlite3.OperationalError):
+                    ro_conn.execute("UPDATE user_profile SET state = 'AK' WHERE id = 1")
+
+        # Once mcp_demo_write_scope exits, valid_demo immediately reverts to PRAGMA query_only=ON
+        with pytest.raises(PermissionError):
+            with get_db_connection(db_path=valid_demo, write=True):
+                pass
+        with get_db_connection(db_path=valid_demo, write=False) as demo_ro_conn:
+            assert int(demo_ro_conn.execute("PRAGMA query_only;").fetchone()[0]) == 1
+
+
+def test_mcp_cold_boot_bundled_demos_lifecycle_cashflow_ss_sweep_and_demo_eod_seeding(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    End-to-end subprocess stdio verification of the cold-boot empty `/data` flow (Glama / Docker):
+      1. `list_datafiles` lists `my_household` plus all 6 `bundled_demos` (`is_loaded_on_disk=False`).
+      2. `get_household_summary()` on blank `my_household` reports `is_empty_starter_datafile=True`,
+         `available_demo_datafiles` (6 entries), and `empty_datafile_hint`.
+      3. Lazy `datafile_slug='demo_household'` and `load_demo_datafile` materialize isolated
+         `demo_*.db` files with EOD quotes while keeping `active_slug == 'my_household'` and
+         `my_household.db` at 0 accounts / $0.00 net worth.
+      4. `get_retirement_and_lifecycle_detail` covers all sections, real vs. nominal dollars,
+         `[start_age, end_age]` filtering, `include_naive_baseline=True`, and Inherited IRA schedules.
+      5. `get_categories_and_cashflow_breakdown` verifies conserved Sankey flows across periods,
+         `category_rules` (`tax_group`, `annual_max_dollars`), `net_worth_history`, and debt payoff.
+      6. `analyze_social_security_claiming` evaluates `saved_only`, `key_ages`, and `full_grid`
+         with `writes_performed == 0` and byte-identical SQLite invariance.
+      7. `analyze_portfolios_and_wash_sales` and `run_what_if_scenario` seed missing hypothetical
+         tickers (`QQQ`, `GLD`) on `demo_*` datafiles while leaving user datafiles strictly read-only.
+    """
+    cold_dir = tmp_path / "glama_cold_data"
+    cold_dir.mkdir(parents=True, exist_ok=True)
+    env = _build_mcp_subprocess_env(cold_dir, multi_file=True)
+
+    phase1_calls: List[Tuple[int, str, Dict[str, Any]]] = [
+        (1, "list_datafiles", {}),
+        (2, "get_household_summary", {}),
+        (3, "get_household_summary", {"datafile_slug": "demo_household", "include_projections": True}),
+        (4, "load_demo_datafile", {"sample_name": "rmd_and_inherited_ira", "switch_active": False}),
+        (5, "load_demo_datafile", {"sample_name": "starter_debt_paydown", "switch_active": False}),
+        (6, "load_demo_datafile", {"sample_name": "medicare_conversion_window", "switch_active": False}),
+        (7, "load_demo_datafile", {"sample_name": "unknown_sample_xyz"}),
+        (8, "list_datafiles", {}),
+        (9, "get_household_summary", {}),  # active must STILL be untouched blank my_household!
+        (
+            10,
+            "get_retirement_and_lifecycle_detail",
+            {"datafile_slug": "demo_rmd_and_inherited_ira", "section": "all", "dollars_mode": "real"},
+        ),
+        (
+            11,
+            "get_retirement_and_lifecycle_detail",
+            {
+                "datafile_slug": "demo_rmd_and_inherited_ira",
+                "section": "trajectory",
+                "dollars_mode": "nominal",
+                "include_naive_baseline": True,
+                "start_age": 74,
+                "end_age": 80,
+            },
+        ),
+        (
+            12,
+            "get_retirement_and_lifecycle_detail",
+            {"datafile_slug": "demo_starter_debt_paydown", "section": "all"},
+        ),
+        (
+            13,
+            "get_retirement_and_lifecycle_detail",
+            {"datafile_slug": "demo_household", "section": "cones_and_sorr", "include_naive_baseline": True},
+        ),
+        (
+            14,
+            "get_categories_and_cashflow_breakdown",
+            {"datafile_slug": "demo_starter_debt_paydown", "sankey_period": "last_12m"},
+        ),
+        (
+            15,
+            "get_categories_and_cashflow_breakdown",
+            {"datafile_slug": "demo_household", "sankey_period": "last_quarter", "include_net_worth_history": False},
+        ),
+        (
+            16,
+            "get_categories_and_cashflow_breakdown",
+            {"datafile_slug": "demo_household", "sankey_period": "last_month", "include_saved_strategies": False},
+        ),
+        (
+            17,
+            "get_retirement_and_lifecycle_detail",
+            {"datafile_slug": "demo_starter_debt_paydown", "section": "trajectory"},
+        ),
+    ]
+    reqs1 = b"".join(
+        _frame_ndjson({"jsonrpc": "2.0", "id": cid, "method": "tools/call", "params": {"name": nm, "arguments": ag}})
+        for cid, nm, ag in phase1_calls
+    )
+    reps1, _, _ = _run_mcp_subprocess(reqs1, env=env, redact_details=True)
+    by_id1 = {r["id"]: _parse_tool_json(r) for r in reps1}
+
+    # 1 & 2. Cold-boot discovery on empty starter
+    d1, e1 = by_id1[1]
+    assert not e1 and d1["active_slug"] == "my_household" and d1["count"] == 1
+    assert d1["bundled_demos_count"] == 6
+    assert all(b["is_loaded_on_disk"] is False for b in d1["bundled_demos"])
+
+    d2, e2 = by_id1[2]
+    assert not e2 and d2["is_empty_starter_datafile"] is True
+    assert d2["accounts_count"] == 0 and len(d2["available_demo_datafiles"]) == 6
+    assert "demo_household" in d2["empty_datafile_hint"]
+
+    # 3..9. Lazy demo_household + explicit load_demo_datafile keep my_household active & untouched
+    d3, e3 = by_id1[3]
+    assert not e3 and d3["datafile_slug"] == "demo_household" and d3["is_empty_starter_datafile"] is False
+    assert d3["accounts_count"] >= 6 and float(d3["buckets"]["total_net_worth"]) > 1_000_000.0
+    assert d3["market_price_freshness"]["requires_initial_eod_sync"] is False
+
+    for ok_load_id, expected_slug in (
+        (4, "demo_rmd_and_inherited_ira"),
+        (5, "demo_starter_debt_paydown"),
+        (6, "demo_medicare_conversion_window"),
+    ):
+        dl, el = by_id1[ok_load_id]
+        assert not el and dl["datafile_slug"] == expected_slug
+        assert dl["active_slug"] == "my_household" and dl["user_datafile_mutated"] is False
+    assert by_id1[7][1] is True and "sample_name" in by_id1[7][0]["error"]
+
+    d8, e8 = by_id1[8]
+    assert not e8 and d8["active_slug"] == "my_household" and d8["count"] == 5
+    loaded_map = {b["datafile_slug"]: b["is_loaded_on_disk"] for b in d8["bundled_demos"]}
+    assert loaded_map["demo_household"] is True
+    assert loaded_map["demo_rmd_and_inherited_ira"] is True
+    assert loaded_map["demo_early_retiree_aca_bridge"] is False
+
+    d9, e9 = by_id1[9]
+    assert not e9 and d9["datafile_slug"] == "my_household" and d9["accounts_count"] == 0
+
+    # 10..13. get_retirement_and_lifecycle_detail
+    d10, e10 = by_id1[10]
+    assert not e10 and not d10.get("truncated")
+    assert d10["active_stage"] == 5
+    assert len(d10["beneficiary_account_schedules"]) == 1
+    assert d10["ytd_tax_action_tracker"]["visible"] is True
+    assert len(d10["trajectory"]) == d10["trajectory_total_years"]
+    assert len(d10["sorr_scenarios"]["scenarios"]) >= 2
+
+    d11, e11 = by_id1[11]
+    assert not e11 and d11["dollars_mode"] == "nominal"
+    ages_11 = [int(r["age"]) for r in d11["trajectory"]]
+    assert ages_11 and min(ages_11) >= 74 and max(ages_11) <= 80
+    assert len(d11["naive_trajectory"]) == len(d11["trajectory"])
+    real_age80 = next(r for r in d10["trajectory"] if int(r["age"]) == 80)
+    nom_age80 = next(r for r in d11["trajectory"] if int(r["age"]) == 80)
+    assert float(nom_age80["target_spend"]) > float(real_age80["target_spend"])
+
+    d12, e12 = by_id1[12]
+    assert not e12 and not d12.get("truncated")
+    assert d12["accumulation_calculators"]["swr_readiness_matrix"] is not None
+    assert d12["accumulation_calculators"]["time_to_fi"] is not None
+    assert d12["trajectory_sampled_for_all_section"] is True
+    assert d12["trajectory_total_years"] > len(d12["trajectory"])
+
+    d17, e17 = by_id1[17]
+    assert not e17 and not d17.get("truncated")
+    assert d17["trajectory_sampled_for_all_section"] is False
+    assert len(d17["trajectory"]) == d12["trajectory_total_years"]
+
+    d13, e13 = by_id1[13]
+    assert not e13
+    assert "naive_retirement_wealth_cone" in d13
+    assert "p50" in d13["sorr_scenarios"]["scenarios"][0]
+
+    # 14..16. get_categories_and_cashflow_breakdown (Sankey conservation, caps, debt payoff)
+    d14, e14 = by_id1[14]
+    assert not e14 and d14["category_rules_count"] >= 25
+    assert any(r["tax_group"] == "form_8606_nondeductible_ira" for r in d14["category_rules"])
+    dining_sum = next(c for c in d14["category_summary"] if c["category_key"] == "dining")
+    assert dining_sum["is_over_max"] is True
+    assert d14["liability_summary"]["has_liabilities"] is True
+    sk14 = d14["sankey"]
+    assert round(sum(float(s["amount"]) for s in sk14["sources"]), 2) == pytest.approx(
+        float(sk14["hub_total"]), abs=0.02
+    )
+    assert round(sum(float(d["amount"]) for d in sk14["destinations"]), 2) == pytest.approx(
+        float(sk14["hub_total"]), abs=0.02
+    )
+    assert d14["net_worth_history_count"] >= 2
+
+    d15, e15 = by_id1[15]
+    assert not e15 and "net_worth_history" not in d15 and d15["sankey"]["period_key"] == "last_quarter"
+    d16, e16 = by_id1[16]
+    assert not e16 and "saved_strategies" not in d16 and d16["sankey"]["period_key"] == "last_month"
+
+    # Phase 2: On-demand EOD seeding on demo_household for unseeded ticker ('QQQ') + zero-write SS claiming sweep
+    demo_hh_db = cold_dir / "files" / "demo_household.db"
+    monkeypatch.setenv("EBENEZER_DATA_DIR", str(cold_dir))
+    with get_db_connection(db_path=demo_hh_db, write=True) as wconn:
+        wconn.execute("DELETE FROM market_prices WHERE UPPER(TRIM(ticker)) = 'QQQ'")
+        wconn.execute("DELETE FROM market_ticker_backfill_status WHERE UPPER(TRIM(ticker)) = 'QQQ'")
+    checkpoint_database_wal(demo_hh_db)
+    with get_db_connection(db_path=demo_hh_db, write=False) as rconn:
+        assert int(rconn.execute("SELECT COUNT(*) FROM market_prices WHERE ticker = 'QQQ'").fetchone()[0]) == 0
+
+    med_db = cold_dir / "files" / "demo_medicare_conversion_window.db"
+    checkpoint_database_wal(med_db)
+    med_sha_before = hashlib.sha256(med_db.read_bytes()).hexdigest()
+
+    phase2_calls: List[Tuple[int, str, Dict[str, Any]]] = [
+        (
+            20,
+            "analyze_portfolios_and_wash_sales",
+            {
+                "datafile_slug": "demo_household",
+                "portfolio_id": "primary",
+                "hypothetical_sleeves": [
+                    {"ticker": "QQQ", "target_weight_pct": 60.0, "trend_rule": "sma", "defensive_ticker": "SHV"},
+                    {"ticker": "BND", "target_weight_pct": 40.0, "trend_rule": "none", "defensive_ticker": "CASH"},
+                ],
+            },
+        ),
+        (
+            21,
+            "analyze_social_security_claiming",
+            {"datafile_slug": "demo_medicare_conversion_window", "mode": "saved_only"},
+        ),
+        (
+            22,
+            "analyze_social_security_claiming",
+            {
+                "datafile_slug": "demo_medicare_conversion_window",
+                "mode": "key_ages",
+                "optimization_goal": "heirs",
+            },
+        ),
+        (
+            23,
+            "analyze_social_security_claiming",
+            {"datafile_slug": "my_household", "mode": "key_ages"},  # $0 SS / 0-EOD starter -> isError=True
+        ),
+    ]
+    reqs2 = b"".join(
+        _frame_ndjson({"jsonrpc": "2.0", "id": cid, "method": "tools/call", "params": {"name": nm, "arguments": ag}})
+        for cid, nm, ag in phase2_calls
+    )
+    reps2, _, _ = _run_mcp_subprocess(reqs2, env=env, redact_details=True, timeout_s=240.0)
+    by_id2 = {r["id"]: _parse_tool_json(r) for r in reps2}
+
+    d20, e20 = by_id2[20]
+    assert not e20, f"Expected demo hypothetical_sleeves QQQ auto-seed to succeed: {d20}"
+    assert d20["used_hypothetical_sleeves"] is True
+    with get_db_connection(db_path=demo_hh_db, write=False) as rconn:
+        assert int(rconn.execute("SELECT COUNT(*) FROM market_prices WHERE ticker = 'QQQ'").fetchone()[0]) >= 30
+
+    d21, e21 = by_id2[21]
+    assert not e21 and d21["mode"] == "saved_only" and d21["writes_performed"] == 0
+    assert set(d21["by_goal"].keys()) == {"heirs", "self", "roth_bequest"}
+
+    d22, e22 = by_id2[22]
+    assert not e22 and d22["mode"] == "key_ages" and d22["writes_performed"] == 0
+    assert 1 <= d22["completed_count"] <= 13
+    assert len(d22["evaluated_cells"]) == d22["completed_count"]
+    assert d22["best_cell_real"]["real"]["objective_value"] >= d22["anchor_cell"]["real"]["objective_value"]
+
+    # Zero bytes mutated on demo_medicare_conversion_window.db across saved_only + key_ages sweeps!
+    assert hashlib.sha256(med_db.read_bytes()).hexdigest() == med_sha_before
+    assert not Path(f"{med_db}-wal").exists() or Path(f"{med_db}-wal").stat().st_size == 0
+
+    # Unconfigured $0-SS starter file returns clean tool error (not JSON-RPC -32603 crash)
+    d23, e23 = by_id2[23]
+    assert e23 is True and "error" in d23
+
+
+def _assert_backup_restore_parity(
+    src_db: Path,
+    backup_doc: Dict[str, Any],
+    restore_db: Path,
+) -> None:
+    init_database(db_path=restore_db)
+    import_backup_dict(backup_doc, db_path=restore_db, import_mode="replace")
+    src_ledger = compute_account_ledgers(db_path=src_db, skip_market_seed=True)
+    dst_ledger = compute_account_ledgers(db_path=restore_db, skip_market_seed=True)
+    src_total = sum(float(a["total_balance"]) for a in src_ledger["accounts"])
+    dst_total = sum(float(a["total_balance"]) for a in dst_ledger["accounts"])
+    assert dst_total == pytest.approx(src_total, abs=0.01)
+    assert len(dst_ledger["accounts"]) == len(src_ledger["accounts"])
+    src_tx_cnt = query_transactions(limit=1, db_path=src_db)["total_count"]
+    dst_tx_cnt = query_transactions(limit=1, db_path=restore_db)["total_count"]
+    assert dst_tx_cnt == src_tx_cnt
+
+
+def test_mcp_multiturn_update_mcp_datafile_and_three_tier_backup_export(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    End-to-end multi-turn `update_mcp_datafile` + 3-tier `export_mcp_datafile_backup` verification:
+      1. Cold-boot `update_mcp_datafile` creates `"mcp_sandbox"` (`mcp_writable: True`) without
+         touching `my_household.db` (`0` bytes/accounts mutated).
+      2. Turn 1 sets `profile_updates` + `accounts` (`market_value` on VTI and `shares` on BND)
+         and verifies `classic_60_40` fallback sleeves.
+      3. Turn 2 replaces existing account cash balance without doubling, updates `positions`
+         (superseding dropped BND), adds duplicate same-day + mixed `tx_type` rows, `capex_items`,
+         and custom `portfolio_sleeves`.
+      4. `export_mcp_datafile_backup` covers Tier-1 (plain JSON), Tier-2 (single-frame `gzip_b64`
+         on `demo_household` clone), and Tier-3 (`part_index` multi-part reassembly) in both
+         unredacted and `--mcp-redact-details` modes, verifying `"Redacted Payee"`, `4+`-digit
+         masking, empty `payee_rules`, zero `UNIQUE` fingerprint collisions, and `$0.01` restore parity.
+    """
+    cold_dir = tmp_path / "multiturn_cold"
+    cold_dir.mkdir(parents=True, exist_ok=True)
+    env = _build_mcp_subprocess_env(cold_dir, multi_file=True)
+    monkeypatch.setenv("EBENEZER_DATA_DIR", str(cold_dir))
+    monkeypatch.setenv("EBENEZER_MULTI_FILE_ENABLED", "1")
+    monkeypatch.setenv("EBENEZER_OFFLINE_MARKET_DATA", "1")
+    monkeypatch.setenv("EBENEZER_OFFLINE_EOD_PATH", str(OFFLINE_EOD_FIXTURE_PATH))
+
+    today_iso = user_today("America/New_York").isoformat()
+
+    # Turn 1 on cold boot: omits datafile_slug/new_name -> creates mcp_sandbox cleanly without touching my_household
+    turn1_calls: List[Tuple[int, str, Dict[str, Any]]] = [
+        (
+            1,
+            "update_mcp_datafile",
+            {
+                "profile_updates": {
+                    "state": "CO",
+                    "retirement_age": 60,
+                    "planned_retirement_spend": 75000.0,
+                    "retirement_spend_mode": "planned_budget",
+                },
+                "accounts": [
+                    {
+                        "name": "Checking 123456",
+                        "account_type": "checking",
+                        "owner": "person_1",
+                        "institution": "Bank 9988",
+                        "cash_balance": 25000.0,
+                    },
+                    {
+                        "name": "Taxable 778899",
+                        "account_type": "taxable",
+                        "owner": "joint",
+                        "cash_balance": 5000.0,
+                        "positions": [
+                            {"ticker": "VTI", "market_value": 100000.0, "cost_basis": 70000.0},
+                            {"ticker": "BND", "shares": 500.0, "cost_basis": 35000.0},
+                        ],
+                    },
+                ],
+            },
+        ),
+        (2, "list_datafiles", {}),
+        (3, "get_household_summary", {}),  # active must still be empty my_household
+        (4, "list_accounts", {"datafile_slug": "mcp_sandbox"}),
+    ]
+    r1, _, _ = _run_mcp_subprocess(
+        b"".join(_frame_ndjson({"jsonrpc": "2.0", "id": cid, "method": "tools/call", "params": {"name": nm, "arguments": ag}}) for cid, nm, ag in turn1_calls),
+        env=env,
+        redact_details=False,
+    )
+    b1 = {r["id"]: _parse_tool_json(r) for r in r1}
+
+    u1, u1_err = b1[1]
+    assert not u1_err, f"Turn 1 update_mcp_datafile failed: {u1}"
+    assert u1["datafile_slug"] == "mcp_sandbox"
+    assert u1["mcp_writable"] is True
+    assert u1["non_mcp_datafile_mutated"] is False
+    assert u1["accounts_upserted"] == 2
+    assert u1["portfolio_sleeves_count"] == 2  # classic_60_40 fallback
+
+    df1, _ = b1[2]
+    assert df1["active_slug"] == "my_household"
+    by_slug1 = {f["slug"]: f for f in df1["datafiles"]}
+    assert by_slug1["my_household"]["mcp_writable"] is False
+    assert by_slug1["mcp_sandbox"]["mcp_writable"] is True
+    assert b1[3][0]["is_empty_starter_datafile"] is True
+    assert b1[3][0]["accounts_count"] == 0
+
+    sandbox_db = cold_dir / "files" / "mcp_sandbox.db"
+    update_user_profile(
+        {"person_1_name": "Jordan Secret 4455"},
+        db_path=sandbox_db,
+        skip_market_seed=True,
+    )
+    sleeves_t1 = list_portfolio_sleeves(db_path=sandbox_db)
+    assert [(s["ticker"], float(s["target_weight_pct"])) for s in sleeves_t1] == [("SPY", 60.0), ("AGG", 40.0)]
+
+    # Turn 2: update Checking balance (replace without doubling), supersede BND -> add SPY,
+    # add duplicate same-day cash rows + mixed tx_type cash row (stress-testing redacted fingerprint disambiguation),
+    # add CapEx item and custom portfolio_sleeves.
+    turn2_calls: List[Tuple[int, str, Dict[str, Any]]] = [
+        (
+            10,
+            "update_mcp_datafile",
+            {
+                "datafile_slug": "mcp_sandbox",
+                "accounts": [
+                    {
+                        "name": "Checking 123456",
+                        "cash_balance": 30000.0,
+                    },
+                    {
+                        "name": "Taxable 778899",
+                        "positions": [
+                            {"ticker": "VTI", "market_value": 100000.0, "cost_basis": 70000.0},
+                            {"ticker": "SPY", "shares": 100.0, "cost_basis": 45000.0},
+                        ],
+                    },
+                ],
+                "transactions": [
+                    {
+                        "account_name": "Checking 123456",
+                        "posted_date": today_iso,
+                        "tx_type": "cash_out",
+                        "payee": "Secret Coffee 1234",
+                        "amount": -25.0,
+                        "category": "dining",
+                        "memo": "Morning latte 9999",
+                    },
+                    {
+                        "account_name": "Checking 123456",
+                        "posted_date": today_iso,
+                        "tx_type": "cash_out",
+                        "payee": "Secret Coffee 1234",
+                        "amount": -25.0,
+                        "category": "dining",
+                        "memo": "Afternoon latte 8888",
+                    },
+                    {
+                        "account_name": "Checking 123456",
+                        "posted_date": today_iso,
+                        "tx_type": "cash_in",
+                        "payee": "Refund Coffee 1234",
+                        "amount": 25.0,
+                        "category": "other_inflow",
+                    },
+                ],
+                "capex_items": [
+                    {
+                        "name": "Roof 5566",
+                        "cost": -18000.0,
+                        "start_year": int(today_iso[:4]) + 2,
+                        "notes": "Private CapEx Note",
+                    }
+                ],
+                "portfolio_sleeves": [
+                    {"ticker": "VTI", "target_weight_pct": 70.0, "trend_rule": "none", "defensive_ticker": "CASH"},
+                    {"ticker": "BND", "target_weight_pct": 30.0, "trend_rule": "none", "defensive_ticker": "CASH"},
+                ],
+            },
+        ),
+        (11, "list_accounts", {"datafile_slug": "mcp_sandbox"}),
+        (12, "export_mcp_datafile_backup", {"datafile_slug": "mcp_sandbox"}),
+    ]
+    r2_reqs = b"".join(
+        _frame_ndjson({"jsonrpc": "2.0", "id": cid, "method": "tools/call", "params": {"name": nm, "arguments": ag}})
+        for cid, nm, ag in turn2_calls
+    )
+    r2, _, _ = _run_mcp_subprocess(r2_reqs, env=env, redact_details=False)
+    b2 = {r["id"]: _parse_tool_json(r) for r in r2}
+
+    u2, u2_err = b2[10]
+    assert not u2_err, f"Turn 2 update_mcp_datafile failed: {u2}"
+    assert u2["accounts_upserted"] == 2
+    assert u2["transactions_created"] == 3
+    assert u2["capex_items_created"] == 1
+    assert u2["portfolio_sleeves_count"] == 2
+
+    accts_t2 = {a["name"]: a for a in b2[11][0]["accounts"]}
+    # Balance replaced to 30,000 - 25 - 25 + 25 = 29,975 (not 25,000 + 30,000!)
+    assert accts_t2["Checking 123456"]["cash_balance"] == pytest.approx(29975.0, abs=0.01)
+    # BND superseded, SPY + VTI active
+    tax_syms = {p["ticker"] for p in accts_t2["Taxable 778899"]["positions"]}
+    assert tax_syms == {"VTI", "SPY"}
+
+    # Tier-1 export (unredacted + redacted) and $0.01 restore parity
+    t1_unred, t1_err = b2[12]
+    assert not t1_err and t1_unred["tier"] == 1 and t1_unred["format"] == "ebenezer_backup_v1"
+    assert t1_unred["total_parts"] == 1 and t1_unred["redacted"] is False
+    _assert_backup_restore_parity(sandbox_db, t1_unred["backup"], tmp_path / "restore_t1_unred.db")
+
+    r2_red, _, _ = _run_mcp_subprocess(
+        _frame_ndjson({"jsonrpc": "2.0", "id": 13, "method": "tools/call", "params": {"name": "export_mcp_datafile_backup", "arguments": {"datafile_slug": "mcp_sandbox"}}}),
+        env=env,
+        redact_details=True,
+    )
+    t1_red, t1_red_err = _parse_tool_json(r2_red[0])
+    assert not t1_red_err and t1_red["tier"] == 1 and t1_red["redacted"] is True
+    red_blob = json.dumps(t1_red["backup"])
+    for secret_tok in ("Jordan Secret", "4455", "123456", "9988", "778899", "Secret Coffee", "1234", "9999", "8888", "5566", "Private CapEx Note"):
+        assert secret_tok not in red_blob, f"Redacted Tier-1 backup leaked {secret_tok!r}"
+    assert "Redacted Payee" in red_blob
+    assert t1_red["backup"]["tables"]["payee_rules"] == []
+    _assert_backup_restore_parity(sandbox_db, t1_red["backup"], tmp_path / "restore_t1_red.db")
+
+    # Tier-2 export: materialize demo_household (162+ txs) -> single-frame ebenezer_backup_v1_gzip_b64
+    tier2_reqs = b"".join(
+        [
+            _frame_ndjson({"jsonrpc": "2.0", "id": 20, "method": "tools/call", "params": {"name": "load_demo_datafile", "arguments": {"sample_name": "demo_data", "switch_active": False}}}),
+            _frame_ndjson({"jsonrpc": "2.0", "id": 21, "method": "tools/call", "params": {"name": "export_mcp_datafile_backup", "arguments": {"datafile_slug": "demo_household"}}}),
+        ]
+    )
+    r_t2_red, _, _ = _run_mcp_subprocess(tier2_reqs, env=env, redact_details=True)
+    b_t2 = {r["id"]: _parse_tool_json(r) for r in r_t2_red}
+    assert not b_t2[20][1]
+    t2_env, t2_err = b_t2[21]
+    assert not t2_err, f"Tier-2 export failed: {t2_env}"
+    assert t2_env["tier"] == 2 and t2_env["format"] == "ebenezer_backup_v1_gzip_b64"
+    assert t2_env["total_parts"] == 1 and t2_env["redacted"] is True
+    t2_unwrapped = unwrap_compressed_backup_envelope(t2_env)
+    assert t2_unwrapped["tables"]["payee_rules"] == []
+    _assert_backup_restore_parity(cold_dir / "files" / "demo_household.db", t2_unwrapped, tmp_path / "restore_t2_demo.db")
+
+    # Tier-3 export: create an MCP datafile with 360 high-entropy transactions so gzip_b64 > 22,000 chars
+    entropy_txs = [
+        {
+            "account_name": "Entropy Checking",
+            "posted_date": today_iso,
+            "tx_type": "cash_out",
+            "payee": f"Vendor {hashlib.sha256(f'p-{i}'.encode()).hexdigest()[:24]}",
+            "amount": round(-10.0 - (i * 0.01), 2),
+            "category": "groceries",
+            "memo": hashlib.sha256(f"m-{i}".encode()).hexdigest() + hashlib.sha256(f"n-{i}".encode()).hexdigest(),
+        }
+        for i in range(360)
+    ]
+    t3_setup_reqs = b"".join(
+        [
+            _frame_ndjson(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 30,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "update_mcp_datafile",
+                        "arguments": {
+                            "new_name": "Tier3 Large Household",
+                            "accounts": [{"name": "Entropy Checking", "account_type": "checking", "cash_balance": 50000.0}],
+                            "transactions": entropy_txs,
+                        },
+                    },
+                }
+            ),
+            _frame_ndjson(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 31,
+                    "method": "tools/call",
+                    "params": {"name": "export_mcp_datafile_backup", "arguments": {"datafile_slug": "tier3_large_household", "part_index": 0}},
+                }
+            ),
+        ]
+    )
+    r_t3_p0, _, _ = _run_mcp_subprocess(t3_setup_reqs, env=env, redact_details=False)
+    b_t3_0 = {r["id"]: _parse_tool_json(r) for r in r_t3_p0}
+    assert not b_t3_0[30][1], f"Tier-3 setup failed: {b_t3_0[30][0]}"
+    part0, part0_err = b_t3_0[31]
+    assert not part0_err, f"Tier-3 part 0 failed: {part0}"
+    assert part0["tier"] == 3 and part0["format"] == "ebenezer_backup_v1_gzip_b64_part"
+    total_parts = int(part0["total_parts"])
+    assert total_parts >= 2
+
+    part_chunks = [part0["gzip_b64_chunk"]]
+    if total_parts > 1:
+        rem_reqs = b"".join(
+            _frame_ndjson(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 40 + pidx,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "export_mcp_datafile_backup",
+                        "arguments": {"datafile_slug": "tier3_large_household", "part_index": pidx},
+                    },
+                }
+            )
+            for pidx in range(1, total_parts)
+        )
+        r_t3_rest, _, _ = _run_mcp_subprocess(rem_reqs, env=env, redact_details=False)
+        by_id_rest = {r["id"]: _parse_tool_json(r) for r in r_t3_rest}
+        for pidx in range(1, total_parts):
+            p_doc, p_err = by_id_rest[40 + pidx]
+            assert not p_err and p_doc["part_index"] == pidx
+            assert p_doc["sha256"] == part0["sha256"]
+            part_chunks.append(p_doc["gzip_b64_chunk"])
+
+    full_b64 = "".join(part_chunks)
+    assert len(full_b64) == part0["total_gzip_b64_chars"]
+    gz_raw = base64.b64decode(full_b64, validate=True)
+    assert hashlib.sha256(gz_raw).hexdigest() == part0["sha256"]
+    reassembled_env = {
+        "format": "ebenezer_backup_v1_gzip_b64",
+        "sha256": part0["sha256"],
+        "gzip_b64": full_b64,
+    }
+    t3_unwrapped = unwrap_compressed_backup_envelope(reassembled_env)
+    _assert_backup_restore_parity(
+        cold_dir / "files" / "tier3_large_household.db",
+        t3_unwrapped,
+        tmp_path / "restore_t3.db",
+    )
+
+    # Also verify reset=True wipes sandbox cleanly while keeping created_via_mcp=1
+    r_reset, _, _ = _run_mcp_subprocess(
+        _frame_ndjson(
+            {
+                "jsonrpc": "2.0",
+                "id": 99,
+                "method": "tools/call",
+                "params": {
+                    "name": "update_mcp_datafile",
+                    "arguments": {
+                        "datafile_slug": "mcp_sandbox",
+                        "reset": True,
+                        "accounts": [{"name": "Fresh Checking", "account_type": "checking", "cash_balance": 1200.0}],
+                    },
+                },
+            }
+        ),
+        env=env,
+        redact_details=False,
+    )
+    reset_d, reset_err = _parse_tool_json(r_reset[0])
+    assert not reset_err and reset_d["reset_performed"] is True and reset_d["mcp_writable"] is True
+    assert [a["name"] for a in list_accounts(db_path=sandbox_db)] == ["Fresh Checking"]
+
+
+def test_mcp_adversarial_provenance_and_autolock_security_oracles(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Adversarial provenance & auto-lock security oracles:
+      1. `update_mcp_datafile(datafile_slug="my_household", ...)` and
+         `export_mcp_datafile_backup(datafile_slug="my_household")` raise `PermissionError`
+         (`isError: True`) with `0` bytes mutated on `my_household.db`.
+      2. `import_sqlite_datafile` unconditionally resets an uploaded `.db` payload carrying
+         `created_via_mcp = 1` back to `0` (`mcp_writable: False`).
+      3. Running `import_csv_transactions`, `import_ofx_transactions`, `sync_simplefin_transactions`,
+         and Web `POST /api/backup/import` (`not is_mcp_readonly_mode()`) on an MCP-writable
+         datafile flips `created_via_mcp = 0` (`mcp_writable: False`) and blocks subsequent MCP
+         `update_mcp_datafile` / `export_mcp_datafile_backup` calls with `PermissionError`.
+    """
+    data_dir = tmp_path / "sec_autolock_data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    env = _build_mcp_subprocess_env(data_dir, multi_file=True)
+    monkeypatch.setenv("EBENEZER_DATA_DIR", str(data_dir))
+    monkeypatch.setenv("EBENEZER_MULTI_FILE_ENABLED", "1")
+    monkeypatch.delenv("EBENEZER_DB_PATH", raising=False)
+    monkeypatch.delenv("EBENEZER_SNAPSHOT_PATH", raising=False)
+    monkeypatch.setenv("EBENEZER_OFFLINE_MARKET_DATA", "1")
+    monkeypatch.setenv("EBENEZER_OFFLINE_EOD_PATH", str(OFFLINE_EOD_FIXTURE_PATH))
+    monkeypatch.setenv("EBENEZER_DISABLE_BACKGROUND_POLLING", "1")
+
+    # 1. Cold-boot list_datafiles initializes my_household.db (created_via_mcp=0), then probe write/export refusal
+    r_boot, _, _ = _run_mcp_subprocess(
+        _frame_ndjson({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "list_datafiles", "arguments": {}}}),
+        env=env,
+    )
+    assert not _parse_tool_json(r_boot[0])[1]
+
+    my_hh_db = data_dir / "files" / "my_household.db"
+    checkpoint_database_wal(my_hh_db)
+    my_hh_sha_before = hashlib.sha256(my_hh_db.read_bytes()).hexdigest()
+
+    refusal_reqs = b"".join(
+        [
+            _frame_ndjson(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "update_mcp_datafile",
+                        "arguments": {"datafile_slug": "my_household", "profile_updates": {"state": "TX"}},
+                    },
+                }
+            ),
+            _frame_ndjson(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "method": "tools/call",
+                    "params": {"name": "export_mcp_datafile_backup", "arguments": {"datafile_slug": "my_household"}},
+                }
+            ),
+        ]
+    )
+    r_refuse, _, _ = _run_mcp_subprocess(refusal_reqs, env=env)
+    by_ref = {r["id"]: _parse_tool_json(r) for r in r_refuse}
+    for rid in (2, 3):
+        err_d, is_err = by_ref[rid]
+        assert is_err is True and err_d["error_type"] == "PermissionError"
+    assert hashlib.sha256(my_hh_db.read_bytes()).hexdigest() == my_hh_sha_before
+
+    # 2. import_sqlite_datafile strips created_via_mcp=1 -> 0 on uploaded .db payloads
+    mcp_payload_db = tmp_path / "uploaded_mcp_one.db"
+    init_database(db_path=mcp_payload_db)
+    with get_db_connection(db_path=mcp_payload_db, write=True) as wconn:
+        wconn.execute("UPDATE system_state SET created_via_mcp = 1 WHERE id = 1")
+    checkpoint_database_wal(mcp_payload_db)
+
+    imp_res = import_sqlite_datafile(
+        mcp_payload_db.read_bytes(),
+        filename="uploaded_mcp_one.db",
+        data_dir=data_dir,
+        switch_to=False,
+    )
+    assert imp_res["datafile"]["mcp_writable"] is False
+    imp_db = Path(imp_res["datafile"]["db_path"])
+    assert int(get_system_state(db_path=imp_db)["created_via_mcp"]) == 0
+
+    # 3. Auto-lock on real imports (CSV, OFX, SimpleFIN, Web POST /api/backup/import)
+    channel_names = ("Lock CSV", "Lock OFX", "Lock SimpleFIN", "Lock Web Backup")
+    setup_reqs = b"".join(
+        _frame_ndjson(
+            {
+                "jsonrpc": "2.0",
+                "id": 10 + idx,
+                "method": "tools/call",
+                "params": {
+                    "name": "update_mcp_datafile",
+                    "arguments": {
+                        "new_name": cname,
+                        "profile_updates": {"state": "CO"},
+                        "accounts": [{"name": "Checking", "account_type": "checking", "cash_balance": 1000.0}],
+                    },
+                },
+            }
+        )
+        for idx, cname in enumerate(channel_names)
+    )
+    r_setup, _, _ = _run_mcp_subprocess(setup_reqs, env=env)
+    created_files: Dict[str, Tuple[str, Path, int]] = {}
+    for rep in r_setup:
+        d_s, e_s = _parse_tool_json(rep)
+        assert not e_s and d_s["mcp_writable"] is True
+        slug_s = str(d_s["datafile_slug"])
+        db_s = data_dir / "files" / f"{slug_s}.db"
+        aid_s = int(list_accounts(db_path=db_s)[0]["id"])
+        created_files[slug_s] = (slug_s, db_s, aid_s)
+
+    # 3a. CSV import locks Lock CSV
+    _, csv_db, csv_aid = created_files["lock_csv"]
+    import_csv_transactions(
+        account_id=csv_aid,
+        csv_text="Date,Payee,Amount\n2026-05-01,Grocery,-42.50\n",
+        db_path=csv_db,
+    )
+    assert int(get_system_state(db_path=csv_db)["created_via_mcp"]) == 0
+
+    # 3b. OFX import locks Lock OFX
+    _, ofx_db, ofx_aid = created_files["lock_ofx"]
+    ofx_text = (REPO_ROOT / "tests" / "fixtures" / "ofx" / "checking.ofx").read_text(encoding="utf-8")
+    import_ofx_transactions(account_id=ofx_aid, ofx_text=ofx_text, db_path=ofx_db)
+    assert int(get_system_state(db_path=ofx_db)["created_via_mcp"]) == 0
+
+    # 3c. SimpleFIN sync locks Lock SimpleFIN
+    _, sfin_db, sfin_aid = created_files["lock_simplefin"]
+    update_user_profile({"enable_simplefin": 1}, db_path=sfin_db, skip_market_seed=True)
+    sync_simplefin_transactions(
+        account_id=sfin_aid,
+        mock_payload={
+            "errors": [],
+            "accounts": [
+                {
+                    "id": "sfin-acct-1",
+                    "name": "Checking",
+                    "balance": "1000.00",
+                    "balance-date": 1777593600,
+                    "transactions": [
+                        {
+                            "id": "sfin-tx-1",
+                            "posted": 1777593600,
+                            "amount": "-15.00",
+                            "description": "SimpleFIN Coffee",
+                        }
+                    ],
+                }
+            ],
+        },
+        db_path=sfin_db,
+    )
+    assert int(get_system_state(db_path=sfin_db)["created_via_mcp"]) == 0
+
+    # 3d. Web POST /api/backup/import locks Lock Web Backup
+    _, web_db, _ = created_files["lock_web_backup"]
+    switch_datafile("lock_web_backup", data_dir=data_dir)
+    sample_backup = export_backup_dict(db_path=web_db)
+    with TestClient(app) as client:
+        r_web = client.post(
+            "/api/backup/import",
+            json={"import_mode": "replace", "payload": sample_backup},
+        )
+        assert r_web.status_code == 200, r_web.text
+    assert int(get_system_state(db_path=web_db)["created_via_mcp"]) == 0
+
+    # Verify list_datafiles reports mcp_writable=False for all 4 locked files and MCP rejects both update & export
+    df_final = list_datafiles(data_dir=data_dir)
+    final_by_slug = {f["slug"]: f for f in df_final["files"]}
+    lock_check_reqs: List[bytes] = []
+    req_id = 100
+    for slug_l in ("lock_csv", "lock_ofx", "lock_simplefin", "lock_web_backup"):
+        assert final_by_slug[slug_l]["mcp_writable"] is False
+        req_id += 1
+        lock_check_reqs.append(
+            _frame_ndjson(
+                {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "method": "tools/call",
+                    "params": {"name": "update_mcp_datafile", "arguments": {"datafile_slug": slug_l, "profile_updates": {"state": "WA"}}},
+                }
+            )
+        )
+        req_id += 1
+        lock_check_reqs.append(
+            _frame_ndjson(
+                {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "method": "tools/call",
+                    "params": {"name": "export_mcp_datafile_backup", "arguments": {"datafile_slug": slug_l}},
+                }
+            )
+        )
+    r_locked, _, _ = _run_mcp_subprocess(b"".join(lock_check_reqs), env=env)
+    for rep in r_locked:
+        l_d, l_err = _parse_tool_json(rep)
+        assert l_err is True and l_d["error_type"] == "PermissionError"

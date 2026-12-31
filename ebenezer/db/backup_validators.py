@@ -2,14 +2,9 @@
 Row, Schema, Strict-JSON, Date, Split & Profile Validators for `ebenezer_backup_v1` Archives.
 """
 
-import copy
+import base64, copy, hashlib, json, math, numbers, re, sqlite3, uuid, zlib
 from datetime import date
-import json
-import math
-import numbers
-import sqlite3
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
-import uuid
 
 from ebenezer.canonical_import import (
     CanonicalRegisterDraft,
@@ -23,44 +18,18 @@ from ebenezer.capex_engine import (
 )
 from ebenezer.text_keys import normalize_display_text, normalize_text_key
 from ebenezer.config import (
-    ACCOUNT_OWNER_PERSON_1,
-    APP_VERSION,
-    ASSET_CLASS_CASH,
-    CANONICAL_SEED_CATEGORY_MAP,
-    CAPEX_FUNDING_QCD,
-    DEFAULT_DEFENSIVE_SWEEP_TICKER,
-    DEFAULT_INTRADAY_POLL_INTERVAL,
-    DEFAULT_MARKET_POLL_INTERVAL,
-    DEFAULT_PERSON_1_AGE,
-    DEFAULT_PERSON_2_AGE,
-    DEFAULT_RETIREMENT_AGE_USER,
-    DEFAULT_RETIREMENT_PLANNING_MODE,
-    DEFAULT_TRACKED_MARKET_TICKERS,
-    DEFAULT_USER_TIMEZONE,
-    DecumulationKeys,
-    ELIGIBLE_CAPEX_FUNDING_ACCOUNT_TYPES,
-    ENTRY_SOURCE_USER_ENTERED,
-    INVESTMENT_ACCOUNT_TYPES,
-    LEGACY_IMPORT_CATEGORY_ALIASES,
-    LEGACY_SPEND_TIER_TO_FLOW_GROUP,
-    MARKET_POLL_INTERVALS,
-    PRIMARY_PORTFOLIO_ID,
-    PRIMARY_PORTFOLIO_NAME,
-    RECONCILE_STATUS_ACTIVE,
-    SECURITY_TX_TYPES,
-    SPENDING_CATEGORY_FLOW_GROUPS,
-    TAX_GROUP_FORM_8606_NONDEDUCTIBLE_IRA,
-    TAX_GROUP_NONE,
-    TX_TYPE_CASH_OUT,
-    TX_TYPE_SHARES_IN,
-    TX_TYPE_TRANSFER,
-    USER_EDITABLE_CATEGORY_FLOW_GROUPS,
-    VALID_ACCOUNT_TYPES,
-    VALID_CAPEX_ORIGINS,
-    VALID_CATEGORY_TAX_GROUPS,
-    VALID_ENTRY_SOURCES,
-    VALID_RECONCILE_STATUSES,
-    VALID_TX_TYPES,
+    ACCOUNT_OWNER_PERSON_1, APP_VERSION, ASSET_CLASS_CASH, BACKUP_DEFAULT_MAX_UPLOAD_MB,
+    CANONICAL_SEED_CATEGORY_MAP, CAPEX_FUNDING_QCD, DEFAULT_DEFENSIVE_SWEEP_TICKER,
+    DEFAULT_INTRADAY_POLL_INTERVAL, DEFAULT_MARKET_POLL_INTERVAL, DEFAULT_PERSON_1_AGE,
+    DEFAULT_PERSON_2_AGE, DEFAULT_RETIREMENT_AGE_USER, DEFAULT_RETIREMENT_PLANNING_MODE,
+    DEFAULT_TRACKED_MARKET_TICKERS, DEFAULT_USER_TIMEZONE, DecumulationKeys,
+    ELIGIBLE_CAPEX_FUNDING_ACCOUNT_TYPES, ENTRY_SOURCE_USER_ENTERED, INVESTMENT_ACCOUNT_TYPES,
+    LEGACY_IMPORT_CATEGORY_ALIASES, LEGACY_SPEND_TIER_TO_FLOW_GROUP, MARKET_POLL_INTERVALS,
+    PRIMARY_PORTFOLIO_ID, PRIMARY_PORTFOLIO_NAME, RECONCILE_STATUS_ACTIVE, SECURITY_TX_TYPES,
+    SPENDING_CATEGORY_FLOW_GROUPS, TAX_GROUP_FORM_8606_NONDEDUCTIBLE_IRA, TAX_GROUP_NONE,
+    TX_TYPE_CASH_OUT, TX_TYPE_SHARES_IN, TX_TYPE_TRANSFER, USER_EDITABLE_CATEGORY_FLOW_GROUPS,
+    VALID_ACCOUNT_TYPES, VALID_CAPEX_ORIGINS, VALID_CATEGORY_TAX_GROUPS, VALID_ENTRY_SOURCES,
+    VALID_RECONCILE_STATUSES, VALID_TX_TYPES,
 )
 from ebenezer.db.accounts_and_portfolios import (
     normalize_deductible_mortgage_flag,
@@ -118,9 +87,58 @@ from ebenezer.tx_type_inference import infer_tx_type, normalize_security_ticker
 
 
 BACKUP_SCHEMA_VERSION: str = "ebenezer_backup_v1"
+BACKUP_COMPRESSED_SCHEMA_VERSION: str = "ebenezer_backup_v1_gzip_b64"
 CURRENT_BACKUP_SCHEMA_REVISION: int = 1
+_SHA256_HEX_RE = re.compile(r"\A[0-9a-fA-F]{64}\Z")
 BackupSchemaMigrator = Callable[[Dict[str, Any]], Dict[str, Any]]
 BACKUP_SCHEMA_MIGRATORS: Tuple[Tuple[int, int, BackupSchemaMigrator], ...] = ()
+
+
+def unwrap_compressed_backup_envelope(
+    payload: Any, *, max_decompressed_bytes: int = BACKUP_DEFAULT_MAX_UPLOAD_MB * 1024 * 1024
+) -> Any:
+    """Validates SHA-256 and stream-decompresses `ebenezer_backup_v1_gzip_b64` envelopes (<= `max_decompressed_bytes`)."""
+    if not isinstance(payload, Mapping):
+        return payload
+    fmt = payload.get("format")
+    if fmt == "ebenezer_backup_v1_gzip_b64_part":
+        raise ValueError("Partial compressed backup chunk ('ebenezer_backup_v1_gzip_b64_part') cannot be imported directly; concatenate all gzip_b64_chunk parts into an 'ebenezer_backup_v1_gzip_b64' envelope.")
+    if fmt != BACKUP_COMPRESSED_SCHEMA_VERSION:
+        return payload
+    if (isinstance(max_decompressed_bytes, bool) or not isinstance(max_decompressed_bytes, int) or max_decompressed_bytes <= 0):
+        raise ValueError("max_decompressed_bytes must be a positive integer.")
+    raw_sha, raw_b64 = payload.get("sha256"), payload.get("gzip_b64")
+    if not isinstance(raw_sha, str) or not _SHA256_HEX_RE.fullmatch(raw_sha.strip()):
+        raise ValueError("Invalid or missing 'sha256' checksum in compressed backup envelope.")
+    if not isinstance(raw_b64, str) or not raw_b64.strip():
+        raise ValueError("Invalid or missing 'gzip_b64' payload in compressed backup envelope.")
+    try: gz_bytes = base64.b64decode(raw_b64.strip(), validate=True)
+    except ValueError as exc: raise ValueError(f"Invalid base64 'gzip_b64' in compressed backup envelope: {exc}") from exc
+    if hashlib.sha256(gz_bytes).hexdigest().lower() != raw_sha.strip().lower():
+        raise ValueError("Compressed backup SHA-256 checksum mismatch; payload may be truncated or corrupted.")
+    dec, chunks, total = zlib.decompressobj(16 + zlib.MAX_WBITS), [], 0
+    try:
+        for pos in range(0, len(gz_bytes), 65536):
+            if dec.eof: raise ValueError("Compressed backup contains unexpected trailing data after gzip stream.")
+            out = dec.decompress(gz_bytes[pos : pos + 65536], max_decompressed_bytes - total + 1)
+            total += len(out)
+            if total > max_decompressed_bytes: raise ValueError(f"Decompressed backup exceeds {max_decompressed_bytes:,}-byte safety limit.")
+            if out: chunks.append(out)
+            if dec.eof and dec.unused_data: raise ValueError("Compressed backup contains unexpected trailing data after gzip stream.")
+        tail = dec.flush()
+        if tail:
+            total += len(tail)
+            if total > max_decompressed_bytes: raise ValueError(f"Decompressed backup exceeds {max_decompressed_bytes:,}-byte safety limit.")
+            chunks.append(tail)
+    except zlib.error as exc:
+        raise ValueError(f"Corrupt gzip data in compressed backup envelope: {exc}") from exc
+    if not dec.eof: raise ValueError("Compressed backup gzip stream is incomplete or truncated.")
+    try: inner = parse_strict_json_str(b"".join(chunks).decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValueError(f"Invalid JSON inside compressed backup envelope: {exc}") from exc
+    if not isinstance(inner, dict) or inner.get("schema") != BACKUP_SCHEMA_VERSION:
+        raise ValueError(f"Compressed backup must decode to a '{BACKUP_SCHEMA_VERSION}' object.")
+    return inner
 
 
 def migrate_backup_dict(
@@ -144,6 +162,7 @@ def migrate_backup_dict(
             f"Invalid current_revision {current_revision!r}: expected a positive integer >= 1."
         )
 
+    state_dict = unwrap_compressed_backup_envelope(state_dict)
     if not isinstance(state_dict, dict) or "tables" not in state_dict:
         raise ValueError(
             "Invalid backup JSON file: expected an Ebenezer Money backup ('tables') or JSON archive ('all_items')."
@@ -1869,6 +1888,7 @@ def validate_backup_report_config_row(
 
 
 __all__ = [
+    "BACKUP_COMPRESSED_SCHEMA_VERSION",
     "BACKUP_SCHEMA_MIGRATORS",
     "BACKUP_SCHEMA_VERSION",
     "BackupSchemaMigrator",
@@ -1885,6 +1905,7 @@ __all__ = [
     "parse_strict_json_float",
     "parse_strict_json_str",
     "reject_non_finite_json_constant",
+    "unwrap_compressed_backup_envelope",
     "validate_backup_account_row",
     "validate_backup_capex_row",
     "validate_backup_category_rule_row",

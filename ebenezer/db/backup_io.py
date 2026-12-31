@@ -182,7 +182,11 @@ def export_backup_dict(db_path: Optional[Union[str, Path]] = None) -> Dict[str, 
             else:
                 order_col = "id ASC"
             rows = conn.execute(f"SELECT * FROM {tbl} ORDER BY {order_col}").fetchall()
-            tables_out[tbl] = [dict(r) for r in rows]
+            row_dicts = [dict(r) for r in rows]
+            if tbl == "system_state":
+                for row_d in row_dicts:
+                    row_d.pop("created_via_mcp", None)
+            tables_out[tbl] = row_dicts
 
         open_syms = sorted(
             {
@@ -1465,8 +1469,11 @@ def _import_backup_dict_impl(
 
     try:
         with get_db_connection(db_path=db_path, write=True) as conn:
-            prev_sys = conn.execute("SELECT state_revision FROM system_state WHERE id = 1").fetchone()
+            prev_sys = conn.execute(
+                "SELECT state_revision, COALESCE(created_via_mcp, 0) AS created_via_mcp FROM system_state WHERE id = 1"
+            ).fetchone()
             prev_rev = int(prev_sys["state_revision"]) if prev_sys else 0
+            prev_created_via_mcp = int(prev_sys["created_via_mcp"] or 0) if prev_sys else 0
             mutation_label = "moneydance_import" if is_moneydance_src else "backup_import"
 
             if is_merge_mode:
@@ -1795,6 +1802,7 @@ def _import_backup_dict_impl(
 
                     if tbl == "system_state":
                         filtered["app_version"] = APP_VERSION
+                        filtered["created_via_mcp"] = prev_created_via_mcp
                         if "migrated_at" not in filtered or filtered["migrated_at"] is None:
                             filtered["migrated_at"] = ""
                     elif tbl == "user_profile":
@@ -2069,10 +2077,10 @@ def _import_backup_dict_impl(
                     """
                     INSERT INTO system_state (
                         id, state_revision, last_mutation_type, last_mutation_at,
-                        last_market_poll_at, last_projection_poll_at, app_version, migrated_at
-                    ) VALUES (1, ?, ?, ?, '', ?, ?, '')
+                        last_market_poll_at, last_projection_poll_at, app_version, migrated_at, created_via_mcp
+                    ) VALUES (1, ?, ?, ?, '', ?, ?, '', ?)
                     """,
-                    (max(1, prev_rev + 1), mutation_label, now, now, APP_VERSION),
+                    (max(1, prev_rev + 1), mutation_label, now, now, APP_VERSION, prev_created_via_mcp),
                 )
             elif int(sys_row["state_revision"]) <= prev_rev:
                 conn.execute(

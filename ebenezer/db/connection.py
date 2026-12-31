@@ -59,6 +59,7 @@ _MCP_GUARD_LOCK = threading.RLock()
 _MCP_READONLY_MODE: bool = False
 _MCP_FIRST_BOOT_INIT_ACTIVE: bool = False
 _MCP_CLONE_WRITE_PATHS: Set[Path] = set()
+_MCP_DEMO_WRITE_PATHS: Set[Path] = set()
 
 def enable_mcp_readonly_mode() -> None:
     """Enables process-wide MCP read-only SQLite enforcement."""
@@ -98,6 +99,46 @@ def mcp_clone_write_scope(target_db_path: Union[str, Path]) -> Generator[None, N
     finally:
         with _MCP_GUARD_LOCK: _MCP_CLONE_WRITE_PATHS.discard(resolved)
 
+@contextmanager
+def mcp_demo_write_scope(target_db_path: Union[str, Path]) -> Generator[None, None, None]:
+    """Temporarily permits write access strictly for an isolated bundled `demo_*.db` datafile."""
+    raw_p = Path(target_db_path)
+    resolved = raw_p.resolve(strict=False)
+    files_dir = (get_default_data_dir() / "files").resolve(strict=False)
+    is_demo = resolved.stem == "demo_household" or resolved.stem.startswith("demo_")
+    if raw_p.is_symlink() or resolved.suffix != ".db" or resolved.parent != files_dir or not is_demo:
+        raise PermissionError(f"Refusing to register non-demo database '{resolved.name}' for MCP demo write.")
+    with _MCP_GUARD_LOCK: _MCP_DEMO_WRITE_PATHS.add(resolved)
+    try: yield
+    finally:
+        with _MCP_GUARD_LOCK: _MCP_DEMO_WRITE_PATHS.discard(resolved)
+
+
+def is_mcp_writable_db_file(db_path: Optional[Union[str, Path]]) -> bool:
+    """Returns True iff `db_path` is a non-symlink `<data_dir>/files/*.db` with `created_via_mcp == 1`."""
+    if db_path is None:
+        return False
+    raw_str = str(db_path).strip()
+    if not raw_str or raw_str == ":memory:" or raw_str.startswith("file:"):
+        return False
+    try:
+        raw_p = Path(raw_str)
+        if raw_p.is_symlink():
+            return False
+        resolved = raw_p.resolve(strict=False)
+        files_dir = (get_default_data_dir() / "files").resolve(strict=False)
+        if resolved.suffix != ".db" or resolved.parent != files_dir or not raw_p.is_file() or raw_p.stat().st_size == 0:
+            return False
+        with closing(sqlite3.connect(f"{resolved.as_uri()}?mode=ro", uri=True, timeout=5.0)) as conn:
+            conn.execute("PRAGMA query_only=ON;")
+            cols = {str(r[1]) for r in conn.execute("PRAGMA table_info(system_state)").fetchall()}
+            if "created_via_mcp" not in cols:
+                return False
+            row = conn.execute("SELECT created_via_mcp FROM system_state WHERE id = 1").fetchone()
+            return bool(row is not None and int(row[0] or 0) == 1)
+    except (sqlite3.Error, OSError, ValueError):
+        return False
+
 
 def normalize_category_key(raw_key: str) -> str:
     """Normalizes a category string (folding Latin accents and punctuation) into a snake_case key."""
@@ -116,20 +157,15 @@ def normalize_category_key(raw_key: str) -> str:
         slug = re.sub(r"[^a-z0-9]+", "_", folded).strip("_")[:64]
         if not slug:
             slug = re.sub(r"[^\w]+", "_", raw_str, flags=re.UNICODE).strip("_")[:64]
-    if not slug:
-        raise ValueError("Category key cannot be empty.")
+    if not slug: raise ValueError("Category key cannot be empty.")
     return slug
-
 
 def sql_normalize_category_key(val: Any) -> str:
     """Deterministic SQLite `EB_NORM_CAT` scalar wrapper returning `''` on blank inputs."""
     s = str(val or "").strip()
-    if not s:
-        return ""
-    try:
-        return normalize_category_key(s)
-    except ValueError:
-        return s.lower()
+    if not s: return ""
+    try: return normalize_category_key(s)
+    except ValueError: return s.lower()
 
 
 class ConflictError(Exception):
@@ -205,13 +241,46 @@ CREATE TABLE IF NOT EXISTS ss_claiming_sweeps (
 """.strip()
 
 
+def _system_state_table_ddl() -> str:
+    return (
+        "CREATE TABLE IF NOT EXISTS system_state ("
+        "id INTEGER PRIMARY KEY CHECK (id = 1), state_revision INTEGER NOT NULL DEFAULT 1, "
+        "last_mutation_type TEXT NOT NULL DEFAULT 'init', last_mutation_at TEXT NOT NULL, "
+        "last_market_poll_at TEXT NOT NULL, last_projection_poll_at TEXT NOT NULL, "
+        f"app_version TEXT NOT NULL DEFAULT '{APP_VERSION}', migrated_at TEXT NOT NULL DEFAULT '', "
+        "created_via_mcp INTEGER NOT NULL DEFAULT 0 CHECK (created_via_mcp IN (0, 1)))"
+    )
+
+
 def migrate_to_0_13_0(conn: sqlite3.Connection) -> None:
     """v0.13.0 forward migration creating the `ss_claiming_sweeps` persistence table."""
     conn.execute(SS_CLAIMING_SWEEPS_DDL)
 
 
+def migrate_to_0_14_0(conn: sqlite3.Connection) -> None:
+    """v0.14.0 forward migration adding `system_state.created_via_mcp` provenance guard."""
+    cols = {str(r[1]) for r in conn.execute("PRAGMA table_info(system_state)").fetchall()}
+    if "created_via_mcp" in cols:
+        return
+    row = conn.execute(
+        "SELECT id, state_revision, last_mutation_type, last_mutation_at, "
+        "last_market_poll_at, last_projection_poll_at, app_version, migrated_at "
+        "FROM system_state WHERE id = 1"
+    ).fetchone()
+    conn.execute("DROP TABLE system_state")
+    conn.execute(_system_state_table_ddl())
+    if row is not None:
+        conn.execute(
+            "INSERT INTO system_state (id, state_revision, last_mutation_type, last_mutation_at, "
+            "last_market_poll_at, last_projection_poll_at, app_version, migrated_at, created_via_mcp) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)",
+            tuple(row),
+        )
+
+
 DB_SCHEMA_MIGRATIONS: Tuple[Tuple[str, Callable[[sqlite3.Connection], None]], ...] = (
     ("0.13.0", migrate_to_0_13_0),
+    ("0.14.0", migrate_to_0_14_0),
 )
 
 CASHFLOW_ENTRIES_VIEW_DDL: str = """
@@ -396,17 +465,19 @@ def get_db_connection(db_path: Optional[Union[str, Path]] = None, write: bool = 
         target_res = eff_file_path.resolve(strict=False) if eff_file_path is not None else None
         with _MCP_GUARD_LOCK:
             in_clone = target_res is not None and not is_uri and target_res in _MCP_CLONE_WRITE_PATHS
+            in_demo = target_res is not None and not is_uri and target_res in _MCP_DEMO_WRITE_PATHS
             first_boot = _MCP_FIRST_BOOT_INIT_ACTIVE
+        in_scoped_write = in_clone or in_demo or (eff_file_path is not None and not is_uri and is_mcp_writable_db_file(eff_file_path))
         if write:
             files_dir = (get_default_data_dir() / "files").resolve(strict=False)
             allow_first_boot = first_boot and not is_uri and target_res is not None and target_res.parent == files_dir and (not files_dir.exists() or not any(p.is_file() and p.stat().st_size > 0 for p in files_dir.glob("*.db")))
-            if not in_clone and not allow_first_boot:
+            if not in_scoped_write and not allow_first_boot:
                 lbl = eff_file_path.name if eff_file_path is not None else raw_db_str
                 raise PermissionError(f"MCP server is strictly read-only; write access to '{lbl}' is blocked.")
         else:
-            if eff_file_path is not None and not in_clone and not eff_file_path.is_file():
+            if eff_file_path is not None and not in_scoped_write and not eff_file_path.is_file():
                 raise FileNotFoundError(f"SQLite database '{eff_file_path.name}' does not exist.")
-            ro_enforce = not in_clone
+            ro_enforce = not in_scoped_write
     if is_file_db and resolved_path is not None and not ro_enforce:
         ensure_parent_directory_for_private_file(resolved_path)
     if write:
@@ -500,10 +571,7 @@ def checkpoint_database_wal(
         with get_db_connection(db_path=resolved_path, write=True) as conn:
             row = conn.execute("PRAGMA wal_checkpoint(TRUNCATE);").fetchone()
         harden_sqlite_file_permissions(resolved_path)
-        if row is None:
-            return (0, 0, 0)
-        busy, log_frames, checkpointed_frames = int(row[0]), int(row[1]), int(row[2])
-        return (busy, log_frames, checkpointed_frames)
+        return (0, 0, 0) if row is None else (int(row[0]), int(row[1]), int(row[2]))
 
 
 def _bump_state_revision(conn: sqlite3.Connection, mutation_type: str) -> int:
@@ -826,6 +894,7 @@ def init_database(
         has_system_state_row = False
         has_cashflow_view = False
         has_ss_sweeps_tbl = False
+        has_created_via_mcp = False
         needs_cat_rebuild = False
         needs_sys_seed = False
         action = "noop"
@@ -851,6 +920,7 @@ def init_database(
                         f"Database '{resolved_path.name}' uses an obsolete pre-0.10.0 schema without "
                         "system_state.app_version. Recreate the data file or import from a ebenezer_backup_v1 JSON."
                     )
+                has_created_via_mcp = "created_via_mcp" in sys_cols
                 sys_row = rconn.execute(
                     "SELECT id, app_version FROM system_state WHERE id = 1"
                 ).fetchone()
@@ -862,8 +932,10 @@ def init_database(
 
         if has_system_state_row:
             if action in ("noop", "patch_rollback") and not needs_cat_rebuild and not needs_sys_seed:
-                if not has_cashflow_view or not has_ss_sweeps_tbl:
+                if not has_cashflow_view or not has_ss_sweeps_tbl or not has_created_via_mcp:
                     with get_db_connection(db_path=resolved_path, write=True) as vconn:
+                        if not has_created_via_mcp:
+                            migrate_to_0_14_0(vconn)
                         if not has_ss_sweeps_tbl:
                             vconn.execute(SS_CLAIMING_SWEEPS_DDL)
                         if not has_cashflow_view:
@@ -880,6 +952,9 @@ def init_database(
                         check_conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ss_claiming_sweeps'").fetchone()
                         is not None
                     )
+                    re_has_created_via_mcp = "created_via_mcp" in {
+                        str(r["name"]) for r in check_conn.execute("PRAGMA table_info(system_state)").fetchall()
+                    }
                     re_cat_rebuild, re_sys_seed = _needs_category_rules_upgrade_or_seed(check_conn)
                     re_cat_cols = {
                         str(r["name"]) for r in check_conn.execute("PRAGMA table_info(category_rules)").fetchall()
@@ -894,13 +969,17 @@ def init_database(
                         if "flow_group" not in re_cat_cols and str(resolved_path) != ":memory:" and resolved_path.is_file():
                             create_pre_migration_backup(resolved_path, clean_stored)
                         with get_db_connection(db_path=resolved_path, write=True) as uconn:
+                            if not re_has_created_via_mcp:
+                                migrate_to_0_14_0(uconn)
                             upgrade_legacy_category_rules_in_conn(uconn)
                             if not re_has_sweeps:
                                 uconn.execute(SS_CLAIMING_SWEEPS_DDL)
                             if not re_has_view:
                                 uconn.execute(CASHFLOW_ENTRIES_VIEW_DDL)
-                    elif re_sys_seed or not re_has_view or not re_has_sweeps:
+                    elif re_sys_seed or not re_has_view or not re_has_sweeps or not re_has_created_via_mcp:
                         with get_db_connection(db_path=resolved_path, write=True) as vconn:
+                            if not re_has_created_via_mcp:
+                                migrate_to_0_14_0(vconn)
                             if re_sys_seed:
                                 seed_canonical_categories_in_conn(vconn, system_only=True)
                             if not re_has_sweeps:
@@ -950,12 +1029,7 @@ def init_database(
     with get_db_connection(db_path=resolved_path, write=True) as conn:
         conn.executescript(
             f"""
-            CREATE TABLE IF NOT EXISTS system_state (
-                id INTEGER PRIMARY KEY CHECK (id = 1), state_revision INTEGER NOT NULL DEFAULT 1,
-                last_mutation_type TEXT NOT NULL DEFAULT 'init', last_mutation_at TEXT NOT NULL,
-                last_market_poll_at TEXT NOT NULL, last_projection_poll_at TEXT NOT NULL,
-                app_version TEXT NOT NULL DEFAULT '{APP_VERSION}', migrated_at TEXT NOT NULL DEFAULT ''
-            );
+            {_system_state_table_ddl()};
             CREATE TABLE IF NOT EXISTS user_profile (
                 id INTEGER PRIMARY KEY CHECK (id = 1), person_1_name TEXT NOT NULL DEFAULT 'Person 1',
                 retirement_age INTEGER NOT NULL DEFAULT {DEFAULT_RETIREMENT_AGE_USER},
@@ -1190,70 +1264,37 @@ def get_system_state(db_path: Optional[Union[str, Path]] = None) -> Dict[str, An
     """Returns the current monotonic `state_revision` and polling timestamps."""
     with get_db_connection(db_path=db_path, write=False) as conn:
         row = conn.execute("SELECT * FROM system_state WHERE id = 1").fetchone()
-        if not row:
-            raise RuntimeError("system_state table is uninitialized.")
+        if not row: raise RuntimeError("system_state table is uninitialized.")
         return dict(row)
 
-
-def bump_state_revision(
-    mutation_type: str,
-    db_path: Optional[Union[str, Path]] = None,
-    *,
-    conn: Optional[sqlite3.Connection] = None,
-) -> int:
-    """
-    Atomically increments `system_state.state_revision` once.
-    When `conn` is provided, increments inside the caller's active `write=True` transaction;
-    otherwise opens a short-lived `write=True` connection on `db_path`.
-    """
-    if not mutation_type or not str(mutation_type).strip():
-        raise ValueError("mutation_type cannot be empty.")
-    if conn is not None:
-        return _bump_state_revision(conn, mutation_type)
+def bump_state_revision(mutation_type: str, db_path: Optional[Union[str, Path]] = None, *, conn: Optional[sqlite3.Connection] = None) -> int:
+    """Atomically increments `system_state.state_revision` once (reusing `conn` if active)."""
+    if not mutation_type or not str(mutation_type).strip(): raise ValueError("mutation_type cannot be empty.")
+    if conn is not None: return _bump_state_revision(conn, mutation_type)
     with get_db_connection(db_path=db_path, write=True) as active_conn:
         return _bump_state_revision(active_conn, mutation_type)
 
-
-def update_polling_timestamp(
-    poll_type: str,
-    db_path: Optional[Union[str, Path]] = None,
-    *,
-    bump_revision: bool = True,
-) -> Dict[str, Any]:
+def update_polling_timestamp(poll_type: str, db_path: Optional[Union[str, Path]] = None, *, bump_revision: bool = True) -> Dict[str, Any]:
     """Updates `last_market_poll_at` or `last_projection_poll_at` and optionally bumps `state_revision`."""
-    if poll_type not in ("market", "projection"):
-        raise ValueError(f"Unsupported poll_type: {poll_type}")
+    if poll_type not in ("market", "projection"): raise ValueError(f"Unsupported poll_type: {poll_type}")
     now = utc_now_iso()
     col = "last_market_poll_at" if poll_type == "market" else "last_projection_poll_at"
     with get_db_connection(db_path=db_path, write=True) as conn:
         conn.execute(f"UPDATE system_state SET {col} = ? WHERE id = 1", (now,))
-        if bump_revision:
-            _bump_state_revision(conn, f"poll_{poll_type}")
-        row = conn.execute("SELECT * FROM system_state WHERE id = 1").fetchone()
-        return dict(row)
+        if bump_revision: _bump_state_revision(conn, f"poll_{poll_type}")
+        return dict(conn.execute("SELECT * FROM system_state WHERE id = 1").fetchone())
 
 def _read_external_source_flags_from_conn(conn: sqlite3.Connection) -> Dict[str, bool]:
-    defaults = {
-        "enable_simplefin": DEFAULT_ENABLE_SIMPLEFIN,
-    }
+    defaults = {"enable_simplefin": DEFAULT_ENABLE_SIMPLEFIN}
     try:
         prof_cols = {r["name"] for r in conn.execute("PRAGMA table_info(user_profile)").fetchall()}
-        if "enable_simplefin" not in prof_cols:
-            return defaults
+        if "enable_simplefin" not in prof_cols: return defaults
         row = conn.execute("SELECT enable_simplefin FROM user_profile WHERE id = 1").fetchone()
-        if not row:
-            return defaults
+        if not row: return defaults
     except sqlite3.Error:
         return defaults
-
     row_d = dict(row)
-    return {
-        "enable_simplefin": (
-            bool(row_d["enable_simplefin"])
-            if "enable_simplefin" in row_d and row_d["enable_simplefin"] is not None
-            else DEFAULT_ENABLE_SIMPLEFIN
-        ),
-    }
+    return {"enable_simplefin": bool(row_d["enable_simplefin"]) if row_d.get("enable_simplefin") is not None else DEFAULT_ENABLE_SIMPLEFIN}
 
 
 def _resolve_readonly_db_path(db_path: Optional[Union[str, Path]] = None) -> Path:
@@ -1288,40 +1329,21 @@ def _read_user_timezone_from_conn(conn: sqlite3.Connection) -> str:
     return DEFAULT_USER_TIMEZONE
 
 
-def get_active_user_timezone(
-    db_path: Optional[Union[str, Path]] = None,
-    *,
-    conn: Optional[sqlite3.Connection] = None,
-) -> str:
-    """
-    Returns `user_profile.user_timezone` (`DEFAULT_USER_TIMEZONE` when uninitialized),
-    never creating an empty SQLite file when `db_path` does not exist yet.
-    """
-    if conn is not None:
-        return _read_user_timezone_from_conn(conn)
+def get_active_user_timezone(db_path: Optional[Union[str, Path]] = None, *, conn: Optional[sqlite3.Connection] = None) -> str:
+    """Returns `user_profile.user_timezone` without creating an empty SQLite file."""
+    if conn is not None: return _read_user_timezone_from_conn(conn)
     resolved_path = _resolve_readonly_db_path(db_path)
     if not resolved_path.is_file() or resolved_path.is_symlink() or resolved_path.stat().st_size == 0:
         return DEFAULT_USER_TIMEZONE
     with get_db_connection(db_path=resolved_path, write=False) as rconn:
         return _read_user_timezone_from_conn(rconn)
 
-
-def get_external_source_flags(
-    db_path: Optional[Union[str, Path]] = None,
-    *,
-    conn: Optional[sqlite3.Connection] = None,
-) -> Dict[str, bool]:
-    """
-    Returns `{enable_simplefin}` from `user_profile` without creating an on-disk SQLite file
-    when `db_path` has not been initialized yet.
-    """
-    if conn is not None:
-        return _read_external_source_flags_from_conn(conn)
+def get_external_source_flags(db_path: Optional[Union[str, Path]] = None, *, conn: Optional[sqlite3.Connection] = None) -> Dict[str, bool]:
+    """Returns `{enable_simplefin}` from `user_profile` without creating an on-disk SQLite file."""
+    if conn is not None: return _read_external_source_flags_from_conn(conn)
     resolved_path = Path(db_path) if db_path is not None else get_default_db_path()
     if not resolved_path.is_file() or resolved_path.stat().st_size == 0:
-        return {
-            "enable_simplefin": DEFAULT_ENABLE_SIMPLEFIN,
-        }
+        return {"enable_simplefin": DEFAULT_ENABLE_SIMPLEFIN}
     with get_db_connection(db_path=resolved_path, write=False) as rconn:
         return _read_external_source_flags_from_conn(rconn)
 

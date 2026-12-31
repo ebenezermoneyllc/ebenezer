@@ -952,7 +952,7 @@ def test_v0126_to_v0130_forward_migration_backup_and_four_mode_backup_v1_round_t
     assert delete_ss_sweep_record(optimization_goal="heirs", status="all", db_path=legacy_db) is True
 
 
-def test_mcp_household_summary_saved_ss_sweep_stays_under_32kb_with_15_tools(
+def test_mcp_household_summary_saved_ss_sweep_stays_under_32kb_with_21_tools(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -1075,7 +1075,7 @@ def test_mcp_household_summary_saved_ss_sweep_stays_under_32kb_with_15_tools(
         assert len(raw_ln) < 32_767, f"MCP response {len(raw_ln)} bytes >= 32,767 limit"
 
     tools_list_resp = json.loads(raw_lines[1].decode("utf-8"))
-    assert len(tools_list_resp["result"]["tools"]) == 15
+    assert len(tools_list_resp["result"]["tools"]) == 21
 
     summary_resp = json.loads(raw_lines[2].decode("utf-8"))
     parsed_body = json.loads(summary_resp["result"]["content"][0]["text"])
@@ -1233,3 +1233,18 @@ def test_variable_withdrawal_guardrails_and_early_depletion_score_lifetime_spend
     assert dep_62["ending_objective_value"] == 0.0 and dep_69["ending_objective_value"] == 0.0
     assert dep_62["objective_value"] == dep_62["lifetime_spend_optimal"]
     assert dep_62["objective_value"] > dep_69["objective_value"] + 50000.0
+
+    # Verify in_process=True and max_cells produce $0.01-exact cells with zero ProcessPoolExecutor
+    ip_partial = run_ss_claiming_sweep_sync(
+        db_path=dep_db,
+        persist=False,
+        resume=False,
+        max_cells=3,
+        in_process=True,
+    )
+    assert ip_partial["status"] == "partial"
+    assert ip_partial["completed_count"] == 3
+    for k_ip, cell_ip in ip_partial["cells"].items():
+        assert cell_ip["real"]["objective_value"] == pytest.approx(
+            dep_res["cells"][k_ip]["real"]["objective_value"], abs=0.01
+        )

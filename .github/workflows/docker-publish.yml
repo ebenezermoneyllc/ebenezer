@@ -194,6 +194,8 @@ jobs:
             '{"jsonrpc":"2.0","id":3,"method":"resources/list","params":{}}' \
             '{"jsonrpc":"2.0","id":4,"method":"prompts/list","params":{}}' \
             '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_user_input_bounds_and_tax_rules","arguments":{}}}' \
+            '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"get_household_summary","arguments":{"datafile_slug":"demo_household"}}}' \
+            '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"update_mcp_datafile","arguments":{"datafile_slug":"my_household","profile_updates":{"state":"TX"}}}}' \
           | docker run -i --rm \
               -e EBENEZER_DATA_DIR=/data \
               -e EBENEZER_OFFLINE_MARKET_DATA=1 \
@@ -208,14 +210,21 @@ jobs:
 
           raw_text = Path(os.environ["MCP_OUT"]).read_text(encoding="utf-8")
           raw_lines = [ln for ln in raw_text.splitlines() if ln.strip()]
-          assert len(raw_lines) == 5, f"Expected 5 JSON-RPC lines on stdout, got {len(raw_lines)}: {raw_lines}"
+          assert len(raw_lines) == 7, f"Expected 7 JSON-RPC lines on stdout, got {len(raw_lines)}: {raw_lines}"
           msgs = [json.loads(ln) for ln in raw_lines]
           by_id = {m["id"]: m for m in msgs}
           assert by_id[1]["result"]["serverInfo"]["name"] == "Ebenezer Money"
-          assert len(by_id[2]["result"]["tools"]) == 15
+          assert len(by_id[2]["result"]["tools"]) == 21
           assert len(by_id[3]["result"]["resources"]) == 31
           assert len(by_id[4]["result"]["prompts"]) == 7
           assert by_id[5]["result"]["isError"] is False
+          assert by_id[6]["result"]["isError"] is False
+          demo_summary = json.loads(by_id[6]["result"]["content"][0]["text"])
+          assert demo_summary["datafile_slug"] == "demo_household"
+          assert demo_summary["accounts_count"] >= 6
+          assert by_id[7]["result"]["isError"] is True
+          blocked_payload = json.loads(by_id[7]["result"]["content"][0]["text"])
+          assert blocked_payload.get("error_type") == "PermissionError", blocked_payload
           PY
 
   build-native:

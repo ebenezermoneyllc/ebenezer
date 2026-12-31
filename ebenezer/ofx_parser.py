@@ -23,6 +23,7 @@ from ebenezer.db.categories_and_payees import (
 from ebenezer.db.connection import (
     bump_state_revision,
     get_db_connection,
+    is_mcp_readonly_mode,
     normalize_statement_date_str,
 )
 from ebenezer.db.statement_import_matching import import_statement_transaction
@@ -1182,6 +1183,13 @@ def _import_ofx_transactions_impl(
                 db_path=db_path,
                 conn=conn,
             ):
+                did_mutate = True
+
+        if not is_mcp_readonly_mode():
+            lock_cur = conn.execute(
+                "UPDATE system_state SET created_via_mcp = 0 WHERE id = 1 AND COALESCE(created_via_mcp, 0) != 0"
+            )
+            if lock_cur.rowcount:
                 did_mutate = True
 
         if did_mutate:

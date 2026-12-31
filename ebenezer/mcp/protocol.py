@@ -42,20 +42,22 @@ _HEAVY_SECONDARY_KEYS: Tuple[str, ...] = (
     "ticker_dollars",
     "ticker_dollars_by_bucket",
     "nominal_naive_trajectory",
-    "naive_trajectory",
-    "sorr_scenarios",
     "nominal_sorr_scenarios",
     "nominal_retirement_wealth_cone",
     "nominal_naive_retirement_wealth_cone",
 )
 _ARRAY_TRIM_PRIORITY: Tuple[str, ...] = (
+    "evaluated_cells",
     "yearly_rows",
     "trajectory_preview",
     "scenario_trajectory_real",
+    "naive_trajectory",
     "trajectory",
     "nominal_trajectory",
-    "naive_trajectory",
     "nominal_naive_trajectory",
+    "net_worth_history",
+    "category_summary",
+    "beneficiary_account_schedules",
     "recent_trades",
     "trades",
     "transactions",
@@ -284,6 +286,16 @@ def build_budgeted_tool_result(
     res = _wrap(work)
     if _envelope_bytes_len(request_id, res) <= max_total_bytes:
         return res
+
+    if str(work.get("format") or "").startswith("ebenezer_backup_v1"):
+        err_payload = {
+            "error": "Backup payload exceeds 32 KB MCP response budget.",
+            "error_type": "ValueError",
+        }
+        return {
+            "content": [{"type": "text", "text": json.dumps(err_payload, separators=(",", ":"), allow_nan=False)}],
+            "isError": True,
+        }
 
     work["truncated"] = True
     work["response_budget_bytes"] = 32768

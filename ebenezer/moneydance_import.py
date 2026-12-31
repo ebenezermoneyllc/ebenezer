@@ -53,6 +53,7 @@ from ebenezer.db.backup_validators import (
     BACKUP_SCHEMA_VERSION,
     CURRENT_BACKUP_SCHEMA_REVISION,
     migrate_backup_dict,
+    unwrap_compressed_backup_envelope,
 )
 from ebenezer.db.categories_and_payees import (
     CANONICAL_NON_SPEND_SEED_KEYS,
@@ -2079,6 +2080,7 @@ def preview_backup_import_dict(
     Previews a JSON archive (`all_items`), converted Quicken archive (`quicken_csv`),
     or Ebenezer Money `ebenezer_backup_v1` backup (`tables`) without writing to SQLite (`DRY-22`).
     """
+    payload = unwrap_compressed_backup_envelope(payload)
     if is_moneydance_json_dict(payload):
         return preview_moneydance_accounts(payload)
 

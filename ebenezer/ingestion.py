@@ -56,6 +56,7 @@ from ebenezer.db.connection import (
     bump_state_revision,
     get_db_connection,
     get_external_source_flags,
+    is_mcp_readonly_mode,
     normalize_statement_date_str,
     sniff_tabular_delimiter,
 )
@@ -1511,6 +1512,13 @@ def _import_csv_transactions_impl(
                     conn=conn,
                 ):
                     did_mutate = True
+
+        if not is_mcp_readonly_mode():
+            lock_cur = conn.execute(
+                "UPDATE system_state SET created_via_mcp = 0 WHERE id = 1 AND COALESCE(created_via_mcp, 0) != 0"
+            )
+            if lock_cur.rowcount:
+                did_mutate = True
 
         if did_mutate:
             bump_state_revision("import_csv_batch", db_path=db_path, conn=conn)

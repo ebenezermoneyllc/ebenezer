@@ -6,7 +6,7 @@ metadata persistence in `<data_dir>/active_datafile.json`, hot WAL duplication v
 `sqlite3.Connection.backup()`, and fast market price seeding via SQLite `ATTACH DATABASE`.
 """
 
-from contextlib import closing
+from contextlib import closing, nullcontext
 import copy
 from datetime import date, timedelta
 import json
@@ -37,6 +37,8 @@ from ebenezer.db.connection import (
     compute_transaction_fingerprint,
     get_db_connection,
     init_database,
+    is_mcp_readonly_mode,
+    mcp_demo_write_scope,
     utc_now_iso,
 )
 from ebenezer.finance.date_utils import (
@@ -69,10 +71,129 @@ MAX_DATAFILE_SLUG_LENGTH: int = 64
 _SLUG_RE = re.compile(r"\A[a-z0-9][a-z0-9_-]{0,63}\Z", re.ASCII)
 _SAMPLE_NAME_RE = re.compile(r"\A[a-z0-9_]{1,64}\Z", re.ASCII)
 
+BUNDLED_SAMPLE_NAMES: Tuple[str, ...] = (
+    "demo_data",
+    "starter_debt_paydown",
+    "pre_retirement_catchup",
+    "early_retiree_aca_bridge",
+    "medicare_conversion_window",
+    "rmd_and_inherited_ira",
+)
+
 
 def is_demo_datafile_slug(slug: str) -> bool:
     """Returns `True` for `'demo_household'` and any `'demo_<sample>'` scenario datafile."""
     return isinstance(slug, str) and (slug == DEMO_DATAFILE_SLUG or slug.startswith("demo_"))
+
+
+def demo_datafile_slug_for_sample(sample_name: str) -> str:
+    """Maps a bundled sample name (`'demo'`, `'demo_data'`, or `<sample>`) to its isolated `'demo_*'` slug."""
+    if isinstance(sample_name, bool) or not isinstance(sample_name, str):
+        raise ValueError("Sample name must be a non-empty string.")
+    clean = sample_name.strip()
+    if clean in ("demo", "demo_data"):
+        return DEMO_DATAFILE_SLUG
+    if not _SAMPLE_NAME_RE.match(clean):
+        raise ValueError(
+            f"Invalid sample_name {sample_name!r}. Expected 1-64 lowercase alphanumeric or underscore characters."
+        )
+    slug = f"demo_{clean}"
+    if not _SLUG_RE.match(slug):
+        raise ValueError(f"Derived demo datafile slug '{slug}' exceeds {MAX_DATAFILE_SLUG_LENGTH} characters.")
+    return slug
+
+
+def list_bundled_samples(samples_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
+    """
+    Lists bundled `ebenezer_backup_v1` sample datasets from `ebenezer/data/samples/*.json`
+    (or `samples_dir` override), sorted by `(sort_order, name)`.
+    """
+    eff_dir = Path(samples_dir) if samples_dir is not None else (get_bundle_package_dir() / "data" / "samples")
+    samples: List[Dict[str, Any]] = []
+    for path in sorted(eff_dir.glob("*.json")):
+        if path.is_symlink() or not path.is_file():
+            continue
+        parsed = json.loads(path.read_text(encoding="utf-8"))
+        raw_meta = parsed.get("meta") if isinstance(parsed, dict) else {}
+        meta = raw_meta if isinstance(raw_meta, dict) else {}
+        raw_hl = meta.get("highlights")
+        highlights = (
+            [str(h).strip() for h in raw_hl if str(h).strip()]
+            if isinstance(raw_hl, list)
+            else ([str(raw_hl).strip()] if raw_hl and str(raw_hl).strip() else [])
+        )
+        samples.append(
+            {
+                "name": path.stem,
+                "datafile_slug": demo_datafile_slug_for_sample(path.stem),
+                "display_name": str(meta.get("display_name") or path.stem),
+                "title": str(meta.get("title") or meta.get("display_name") or path.stem),
+                "stage_badge": str(meta.get("stage_badge") or ""),
+                "household_summary": str(meta.get("household_summary") or ""),
+                "net_worth_summary": str(meta.get("net_worth_summary") or ""),
+                "highlights": highlights,
+                "description": str(meta.get("description") or ""),
+                "sort_order": int(meta.get("sort_order", 999)),
+                "reference_date": meta.get("reference_date"),
+            }
+        )
+    samples.sort(key=lambda s: (int(s["sort_order"]), str(s["name"])))
+    return samples
+
+
+def load_bundled_sample_dict(
+    sample_or_slug: str,
+    samples_dir: Optional[Path] = None,
+    *,
+    allow_demo_aliases: bool = True,
+) -> Tuple[str, str, Dict[str, Any]]:
+    """
+    Resolves and loads a bundled sample JSON by `<sample_name>` (plus `'demo'`,
+    `'demo_household'`, and `'demo_<sample_name>'` when `allow_demo_aliases=True`),
+    enforcing strict directory containment and returning `(clean_sample_name, target_demo_slug, parsed_dict)`.
+    """
+    if isinstance(sample_or_slug, bool) or not isinstance(sample_or_slug, str):
+        raise ValueError("Sample name must be a non-empty string.")
+    raw = sample_or_slug.strip()
+    if not raw:
+        raise ValueError("Sample name cannot be empty.")
+
+    eff_dir = Path(samples_dir) if samples_dir is not None else (get_bundle_package_dir() / "data" / "samples")
+    samples_dir_norm = os.path.normpath(str(eff_dir.resolve()))
+
+    if allow_demo_aliases and raw in ("demo", "demo_data", DEMO_DATAFILE_SLUG):
+        clean_sample = "demo_data"
+    elif allow_demo_aliases and raw.startswith("demo_") and _SAMPLE_NAME_RE.match(raw[len("demo_") :]):
+        direct_cand = os.path.normpath(str((Path(samples_dir_norm) / f"{raw}.json").resolve()))
+        if (
+            direct_cand.startswith(samples_dir_norm + os.sep)
+            and os.path.dirname(direct_cand) == samples_dir_norm
+            and Path(direct_cand).is_file()
+        ):
+            clean_sample = raw
+        else:
+            clean_sample = raw[len("demo_") :]
+    else:
+        if not _SAMPLE_NAME_RE.match(raw):
+            raise ValueError(
+                f"Invalid sample_name {sample_or_slug!r}. Expected 1-64 lowercase alphanumeric or underscore characters."
+            )
+        clean_sample = raw
+
+    target_slug = demo_datafile_slug_for_sample(clean_sample)
+    cand_norm = os.path.normpath(str((Path(samples_dir_norm) / f"{clean_sample}.json").resolve()))
+    if (
+        not cand_norm.startswith(samples_dir_norm + os.sep)
+        or os.path.dirname(cand_norm) != samples_dir_norm
+    ):
+        raise ValueError(f"Sample '{clean_sample}' escapes bundled samples directory.")
+    sample_path = Path(cand_norm)
+    if sample_path.is_symlink() or not sample_path.is_file():
+        raise FileNotFoundError(f"Unknown sample dataset '{clean_sample}'.")
+    parsed = json.loads(sample_path.read_text(encoding="utf-8"))
+    if not isinstance(parsed, dict):
+        raise ValueError(f"Sample dataset '{clean_sample}' root must be a JSON object.")
+    return clean_sample, target_slug, parsed
 
 
 def _resolve_base_data_dir(data_dir: Optional[Union[str, Path]] = None) -> Path:
@@ -496,6 +617,21 @@ def resolve_active_db_path(
     return _resolve_datafile_path(meta["active_slug"], base_dir)
 
 
+def set_datafile_created_via_mcp(
+    db_path: Union[str, Path],
+    enabled: bool,
+    *,
+    conn: Optional[sqlite3.Connection] = None,
+) -> None:
+    """Stamps `system_state.created_via_mcp` (`1` or `0`) for provenance-based MCP write gating."""
+    val = 1 if enabled else 0
+    if conn is not None:
+        conn.execute("UPDATE system_state SET created_via_mcp = ? WHERE id = 1", (val,))
+        return
+    with get_db_connection(db_path=db_path, write=True) as wconn:
+        wconn.execute("UPDATE system_state SET created_via_mcp = ? WHERE id = 1", (val,))
+
+
 def get_datafiles_status_readonly(data_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
     """
     Returns datafile manifest without mutating `EBENEZER_DB_PATH` single-file sandboxes
@@ -511,7 +647,7 @@ def get_datafiles_status_readonly(data_dir: Optional[Union[str, Path]] = None) -
         and not _metadata_file_path(base_dir).exists()
     ):
         p = Path(env_db_path)
-        sz, a_cnt, t_cnt = _inspect_datafile_stats(p)
+        sz, a_cnt, t_cnt, mcp_w = _inspect_datafile_stats(p)
         now = utc_now_iso()
         entry = {
             "slug": DEFAULT_DATAFILE_SLUG,
@@ -519,6 +655,7 @@ def get_datafiles_status_readonly(data_dir: Optional[Union[str, Path]] = None) -
             "db_path": str(p),
             "is_active": True,
             "is_demo": False,
+            "mcp_writable": bool(mcp_w),
             "size_bytes": sz,
             "account_count": a_cnt,
             "transaction_count": t_cnt,
@@ -534,10 +671,10 @@ def get_datafiles_status_readonly(data_dir: Optional[Union[str, Path]] = None) -
     return list_datafiles(data_dir=data_dir)
 
 
-def _inspect_datafile_stats(db_path: Path) -> Tuple[int, int, int]:
-    """Returns `(size_bytes, account_count, transaction_count)` for a datafile."""
+def _inspect_datafile_stats(db_path: Path) -> Tuple[int, int, int, bool]:
+    """Returns `(size_bytes, account_count, transaction_count, mcp_writable)` for a datafile."""
     if not db_path.is_file() or db_path.is_symlink():
-        return 0, 0, 0
+        return 0, 0, 0, False
 
     size_bytes = db_path.stat().st_size
     wal_path = Path(f"{db_path}-wal")
@@ -545,16 +682,17 @@ def _inspect_datafile_stats(db_path: Path) -> Tuple[int, int, int]:
         size_bytes += wal_path.stat().st_size
 
     if size_bytes == 0:
-        return 0, 0, 0
+        return 0, 0, 0, False
 
     acct_count = 0
     tx_count = 0
+    mcp_writable = False
     try:
         with get_db_connection(db_path=db_path, write=False) as conn:
             tables = {
                 str(r["name"])
                 for r in conn.execute(
-                    "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('accounts', 'transactions')"
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('accounts', 'transactions', 'system_state')"
                 ).fetchall()
             }
             if "accounts" in tables:
@@ -571,10 +709,19 @@ def _inspect_datafile_stats(db_path: Path) -> Tuple[int, int, int]:
                 else:
                     row_t = conn.execute("SELECT COUNT(*) AS c FROM transactions").fetchone()
                 tx_count = int(row_t["c"]) if row_t else 0
+            if "system_state" in tables:
+                sys_cols = {
+                    str(r["name"]) for r in conn.execute("PRAGMA table_info(system_state)").fetchall()
+                }
+                if "created_via_mcp" in sys_cols:
+                    row_m = conn.execute(
+                        "SELECT COALESCE(created_via_mcp, 0) AS m FROM system_state WHERE id = 1"
+                    ).fetchone()
+                    mcp_writable = bool(row_m and int(row_m["m"] or 0) == 1)
     except sqlite3.Error:
         pass
 
-    return size_bytes, acct_count, tx_count
+    return size_bytes, acct_count, tx_count, mcp_writable
 
 
 def list_datafiles(data_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
@@ -594,7 +741,7 @@ def list_datafiles(data_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any
         for entry in meta["files"]:
             slug = entry["slug"]
             db_path = _resolve_datafile_path(slug, base_dir)
-            size_bytes, acct_cnt, tx_cnt = _inspect_datafile_stats(db_path)
+            size_bytes, acct_cnt, tx_cnt, mcp_w = _inspect_datafile_stats(db_path)
             is_active = slug == active_slug
             if is_active:
                 active_display_name = entry["display_name"]
@@ -606,6 +753,7 @@ def list_datafiles(data_dir: Optional[Union[str, Path]] = None) -> Dict[str, Any
                     "db_path": str(db_path),
                     "is_active": is_active,
                     "is_demo": is_demo_datafile_slug(slug),
+                    "mcp_writable": bool(mcp_w),
                     "size_bytes": size_bytes,
                     "account_count": acct_cnt,
                     "transaction_count": tx_cnt,
@@ -745,6 +893,8 @@ def create_datafile(
                 _copy_market_prices_fast(Path(seed_market_from_db), target_path)
             if seed_profile_from_db is not None:
                 _copy_user_profile_fast(Path(seed_profile_from_db), target_path)
+            if not is_mcp_readonly_mode():
+                set_datafile_created_via_mcp(target_path, False)
         except BaseException:
             _unlink_db_and_sidecars(target_path)
             raise
@@ -796,6 +946,8 @@ def duplicate_datafile(
             init_database(db_path=dest_path)
             with get_db_connection(db_path=dest_path, write=True) as dconn:
                 dconn.execute("UPDATE user_profile SET gdrive_sync_path = '' WHERE id = 1")
+                if not is_mcp_readonly_mode():
+                    set_datafile_created_via_mcp(dest_path, False, conn=dconn)
         except BaseException:
             _unlink_db_and_sidecars(dest_path)
             raise
@@ -1225,6 +1377,7 @@ def import_sqlite_datafile(
                             "WHERE id = 1",
                             (staged_state_rev, staged_state_rev),
                         )
+                    set_datafile_created_via_mcp(clean_db, False, conn=sconn)
                     bump_state_revision("import_sqlite_datafile", db_path=clean_db, conn=sconn)
             except DatabaseVersionError as exc:
                 raise ValueError(str(exc)) from exc
@@ -1616,33 +1769,39 @@ def _rebuild_stale_demo_db_if_needed(
     ):
         raise ValueError(f"Demo sample slug '{slug}' escapes bundled samples directory.")
     sample_json_path = Path(sample_cand_str)
-    _unlink_db_and_sidecars(db_path)
-    init_database(db_path=db_path)
-    if not sample_json_path.is_file():
-        return True
+    mcp_ro = is_mcp_readonly_mode()
+    scope = mcp_demo_write_scope(db_path) if mcp_ro else nullcontext()
+    with scope:
+        _unlink_db_and_sidecars(db_path)
+        init_database(db_path=db_path)
+        if not sample_json_path.is_file():
+            if mcp_ro:
+                set_datafile_created_via_mcp(db_path, True)
+            return True
 
-    raw_demo = json.loads(sample_json_path.read_text(encoding="utf-8"))
-    raw_meta = raw_demo.get("meta") if isinstance(raw_demo.get("meta"), dict) else {}
-    shifted_demo = (
-        shift_sample_dates(copy.deepcopy(raw_demo))
-        if isinstance(raw_meta, dict)
-        and raw_meta.get("reference_date")
-        and isinstance(raw_demo.get("tables"), dict)
-        else raw_demo
-    )
-    for other_file in meta.get("files", []):
-        other_path = _resolve_datafile_path(other_file["slug"], base_dir)
-        if other_path.is_file() and other_path.resolve() != db_path.resolve():
-            try:
-                if _copy_market_prices_fast(other_path, db_path) > 0:
-                    break
-            except Exception:
-                continue
-    import_backup_dict(shifted_demo, db_path=db_path)
-    with get_db_connection(db_path=db_path, write=True) as dconn:
-        dconn.execute(
-            "UPDATE user_profile SET profile_configured = 1, onboarding_completed = 1, gdrive_sync_path = '' WHERE id = 1"
+        raw_demo = json.loads(sample_json_path.read_text(encoding="utf-8"))
+        raw_meta = raw_demo.get("meta") if isinstance(raw_demo.get("meta"), dict) else {}
+        shifted_demo = (
+            shift_sample_dates(copy.deepcopy(raw_demo))
+            if isinstance(raw_meta, dict)
+            and raw_meta.get("reference_date")
+            and isinstance(raw_demo.get("tables"), dict)
+            else raw_demo
         )
+        for other_file in meta.get("files", []):
+            other_path = _resolve_datafile_path(other_file["slug"], base_dir)
+            if other_path.is_file() and other_path.resolve() != db_path.resolve():
+                try:
+                    if _copy_market_prices_fast(other_path, db_path) > 0:
+                        break
+                except Exception:
+                    continue
+        import_backup_dict(shifted_demo, db_path=db_path)
+        with get_db_connection(db_path=db_path, write=True) as dconn:
+            dconn.execute(
+                "UPDATE user_profile SET profile_configured = 1, onboarding_completed = 1, gdrive_sync_path = '' WHERE id = 1"
+            )
+            set_datafile_created_via_mcp(db_path, mcp_ro, conn=dconn)
     return True
 
 
@@ -1651,16 +1810,22 @@ def ensure_demo_datafile(
     sample_name: str = "demo_data",
     display_name: Optional[str] = None,
     data_dir: Optional[Union[str, Path]] = None,
+    switch_to: bool = True,
+    created_via_mcp: bool = False,
 ) -> Dict[str, Any]:
     """
     Creates or refreshes an isolated demo scenario datafile (`'demo_household'` for
     `'demo_data'`/`'demo'`, or `'demo_<sample_name>'` for other bundled scenarios), shifts
     sample dates & birth years to `user_today(user_timezone)`, seeds `market_prices` via fast SQLite
-    `ATTACH DATABASE` copy when available, imports `demo_backup_dict`, and switches the
-    active datafile without modifying `'my_household'`.
+    `ATTACH DATABASE` copy when available, imports `demo_backup_dict`, and optionally switches the
+    active datafile (`switch_to=True` by default) without modifying `'my_household'`.
     """
     if not isinstance(demo_backup_dict, dict):
         raise ValueError("demo_backup_dict must be a dictionary matching 'ebenezer_backup_v1'.")
+    if not isinstance(switch_to, bool):
+        raise ValueError("switch_to must be a boolean.")
+    if not isinstance(created_via_mcp, bool):
+        raise ValueError("created_via_mcp must be a boolean.")
     if isinstance(sample_name, bool) or not isinstance(sample_name, str) or not _SAMPLE_NAME_RE.match(sample_name):
         raise ValueError(
             f"Invalid sample_name {sample_name!r}. Expected 1-64 lowercase alphanumeric or underscore characters."
@@ -1671,10 +1836,8 @@ def ensure_demo_datafile(
     with DB_WRITE_LOCK:
         base_dir = _resolve_base_data_dir(data_dir)
         meta = _ensure_initialized(base_dir, allow_external_env_seed=(data_dir is None))
-        target_slug = (
-            DEMO_DATAFILE_SLUG
-            if clean_sample == "demo_data"
-            else validate_datafile_slug(f"demo_{clean_sample}", data_dir=base_dir)
+        target_slug = validate_datafile_slug(
+            demo_datafile_slug_for_sample(clean_sample), data_dir=base_dir
         )
         raw_meta = demo_backup_dict.get("meta") if isinstance(demo_backup_dict.get("meta"), dict) else {}
         fallback_disp = (
@@ -1722,6 +1885,7 @@ def ensure_demo_datafile(
                 dconn.execute(
                     "UPDATE user_profile SET profile_configured = 1, onboarding_completed = 1, gdrive_sync_path = '' WHERE id = 1"
                 )
+                set_datafile_created_via_mcp(demo_path, created_via_mcp, conn=dconn)
         except BaseException:
             if not existed_before:
                 _unlink_db_and_sidecars(demo_path)
@@ -1742,7 +1906,8 @@ def ensure_demo_datafile(
             demo_entry["display_name"] = resolved_display
             demo_entry["updated_at"] = now
 
-        meta["active_slug"] = target_slug
+        if switch_to:
+            meta["active_slug"] = target_slug
         _write_metadata_atomic(base_dir, meta)
 
         state = list_datafiles(data_dir=base_dir)

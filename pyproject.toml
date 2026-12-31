@@ -10,6 +10,22 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "FSL-1.1-ALv2" }
 authors = [{ name = "Paul Dunn" }]
+keywords = [
+    "personal-finance",
+    "local-first",
+    "self-hosted",
+    "sqlite",
+    "mcp-server",
+    "model-context-protocol",
+    "retirement-planning",
+    "roth-conversion",
+    "social-security",
+    "portfolio-backtesting",
+    "fire",
+    "ofx",
+    "simplefin",
+    "fair-source",
+]
 dependencies = [
     "fastapi>=0.110.0",
     "uvicorn>=0.27.0",
@@ -24,7 +40,10 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://ebenezermoney.com"
+Documentation = "https://ebenezermoney.com/self-hosted/"
+"MCP Server" = "https://ebenezermoney.com/mcp/"
 Repository = "https://github.com/ebenezermoneyllc/ebenezer"
+Changelog = "https://github.com/ebenezermoneyllc/ebenezer/blob/main/CHANGELOG.md"
 Issues = "https://github.com/ebenezermoneyllc/ebenezer/issues"
 
 [project.optional-dependencies]

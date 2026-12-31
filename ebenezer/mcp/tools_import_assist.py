@@ -11,7 +11,10 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ebenezer.config import get_default_data_dir
-from ebenezer.db.backup_validators import migrate_backup_dict
+from ebenezer.db.backup_validators import (
+    migrate_backup_dict,
+    unwrap_compressed_backup_envelope,
+)
 from ebenezer.import_diagnostics import build_zero_pii_import_diagnostic
 from ebenezer.ingestion import (
     decode_uploaded_statement_bytes,
@@ -75,13 +78,10 @@ IMPORT_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Inspect an external local bank or brokerage export file (CSV, TSV, OFX/QFX, Quicken CSV, JSON, or "
-            "magic-byte .xls/.xlsx/.pdf up to 64 MiB) and return a zero-PII structural summary (detected format, "
-            "encoding, column headers, date/amount shapes, and conversion guidance) without exposing personal "
-            "values or touching SQLite. Use this to map unfamiliar statement headers or troubleshoot unrecognized "
-            "export formats with zero PII exposure; to dry-run full row-by-row parsing, duplicate counts, and "
-            "line-level parser errors, use validate_import_file instead. Blocks symlinks, '..' traversal, "
-            "dot-directories, sensitive extensions, and files inside the Ebenezer data directory."
+            "Inspect an external bank/brokerage export file (CSV, TSV, OFX/QFX, Quicken CSV, JSON, or "
+            ".xls/.xlsx/.pdf up to 64 MiB) and return a zero-PII structural summary (format, encoding, "
+            "headers, date/amount shapes) without touching SQLite. Blocks symlinks, '..', dot-directories, "
+            "sensitive extensions, and Ebenezer data files."
         ),
         "inputSchema": {
             "type": "object",
@@ -90,7 +90,7 @@ IMPORT_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "properties": {
                 "file_path": {
                     "type": "string",
-                    "description": "Filesystem path to an external statement export file (<= 64 MiB) outside dot-directories and the Ebenezer data directory.",
+                    "description": "External statement file path (<= 64 MiB) outside dot-dirs and Ebenezer data_dir.",
                 },
             },
         },
@@ -107,12 +107,8 @@ IMPORT_TOOL_SCHEMAS: List[Dict[str, Any]] = [
         },
         "description": (
             "Dry-run parse and validate an external CSV, TSV, OFX/QFX, Quicken CSV, Moneydance JSON, or "
-            "ebenezer_backup_v1 JSON file with zero SQLite writes, returning valid status, parsed_row_count, "
-            "date_range, tx_type_counts, warnings, and line-level parser errors. Use this to verify an export "
-            "file parses cleanly before importing it in the UI; for a zero-PII header-only structural check on "
-            "an unfamiliar CSV or legacy .xls/.xlsx/.pdf file use diagnose_statement_file, and to reconcile "
-            "already-imported register rows use preview_account_reconcile. Rejects legacy QIF/QTX files and "
-            "enforces the 64 MiB path sandbox excluding dot-directories and internal Ebenezer datafiles."
+            "ebenezer_backup_v1 JSON file with zero SQLite writes, returning valid, parsed_row_count, "
+            "date_range, tx_type_counts, warnings, and parser errors. Rejects QIF/QTX and enforces the 64 MiB path sandbox."
         ),
         "inputSchema": {
             "type": "object",
@@ -121,26 +117,26 @@ IMPORT_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "properties": {
                 "file_path": {
                     "type": "string",
-                    "description": "Filesystem path to the external CSV, TSV, OFX/QFX, Quicken, Moneydance, or ebenezer_backup_v1 file (<= 64 MiB).",
+                    "description": "External CSV, TSV, OFX/QFX, Quicken, Moneydance, or backup file path (<= 64 MiB).",
                 },
                 "datafile_slug": {
                     "type": "string",
-                    "description": "Optional household datafile slug used for read-only account lookup or duplicate-fingerprint preview (defaults to active datafile).",
+                    "description": "Optional datafile slug for account/duplicate lookup (omit for active).",
                 },
                 "account_id": {
                     "type": "integer",
                     "minimum": 1,
-                    "description": "Optional target account ID from list_accounts for single-account CSV/OFX dry-run validation.",
+                    "description": "Optional target account_id for single-account CSV/OFX dry-run.",
                 },
                 "format_hint": {
                     "type": "string",
                     "enum": list(_VALID_FORMAT_HINTS),
                     "default": "auto",
-                    "description": "Parser format override ('auto' infers format from magic bytes, headers, and file extension).",
+                    "description": "Parser format override ('auto' infers from magic bytes and headers).",
                 },
                 "column_mapping": {
                     "type": "object",
-                    "description": "Optional explicit CSV/TSV column mapping (such as {'date': 'Post Date', 'amount': 'Amount', 'payee': 'Description'}).",
+                    "description": "Optional CSV/TSV column mapping (e.g. {'date':'Post Date','amount':'Amount'}).",
                 },
             },
         },
@@ -459,6 +455,7 @@ def build_import_tool_handlers(ctx: McpContext) -> Dict[str, Callable[[Dict[str,
             parsed_json = json.loads(text)
             if not isinstance(parsed_json, dict):
                 raise ValueError("JSON import root must be a JSON object.")
+            parsed_json = unwrap_compressed_backup_envelope(parsed_json)
             if format_hint == "moneydance" or is_moneydance_json_dict(parsed_json):
                 bk_prev = preview_backup_import_dict(parsed_json, source_format="moneydance")
                 json_kind = "moneydance"

@@ -31,6 +31,8 @@ GITHUB_ORG_URL: str = "https://github.com/ebenezermoneyllc"
 GITHUB_REPO_URL: str = f"{GITHUB_ORG_URL}/ebenezer"
 GITHUB_DISCUSSIONS_URL: str = f"{GITHUB_REPO_URL}/discussions"
 GITHUB_ISSUES_URL: str = f"{GITHUB_REPO_URL}/issues"
+GLAMA_MCP_SERVER_URL: str = "https://glama.ai/mcp/servers/ebenezermoneyllc/ebenezer"
+MCP_REGISTRY_SERVER_NAME: str = "io.github.ebenezermoneyllc/ebenezer"
 
 # Author & Publisher E-E-A-T identity synced with `ebenezer/data/legal/about.md`
 PUBLISHER_NAME: str = "Ebenezer Money LLC"
@@ -699,6 +701,7 @@ def render_static_doc_page_html(
         <a href="/retirement-tax-planner/">Retirement Tax</a>
         <a href="/compare/">Compare</a>
         <a href="/architecture/">Architecture</a>
+        <a href="/mcp/">MCP Server</a>
         <a href="/guides/">Financial Guides</a>
         <a href="/guides/feed.xml">RSS Feed</a>
         <a href="{esc_github}" target="_blank" rel="noopener noreferrer">GitHub</a>
@@ -913,7 +916,7 @@ def build_home_sections_html(
       <h3>What happens when future IRS tax brackets change or new releases ship?</h3>
       <p>Your local install runs offline forever with no license server, federal and state brackets live in readable Python files you can update yourself, and <code>git pull</code> upgrades create automatic <code>.bak</code> SQLite safety backups before any schema change (<a href="/architecture/#ai-and-upgrades">Architecture &amp; Upgrades</a>).</p>
       <h3>Can I connect Claude, Gemini, Codex, or local Ollama without uploading my ledger?</h3>
-      <p>Yes. Register Ebenezer Money's local MCP command once in Claude, Gemini CLI, Codex, Cursor, or local Ollama apps (no port or manual terminal server needed) for strict read-only access to your existing data files with optional privacy masking (<a href="/self-hosted/#local-mcp-server">Local MCP Server</a>).</p>
+      <p>Yes. Register Ebenezer Money's local MCP command once in Claude, Gemini CLI, Codex, Cursor, or local Ollama apps (no port or manual terminal server needed) for strict read-only access to your existing data files with optional privacy masking (<a href="/mcp/">Personal Finance MCP Server</a> · <a href="/self-hosted/#local-mcp-server">Local MCP Setup</a>).</p>
     </section>
 
     <section class="static-doc-card static-doc-pricing-card" id="get-started">
@@ -1007,8 +1010,8 @@ docker exec ebenezer python -m ebenezer --print-passcode</code></pre>
       <h2>Local Read-Only MCP Server (Claude, Gemini CLI, Codex, Cursor &amp; Local Ollama)</h2>
       <p>Connect <strong>Claude Desktop</strong>, <strong>Claude Code</strong>, <strong>Gemini CLI</strong>, <strong>Google Antigravity</strong>, <strong>OpenAI Codex CLI</strong>, <strong>Cursor</strong>, <strong>Windsurf</strong>, <strong>Zed</strong>, and <strong>local offline Ollama clients (LM Studio, Continue, Cline)</strong> directly to your local SQLite registers, portfolio backtester, and 2026 U.S. tax simulator — with zero cloud uploads. No TCP port is used and you do <strong>not</strong> start <code>--mcp</code> manually in a terminal: register the command once, and your AI app launches <code>python -m ebenezer --mcp</code> itself in the background over private local <code>stdio</code> pipes:</p>
       <ul>
-        <li><strong>15 Read-Only &amp; Stateless Tools, 31 Resources &amp; 7 Prompts:</strong> Inspect balances, query register entries, preview account reconciliations, run stateless What-If tax and portfolio scenarios, clone isolated scenario files, diagnose statement imports, and read all {metrics["guide_count"]} financial guides inside a strict <code>&lt; 32 KB</code> response budget.</li>
-        <li><strong>Strict Read-Only Mode &amp; Privacy Redaction (<code>--mcp-redact-details</code>):</strong> Existing household <code>.db</code> files open in strict read-only database mode (<code>PRAGMA query_only=ON</code> — the AI cannot edit or delete your existing household data, with zero delete tools and zero <code>secrets.json</code> access). Passing <code>--mcp-redact-details</code> masks person names, payees, memos, big-purchase notes, payee rules, and <code>4+</code>-digit account numbers to <code>"••••"</code> while keeping every dollar total exact to <code>$0.01</code>.</li>
+        <li><strong>21 Read-Only, Sandbox &amp; Import Tools, 31 Resources &amp; 7 Prompts:</strong> Inspect balances, query register entries, preview account reconciliations, inspect full retirement trajectories and Social Security claiming sweeps, run stateless What-If tax and portfolio scenarios, load bundled demo households, iteratively build or export isolated sandbox files (<code>update_mcp_datafile</code>, <code>export_mcp_datafile_backup</code>), clone scenario files, diagnose statement imports, and read all {metrics["guide_count"]} financial guides inside a strict <code>&lt; 32 KB</code> response budget.</li>
+        <li><strong>Strict Read-Only Database Mode, Provenance Guard (<code>created_via_mcp</code>) &amp; Privacy Redaction (<code>--mcp-redact-details</code>):</strong> <code>my_household.db</code> and any user-imported household file (<code>created_via_mcp = 0</code>, automatically locked read-only on Web UI CSV/OFX/SimpleFIN/backup/SQLite imports) open in strict read-only database mode (<code>PRAGMA query_only=ON</code> — the AI cannot edit or delete your real household data, with zero delete tools and zero <code>secrets.json</code> access), restricting MCP writes strictly to isolated MCP-created sandboxes/clones/demos. Passing <code>--mcp-redact-details</code> masks person names, payees, memos, big-purchase notes, payee rules, and <code>4+</code>-digit account numbers to <code>"••••"</code> while keeping every dollar total exact to <code>$0.01</code>.</li>
         <li><strong>1-Click Setup in Settings:</strong> From <code>127.0.0.1</code>, open <strong>Settings → Data Files, Backups &amp; Portability → Connect AI Assistant (Local Read-Only MCP)</strong> to copy ready-to-paste <code>mcpServers</code> JSON or CLI commands across local <code>.venv</code>, <code>docker exec -i</code>, and standalone <code>docker run -i</code> modes.</li>
       </ul>
       <pre class="static-doc-code"><code># Register once in Claude Code CLI, Gemini CLI, or OpenAI Codex CLI (no manual server needed)
@@ -1021,6 +1024,10 @@ claude mcp add ebenezer -- docker exec -i ebenezer python -m ebenezer --mcp --mc
 
 # Or paste into mcpServers JSON (Claude Desktop, Cursor, Windsurf, Zed, Antigravity, LM Studio, Continue, Cline)
 {{"mcpServers":{{"ebenezer-money":{{"command":"docker","args":["run","-i","--rm","-v","ebenezer_data:/data","ghcr.io/ebenezermoneyllc/ebenezer:latest","python","-m","ebenezer","--mcp","--mcp-redact-details"]}}}}}}</code></pre>
+      <div class="static-doc-download-actions">
+        <a class="btn btn-primary" href="/mcp/">Explore All 21 MCP Tools &amp; Setup →</a>
+        <a class="btn" href="{html.escape(GLAMA_MCP_SERVER_URL, quote=True)}" target="_blank" rel="noopener noreferrer">Try in Browser on Glama →</a>
+      </div>
     </section>
 
     <section class="static-doc-card" id="self-hosted-next">
@@ -1123,7 +1130,7 @@ def build_compare_sections_html(
       <ul>
         <li><strong>Multi-Account Quicken CSV/TSV Migration:</strong> Built-in read-only importer previews accounts, pairs inter-account transfers across checking, credit card, and brokerage registers, and stamps SHA-256 fingerprints so re-imports never create duplicate rows (legacy <code>.QIF</code> is excluded due to ambiguous dates and missing IDs).</li>
         <li><strong>Open Local SQLite Ownership:</strong> Your database lives in unencrypted SQLite (<code>files/*.db</code>) with full UTF-8 CSV and documented JSON exports.</li>
-        <li><strong>Read-Only Local MCP Server (<code>--mcp --mcp-redact-details</code>):</strong> Unlike closed cloud apps that lock assistant integrations behind hosted accounts, Ebenezer Money includes a local stdio MCP server (<code>15</code> tools, <code>31</code> resources, <code>7</code> prompts) with SQLite <code>PRAGMA query_only=ON</code> and optional PII redaction (<a href="/self-hosted/#local-mcp-server">Local MCP Setup</a>).</li>
+        <li><strong>Read-Only Local MCP Server (<code>--mcp --mcp-redact-details</code>):</strong> Unlike closed cloud apps that lock assistant integrations behind hosted accounts, Ebenezer Money includes a local stdio MCP server (<code>21</code> tools, <code>31</code> resources, <code>7</code> prompts) with <code>PRAGMA query_only=ON</code> on user datafiles, isolated MCP-created sandboxes, and optional PII redaction (<a href="/mcp/">MCP Server</a> · <a href="/self-hosted/#local-mcp-server">Local MCP Setup</a>).</li>
       </ul>
     </section>
 
@@ -1141,7 +1148,7 @@ def build_compare_sections_html(
         <li><strong>Algorithmic Contrast — Backward Bellman DP vs. Fixed Single-Bracket Sweeps:</strong> Across retirement planning tools and spreadsheets generally, a fixed single-bracket conversion sweep tests one uniform tax ceiling across every retirement year, whereas Two-Stage Bellman dynamic programming solves backward from the end of the plan so target conversion ceilings can shift across pre-65 ACA healthcare years, post-65 Medicare IRMAA windows, and age-73/75 Required Minimum Distribution phases.</li>
         <li><strong>Joint 9 × 9 Social Security Claiming Grid vs. Standalone Break-Even Calculators:</strong> Standalone break-even Social Security calculators hold non-benefit taxes fixed, ignoring how earlier or later claiming shrinks Roth conversion room, enters pre-65 ACA 400% FPL MAGI at 100% of gross benefits, triggers 2-year Medicare IRMAA lookbacks, caps SSA spousal top-ups at 50% (0% delayed credits past 67), and interacts with compressed Single survivor tax brackets. Ebenezer Money evaluates all 81 couple claiming combinations (ages 62–70 × 62–70) straight from local SQLite balances, re-solving backward Bellman DP Roth conversions for every pair.</li>
         <li><strong>Inspectable Math &amp; Local Tests:</strong> Every bracket, phaseout, and backward-induction step lives in readable Python modules (<code>tax_engine.py</code>, <code>state_tax_tables.py</code>, <code>dp_backward_optimizer.py</code>) verified by {metrics["test_count"]:,} automated tests on GitHub.</li>
-        <li><strong>Read-Only Local MCP Server (<code>--mcp --mcp-redact-details</code>):</strong> Unlike closed cloud apps that lock assistant integrations behind hosted accounts, Ebenezer Money includes a local stdio MCP server (<code>15</code> tools, <code>31</code> resources, <code>7</code> prompts) with SQLite <code>PRAGMA query_only=ON</code> and optional PII redaction (<a href="/self-hosted/#local-mcp-server">Local MCP Setup</a>).</li>
+        <li><strong>Read-Only Local MCP Server (<code>--mcp --mcp-redact-details</code>):</strong> Unlike closed cloud apps that lock assistant integrations behind hosted accounts, Ebenezer Money includes a local stdio MCP server (<code>21</code> tools, <code>31</code> resources, <code>7</code> prompts) with <code>PRAGMA query_only=ON</code> on user datafiles, isolated MCP-created sandboxes, and optional PII redaction (<a href="/mcp/">MCP Server</a> · <a href="/self-hosted/#local-mcp-server">Local MCP Setup</a>).</li>
       </ul>
     </section>
 
@@ -1199,7 +1206,7 @@ def build_retirement_tax_sections_html(
         <li><strong>50-State + DC Progressive Brackets, Planned Relocation, LTCG &amp; NIIT:</strong> Evaluates {STATUTORY_TAX_MODEL_YEAR} progressive brackets across all 50 states plus DC (including WA capital-gains tiers, MA millionaire surtax, 8 zero-tax states, state retirement/SS exemptions, additive local tax rates, and planned retirement state moves), stacks long-term capital gains and empirical Taxable equity qualified dividends above ordinary income, applies the <code>3.8%</code> NIIT, and computes IRC §86 Social Security taxation.</li>
         <li><strong>Pre-65 ACA §36B Cliffs, Constant-Risk Tax Location, HSA &amp; 2-Year IRMAA:</strong> Shelters ordinary-income bonds inside Traditional accounts while holding growth stocks in Roth and Taxable accounts with zero household risk drift, counts empirical Taxable stock dividends and spilled bond interest toward the <code>138%–400%</code> FPL ACA cliff and 2-year Medicare Part B/D IRMAA lookbacks, and applies a dedicated HSA medical-first sub-ledger (IRC §223(f)).</li>
         <li><strong>Pre-60 5-Year Ladders, SECURE 2.0 RMDs, Rule 72(t) SEPP, 10-Year Inherited IRAs &amp; 40% Estate Tax:</strong> Models pre-age-60 5-year Roth conversion ladders (IRC §408A(d)(3)(F) 5-year cash runway check and oldest-first seasoning rules), non-aggregated 401(k) vs. IRA RMDs (including IRS Joint Life Table II for spouses <code>&gt; 10</code> years younger), Rule 72(t) SEPP, 10-year Inherited IRA schedules, MFJ-to-Single survivor transitions, and the <code>40%</code> IRC §2001/§691(c) federal estate tax above <code>$15M</code> Single / <code>$30M</code> MFJ.</li>
-        <li><strong>Read-Only Local MCP Server (<code>--mcp --mcp-redact-details</code>):</strong> Unlike closed cloud apps that lock assistant integrations behind hosted accounts, Ebenezer Money includes a local stdio MCP server (<code>15</code> tools, <code>31</code> resources, <code>7</code> prompts) with SQLite <code>PRAGMA query_only=ON</code> and optional PII redaction (<a href="/self-hosted/#local-mcp-server">Local MCP Setup</a>).</li>
+        <li><strong>Read-Only Local MCP Server (<code>--mcp --mcp-redact-details</code>):</strong> Unlike closed cloud apps that lock assistant integrations behind hosted accounts, Ebenezer Money includes a local stdio MCP server (<code>21</code> tools, <code>31</code> resources, <code>7</code> prompts) with <code>PRAGMA query_only=ON</code> on user datafiles, isolated MCP-created sandboxes, and optional PII redaction (<a href="/mcp/">MCP Server</a> · <a href="/self-hosted/#local-mcp-server">Local MCP Setup</a>).</li>
       </ul>
     </section>
 
@@ -1446,6 +1453,81 @@ def build_fair_source_sections_html(release_metrics: Dict[str, Any]) -> str:
         <a class="btn" href="/demo/">Try Live Demo →</a>
       </div>
     </article>"""
+
+
+def build_mcp_sections_html(release_metrics: Dict[str, Any]) -> str:
+    """Renders the standalone `/mcp/` page for the local 21-tool Model Context Protocol server."""
+    esc_github = html.escape(GITHUB_REPO_URL, quote=True)
+    esc_glama = html.escape(GLAMA_MCP_SERVER_URL, quote=True)
+    esc_reg_id = html.escape(MCP_REGISTRY_SERVER_NAME)
+    esc_ver = html.escape(APP_VERSION, quote=True)
+    guide_cnt = int(release_metrics["guide_count"])
+    test_cnt = f"{int(release_metrics['test_count']):,}"
+    return f"""    <section class="static-doc-card" id="mcp-overview">
+      <span class="static-doc-case-badge">Model Context Protocol · Official Registry <code>{esc_reg_id}</code> · v{esc_ver}</span>
+      <h1>Personal Finance &amp; US Retirement Tax MCP Server (Local SQLite)</h1>
+      <p>I built Ebenezer Money's local Model Context Protocol (MCP) server (<code>python -m ebenezer --mcp</code>) so you can connect <strong>Claude Desktop</strong>, <strong>Claude Code</strong>, <strong>Gemini CLI</strong>, <strong>Google Antigravity</strong>, <strong>OpenAI Codex CLI</strong>, <strong>Cursor</strong>, <strong>Windsurf</strong>, <strong>Zed</strong>, and <strong>local offline Ollama apps (LM Studio, Continue, Cline)</strong> directly to your local SQLite registers, portfolio backtester, and {STATUTORY_TAX_MODEL_YEAR} U.S. retirement tax simulator — with zero cloud database uploads, zero open TCP ports, and strict read-only protection on your live household file.</p>
+      <div class="static-doc-download-actions">
+        <a class="btn btn-primary" href="{esc_glama}" target="_blank" rel="noopener noreferrer">Try in Browser on Glama →</a>
+        <a class="btn" href="{esc_github}" target="_blank" rel="noopener noreferrer">Get Free on GitHub →</a>
+        <a class="btn" href="/demo/">Open Live Web Demo →</a>
+      </div>
+    </section>
+
+    <section class="static-doc-card" id="try-on-glama">
+      <h2>Try in Your Browser on Glama &amp; Export Your Test Household Locally</h2>
+      <p>Want to test how an AI assistant answers retirement tax, Roth conversion, and Social Security claiming questions before installing Python or Docker? Open the live container on <a href="{esc_glama}" target="_blank" rel="noopener noreferrer"><strong>Glama (<code>ebenezermoneyllc/ebenezer</code>)</strong></a>:</p>
+      <ul>
+        <li><strong>6 Built-In Life-Stage Demo Households:</strong> Query any of the 6 bundled Stage 1–5 sample households on demand (<code>demo_household</code>, <code>demo_starter_debt_paydown</code>, <code>demo_pre_retirement_catchup</code>, <code>demo_early_retiree_aca_bridge</code>, <code>demo_medicare_conversion_window</code>, and <code>demo_rmd_and_inherited_ira</code>) without setup.</li>
+        <li><strong>Multi-Turn Custom Sandbox (<code>update_mcp_datafile</code>):</strong> Describe your own ages, state, income, spending, <code>401(k)</code>/Roth/taxable brokerage balances (dollar market value plus cost basis), Inherited IRAs, mortgages, and planned big purchases across natural chat turns inside an isolated MCP sandbox file.</li>
+        <li><strong>Lossless Portable Export (<code>export_mcp_datafile_backup</code>):</strong> When you install Ebenezer Money locally on your Mac, Windows PC, Linux desktop, or Docker server, export your Glama sandbox as a checksum-verified <code>ebenezer_backup_v1</code> JSON file (plain JSON up to <code>22 KB</code>, or compressed <code>ebenezer_backup_v1_gzip_b64</code> for larger ledgers) and drop it directly into <strong>Settings → Import Backup</strong> without retyping a single account.</li>
+      </ul>
+    </section>
+
+    <section class="static-doc-card" id="mcp-security">
+      <h2>Read-Only Provenance Guard &amp; Privacy Redaction (<code>--mcp-redact-details</code>)</h2>
+      <ul>
+        <li><strong>Strict Read-Only Protection on Your Real Register:</strong> Every household file created or imported outside MCP (<code>created_via_mcp = 0</code>, including <code>my_household.db</code>) opens under SQLite <code>PRAGMA query_only=ON</code> with zero delete tools and zero <code>secrets.json</code> access. Importing real bank <code>CSV</code>/<code>TSV</code>, <code>OFX</code>/<code>QFX</code>, SimpleFIN, backup, or <code>.db</code> files in the Web UI automatically locks any MCP prototype file read-only as well.</li>
+        <li><strong>Exact Dollar Math With Masked Identifiers:</strong> Passing <code>--mcp-redact-details</code> (enabled by default in Settings) replaces personal names with <code>"Person 1"</code>/<code>"Person 2"</code>, blanks payees, memos, and big-purchase notes, and masks every <code>4+</code>-digit account number run to <code>"••••"</code> while keeping every balance, share count, and tax figure exact to <code>$0.01</code>.</li>
+        <li><strong>Stdlib-Only &amp; Verified by {test_cnt} Tests:</strong> Runs over private local <code>stdio</code> JSON-RPC 2.0 pipes (auto-detecting newline and <code>Content-Length</code> framing inside a strict <code>&lt; 32 KB</code> response budget) with zero extra third-party MCP SDK dependencies.</li>
+      </ul>
+    </section>
+
+    <section class="static-doc-card" id="mcp-tools">
+      <h2>21 Tools, 31 Resources &amp; 7 Structured Workflow Prompts</h2>
+      <ul>
+        <li><strong>12 Read, Accounting &amp; Reference Tools:</strong> <code>list_datafiles</code> (with bundled demo discovery), <code>get_household_summary</code>, <code>get_retirement_and_lifecycle_detail</code> (year-by-year real and nominal schedules, Time-to-FI, <code>25–45</code> year SWR matrix, YTD Tax Action Tracker, Monte Carlo P10–P90 survival fans, Sequence-of-Returns crash tests, and 10-year Inherited IRA schedules), <code>get_categories_and_cashflow_breakdown</code> (IRS <code>tax_group</code> rules, Cash-Flow Sankey, net worth history, and debt payoff schedules), <code>list_accounts</code>, <code>query_transactions</code>, <code>get_capex_items</code>, <code>preview_account_reconcile</code>, <code>run_built_in_report</code> (all 5 accounting, tax, and Capital Gains reports), <code>get_user_input_bounds_and_tax_rules</code>, <code>search_financial_guides</code> (all {guide_cnt} bundled guides), and <code>get_methodology_and_specs</code>.</li>
+        <li><strong>7 Simulation, Sandbox &amp; Portable Export Tools:</strong> <code>analyze_portfolios_and_wash_sales</code> (TWR, XIRR, Next-Day Open Buy &amp; Hold / MA / SMA / MMA backtests, and 30-day wash-sale checks), <code>run_what_if_scenario</code> (stateless in-memory retirement, state-move, sleeve, and big-purchase comparisons), <code>analyze_social_security_claiming</code> (stateless single-filer <code>1 × 9</code> and couple <code>9 × 9</code> ages <code>62–70</code> claiming sweep coupled with backward Bellman DP Roth conversions), <code>create_scenario_datafile</code>, <code>load_demo_datafile</code>, <code>update_mcp_datafile</code>, and <code>export_mcp_datafile_backup</code>.</li>
+        <li><strong>2 Zero-PII Statement Import Diagnostic Tools:</strong> <code>diagnose_statement_file</code> and dry-run <code>validate_import_file</code> across <code>CSV</code>/<code>TSV</code>, <code>OFX</code>/<code>QFX</code>, Quicken, Moneydance, and <code>ebenezer_backup_v1</code> archives inside a strict path sandbox.</li>
+      </ul>
+    </section>
+
+    <section class="static-doc-card" id="mcp-quickstart">
+      <h2>Connect Local Desktop, CLI, Docker &amp; Offline Ollama Clients</h2>
+      <p>You do <strong>not</strong> run <code>--mcp</code> manually in a terminal — register the command once (or copy a 1-click snippet from <strong>Settings → Data Files, Backups &amp; Portability → Connect AI Assistant</strong> on <code>127.0.0.1</code>) and your AI client starts and stops it automatically:</p>
+      <h4>1-Line Registration for Claude Code, Gemini CLI &amp; OpenAI Codex CLI</h4>
+      <pre class="static-doc-code"><code>claude mcp add ebenezer-money -- /path/to/ebenezer/.venv/bin/python -m ebenezer --mcp --mcp-redact-details
+gemini mcp add ebenezer-money /path/to/ebenezer/.venv/bin/python -m ebenezer --mcp --mcp-redact-details
+codex mcp add ebenezer-money -- /path/to/ebenezer/.venv/bin/python -m ebenezer --mcp --mcp-redact-details
+
+# Or attach to a running Docker Compose container
+claude mcp add ebenezer-money -- docker exec -i ebenezer python -m ebenezer --mcp --mcp-redact-details</code></pre>
+      <h4><code>mcpServers</code> JSON (Claude Desktop, Cursor, Windsurf, Zed, Antigravity, LM Studio, Continue &amp; Cline)</h4>
+      <pre class="static-doc-code"><code>{{
+  "mcpServers": {{
+    "ebenezer-money": {{
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "-v", "ebenezer_data:/data", "ghcr.io/ebenezermoneyllc/ebenezer:latest", "python", "-m", "ebenezer", "--mcp", "--mcp-redact-details"]
+    }}
+  }}
+}}</code></pre>
+      <div class="static-doc-download-actions">
+        <a class="btn btn-primary" href="{esc_glama}" target="_blank" rel="noopener noreferrer">Try in Browser on Glama →</a>
+        <a class="btn" href="/self-hosted/">Self-Hosted Desktop &amp; Docker Setup</a>
+        <a class="btn" href="/retirement-tax-planner/">Retirement Tax &amp; Backtester</a>
+        <a class="btn" href="{esc_github}/blob/main/docs/MCP_SERVER_SPEC.md" target="_blank" rel="noopener noreferrer">Read Full MCP Spec on GitHub</a>
+      </div>
+    </section>"""
 
 
 def build_404_sections_html() -> str:
@@ -1698,6 +1780,7 @@ def build_static_demo_llms_txt(
             f"- [Home]({origin}/): Product overview, verified metrics, quick answers, and quick-start GitHub / Docker setup.",
             f"- [Live Interactive Demo]({origin}/demo/): Zero-signup browser demo across 6 Stage 1–5 fictional households.",
             f"- [Self-Hosted Docker & Offline SQLite]({origin}/self-hosted/): Native desktop launcher, Docker Compose, Tailscale VPN, `git pull` upgrades, air-gapped offline mode, read-only OFX/CSV/SimpleFIN imports, open SQLite/CSV/JSON exports, and [Local Read-Only MCP Server]({origin}/self-hosted/#local-mcp-server).",
+            f"- [Personal Finance & Retirement Tax MCP Server]({origin}/mcp/): 21-tool local stdio Model Context Protocol server for Claude, Gemini CLI, Codex, Cursor, Antigravity & local Ollama, zero-install browser sandbox on Glama ({GLAMA_MCP_SERVER_URL}), `created_via_mcp` provenance guard, and lossless `ebenezer_backup_v1` JSON export.",
             f"- [Compare Alternatives]({origin}/compare/): Dated high-level architectural comparison and migration notes vs. Quicken Classic/Simplifi, Moneydance, GnuCash, Boldin, ProjectionLab, Actual Budget, Firefly III, Beancount, hledger, Monarch Money, YNAB, and free DIY retirement spreadsheets (Bogleheads Retiree Portfolio Model).",
             f"- [Retirement Tax & Portfolio Backtester]({origin}/retirement-tax-planner/): {STATUTORY_TAX_MODEL_YEAR} OBBBA brackets, Senior Bonus, joint 9 × 9 Social Security claiming sweep (ages 62–70 across 50% spousal top-ups, Single survivor brackets, and 100% gross SS in ACA MAGI), ACA 400% FPL cliffs, 2-year Medicare IRMAA, SECURE 2.0 RMDs, Rule 72(t) SEPP, Inherited IRAs, Two-Stage Bellman DP, and TWR/XIRR/MA/SMA/MMA backtesting.",
             f"- [Architecture, Code Test Coverage & Fair Source]({origin}/architecture/): 64-bit Python/NumPy solver design, Two-Stage Bellman DP, N − 2 spawn process-pool Social Security claiming sweep (ss_claiming_sweep.py, run_monte_carlo=False, Chebyshev SSE streaming, ss_claiming_sweeps checkpoints, < 0.2 ms inputs_snapshot_json staleness diff), {release_metrics['test_count']:,} automated tests, GitHub Actions CI, `.agents/` AI domain guides, [Why Fork Instead of Vibe-Coding]({origin}/architecture/#fork-vs-vibe-code), declarative built-in Reports, and Fair Source FSL-1.1-ALv2 overview.",
@@ -1715,7 +1798,7 @@ def build_static_demo_llms_txt(
             "- Platforms: macOS, Windows, Linux (isolated Python 3.12+ `.venv` with one-command local native desktop app launcher), Docker, and private home server / NAS over LAN or Tailscale.",
             "- Storage & Exit Paths: Unencrypted local SQLite (`files/*.db`), itemized UTF-8 CSV exports, and documented `ebenezer_backup_v1` JSON archives.",
             "- Read-Only Imports: CSV/TSV, OFX/QFX, Quicken, Moneydance, and optional SimpleFIN Bridge (zero trade execution or funds transfer).",
-            "- Local Read-Only MCP Server (`io.github.ebenezermoneyllc/ebenezer`, `server.json`): `python -m ebenezer --mcp [--mcp-redact-details]` exposes 15 read-only/stateless tools, 31 resources, and 7 prompts over stdio JSON-RPC 2.0 (`PRAGMA query_only=ON`, `< 32 KB` response budget, Settings 1-click config generator, tags: mcp-server, model-context-protocol, roth-conversion, portfolio-backtesting, tax-calculator, monte-carlo-simulation, fire, ofx, simplefin).",
+            f"- Local Read-Only MCP Server (`io.github.ebenezermoneyllc/ebenezer`, `server.json`, {origin}/mcp/, Glama: {GLAMA_MCP_SERVER_URL}): `python -m ebenezer --mcp [--mcp-redact-details]` exposes 21 tools (`12` read, `7` simulate/sandbox, `2` import assist), 31 resources, and 7 prompts over stdio JSON-RPC 2.0 (`PRAGMA query_only=ON` on `created_via_mcp = 0` user datafiles with automatic lock-down on web imports, isolated `created_via_mcp = 1` sandboxes/clones/demos, `< 32 KB` response budget, Settings 1-click config generator, tags: mcp-server, model-context-protocol, roth-conversion, portfolio-backtesting, tax-calculator, monte-carlo-simulation, fire, ofx, simplefin).",
             f"- Tax & Retirement Scope: {STATUTORY_TAX_MODEL_YEAR} US federal & 50-state + DC tax schedules in USD (OBBBA brackets, Senior Bonus, LTCG stacking, NIIT, Social Security §86, pre-65 ACA §36B cliffs, 2-year Medicare IRMAA lookback, SECURE 2.0 RMDs, Rule 72(t) SEPP, 10-year Inherited IRAs, and Two-Stage Bellman DP).",
             "- Joint 9 × 9 Social Security Claiming Sweep (`ss_claiming_sweep.py`): Evaluates all 81 couple claiming pairs (`62–70 × 62–70`, or 9 single-filer ages) coupled with backward Bellman DP Roth conversions (`run_monte_carlo=False`, 100% gross SS in ACA MAGI, 50% spousal top-ups with 0% delayed credits past 67, and Single survivor brackets) via an `N − 2` `spawn` process pool, unbuffered SSE center-outward Chebyshev ring streaming, resumable `ss_claiming_sweeps` SQLite checkpoints, and `< 0.2 ms` `inputs_snapshot_json` `\"Data as of YYYY-MM-DD\"` staleness diffing.",
             "- Educational Software Only: Mathematical simulation and personal household organization only — not financial, investment, legal, or tax advice.",

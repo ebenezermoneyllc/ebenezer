@@ -6,7 +6,6 @@ with strictly one-way imports (`ebenezer.main -> ebenezer.api_profile_and_rules`
 """
 
 from contextlib import nullcontext
-import json
 import logging
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -24,6 +23,7 @@ from ebenezer.datafile_manager import (
     get_datafiles_status_readonly,
     is_demo_datafile_slug,
     list_datafiles,
+    load_bundled_sample_dict,
     rename_datafile,
     resolve_active_db_path,
     switch_datafile,
@@ -184,15 +184,21 @@ def register_profile_and_rules_routes(
     @app.post("/api/datafiles/load-demo")
     def api_load_demo_datafile(req: Optional[DemoDatafileLoadRequest] = Body(default=None)):
         raw_sample = req.sample_name if req is not None else "demo_data"
-        eff_sample = "demo_data" if raw_sample == "demo" else raw_sample
-        demo_path = SAMPLES_DIR / f"{eff_sample}.json"
-        if not demo_path.is_file():
-            raise HTTPException(status_code=404, detail=f"Unknown sample dataset '{eff_sample}'.")
+        samples_dir: Path = _resolve_dep(runtime_ns, "SAMPLES_DIR", SAMPLES_DIR)
         try:
-            demo_dict = json.loads(demo_path.read_text(encoding="utf-8"))
-            res = ensure_demo_datafile(demo_dict, sample_name=eff_sample)
-            _resolve_dep(runtime_ns, 'seed_offline_market_data_if_available', seed_offline_market_data_if_available)(db_path=Path(res["active_db_path"]))
+            clean_sample, _, demo_dict = load_bundled_sample_dict(
+                raw_sample,
+                samples_dir=samples_dir,
+            )
+            res = ensure_demo_datafile(demo_dict, sample_name=clean_sample)
+            _resolve_dep(
+                runtime_ns,
+                "seed_offline_market_data_if_available",
+                seed_offline_market_data_if_available,
+            )(db_path=Path(res["datafile"]["db_path"]))
             return res
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
             logger.info("Load demo datafile error: %s", exc)
             raise HTTPException(status_code=400, detail=str(exc)) from exc

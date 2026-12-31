@@ -180,10 +180,10 @@ def list_mcp_prompts() -> List[Dict[str, Any]]:
         },
         {
             "name": "tax_and_roth_conversion_explore",
-            "description": "Inspect statutory 2026 tax brackets, Social Security taxation, ACA/IRMAA cliffs, RMDs, and Roth conversion trade-offs.",
+            "description": "Inspect statutory 2026 tax brackets, Social Security claiming ages, ACA/IRMAA cliffs, RMDs, and Roth conversion trade-offs.",
             "arguments": [
                 {"name": "datafile_slug", "description": "Optional household datafile slug (defaults to active datafile).", "required": False},
-                {"name": "optimization_goal", "description": "Optional goal override (for example: 'min_tax', 'max_wealth', or 'balanced').", "required": False},
+                {"name": "optimization_goal", "description": "Optional goal override ('heirs', 'self', or 'roth_bequest').", "required": False},
             ],
         },
         {
@@ -242,17 +242,17 @@ def get_mcp_prompt(name: str, arguments: Optional[Dict[str, Any]] = None) -> Dic
     if name == "retirement_readiness_audit":
         text = (
             f"Run a thorough retirement readiness review{slug_clause}.\n"
-            "1. Call `get_household_summary` with `include_projections=true` and `get_capex_items`.\n"
-            "2. Check baseline success rate, lifetime tax rate, cash sinking-fund coverage, and near-term deficits.\n"
+            "1. Call `get_household_summary` with `include_projections=true`. If `is_empty_starter_datafile=true` and the user supplied personal test numbers (ages, account balances, spending, or Social Security), call `update_mcp_datafile` to populate an isolated `mcp_sandbox` (or `new_name`) datafile without modifying `my_household`, or note `datafile_slug='demo_household'` and `available_demo_datafiles` for exploring a populated demo household; then call `get_retirement_and_lifecycle_detail` and `get_capex_items`.\n"
+            "2. Check baseline survival rate, Time-to-FI and Safe Withdrawal Rate readiness, lifetime tax rate, cash sinking-fund coverage, and near-term deficits.\n"
             "3. Summarize register facts and modeled projections only; do not emit buy/sell orders or tax-filing directives."
         )
     elif name == "tax_and_roth_conversion_explore":
         opt_goal = str(args.get("optimization_goal") or "").strip()
         goal_note = f" focusing on optimization_goal='{opt_goal}'" if opt_goal else ""
         text = (
-            f"Explore statutory tax and Roth conversion headroom{slug_clause}{goal_note}.\n"
-            "1. Read `ebenezer://tax-rules/2026` and call `get_household_summary` with `include_projections=true`.\n"
-            "2. Use `run_what_if_scenario` to test alternative `optimization_goal`, `do_conversions`, or spending assumptions in memory.\n"
+            f"Explore statutory tax, Social Security claiming, and Roth conversion headroom{slug_clause}{goal_note}.\n"
+            "1. Read `ebenezer://tax-rules/2026` and call `get_household_summary` with `include_projections=true` (if `is_empty_starter_datafile=true`, note `datafile_slug='demo_household'` or `'demo_medicare_conversion_window'`) plus `get_retirement_and_lifecycle_detail`.\n"
+            "2. Use `analyze_social_security_claiming` (`mode='key_ages'`) and `run_what_if_scenario` to test claiming-age pairs, `optimization_goal` ('heirs', 'self', 'roth_bequest'), `do_conversions`, or spending assumptions in memory.\n"
             "3. Report projected marginal brackets, IRMAA/ACA thresholds, and RMD impacts factually without filing directives."
         )
     elif name == "portfolio_and_trend_review":
@@ -289,9 +289,9 @@ def get_mcp_prompt(name: str, arguments: Optional[Dict[str, Any]] = None) -> Dic
         goal = str(args.get("scenario_goal") or args.get("goal") or "Evaluate an alternate retirement or spending scenario").strip()
         text = (
             f"Run an in-memory what-if exploration{slug_clause} for goal: {goal}.\n"
-            "1. Call `get_user_input_bounds_and_tax_rules` and `get_household_summary` to inspect baseline inputs.\n"
+            "1. Call `get_user_input_bounds_and_tax_rules` and `get_household_summary` to inspect baseline inputs. If `is_empty_starter_datafile=true` and the user supplies personal test numbers, accounts, or transactions, call `update_mcp_datafile` first to populate an isolated MCP-created datafile (`mcp_sandbox` or `new_name`) without touching `my_household`.\n"
             "2. Test variations with `run_what_if_scenario` (and `run_monte_carlo=true` if wealth cones are needed).\n"
-            "3. Only if the user explicitly asks to keep a scenario, call `create_scenario_datafile` with `switch_active=false` so the live register stays untouched."
+            "3. Only if the user explicitly asks to keep a scenario, call `create_scenario_datafile` with `switch_active=false` (or `export_mcp_datafile_backup` for an MCP-created datafile) so the live register stays untouched."
         )
     else:  # learn_from_financial_guides
         topic = str(args.get("topic") or "").strip()

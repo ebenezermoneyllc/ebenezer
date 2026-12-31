@@ -19,11 +19,13 @@ from __future__ import annotations
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import date, datetime
+import io
 import json
 import multiprocessing
 import numbers
 import os
 from pathlib import Path
+import sys
 import threading
 from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple, Union
 
@@ -169,10 +171,16 @@ __all__ = [
 _WORKER_CANCEL_EVENT: Any = None
 
 
-def _init_ss_sweep_worker(cancel_event: Any) -> None:
+def _init_ss_sweep_worker(cancel_event: Any, mcp_redirect_stdout: bool = False) -> None:
     """Initializer binding the shared `spawn` `Event` inside each child worker process."""
     global _WORKER_CANCEL_EVENT
     _WORKER_CANCEL_EVENT = cancel_event
+    if mcp_redirect_stdout:
+        sys.stdout = sys.stderr
+        try:
+            os.dup2(sys.stderr.fileno(), 1)
+        except (OSError, AttributeError, ValueError, io.UnsupportedOperation):
+            pass
 
 
 def _worker_cancel_check() -> None:
@@ -1881,18 +1889,32 @@ def iter_ss_claiming_sweep_events(
     *,
     persist: bool = True,
     max_workers: Optional[int] = None,
+    max_cells: Optional[int] = None,
+    in_process: bool = False,
     local_cancel_event: Optional[threading.Event] = None,
     on_mp_cancel_event_ready: Optional[Callable[[Any], None]] = None,
     checkpoint_every: int = 4,
 ) -> Iterator[Tuple[str, Dict[str, Any]]]:
     """
-    Executes `prepared` across a `spawn` `ProcessPoolExecutor` and yields `(event_name, payload)`
-    tuples (`'meta'`, `'cell'`, and `'done'` or `'cancelled'`).
+    Executes `prepared` across a `spawn` `ProcessPoolExecutor` (or directly in-process when
+    `in_process=True`) and yields `(event_name, payload)` tuples (`'meta'`, `'cell'`, and
+    `'done'` or `'cancelled'`).
     """
-    cells_so_far: Dict[str, Dict[str, Any]] = dict(prepared.initial_cells)
+    if max_cells is not None:
+        if isinstance(max_cells, bool) or not isinstance(max_cells, numbers.Integral) or int(max_cells) < 1:
+            raise ValueError("max_cells must be a positive integer >= 1.")
+        active_queue: List[Tuple[int, Optional[int]]] = list(prepared.full_queue[: int(max_cells)])
+        active_keys = {cell_key(c1, c2, prepared.has_partner) for c1, c2 in active_queue}
+        cells_so_far: Dict[str, Dict[str, Any]] = {
+            k: v for k, v in prepared.initial_cells.items() if k in active_keys
+        }
+    else:
+        active_queue = list(prepared.full_queue)
+        cells_so_far = dict(prepared.initial_cells)
+
     remaining_pairs: List[Tuple[int, Optional[int]]] = [
         (c1, c2)
-        for c1, c2 in prepared.full_queue
+        for c1, c2 in active_queue
         if cell_key(c1, c2, prepared.has_partner) not in cells_so_far
     ]
 
@@ -1917,7 +1939,7 @@ def iter_ss_claiming_sweep_events(
                 "c1": int(c1),
                 "c2": int(c2) if prepared.has_partner and c2 is not None else None,
             }
-            for c1, c2 in prepared.full_queue
+            for c1, c2 in active_queue
         ],
         "existing_cells": dict(cells_so_far),
     }
@@ -1984,7 +2006,108 @@ def iter_ss_claiming_sweep_events(
     for pair in remaining_pairs:
         work_schedule.append((pair, False))
 
-    if work_schedule:
+    if work_schedule and in_process:
+        anchor_series_ip: Optional[Tuple[Tuple[int, float], ...]] = None
+        buffered_ip: List[Tuple[Dict[str, Any], Tuple[Tuple[int, float], ...]]] = []
+        new_cells_since_ckpt_ip = 0
+        was_cancelled_ip = False
+
+        def _local_cancel_cb() -> None:
+            if _is_cancelled():
+                raise OperationCancelledError("Social Security claiming sweep cancelled.")
+
+        for (c1_s, c2_s), is_silent in work_schedule:
+            if _is_cancelled():
+                was_cancelled_ip = True
+                break
+            try:
+                with cancellation_scope(_local_cancel_cb, emit_dp_progress=False):
+                    cell_out, series_out = _evaluate_ss_sweep_cell_worker(
+                        prepared.worker_payload, c1_s, c2_s
+                    )
+            except OperationCancelledError:
+                was_cancelled_ip = True
+                break
+
+            ready_ip: List[Dict[str, Any]] = []
+            if is_silent:
+                anchor_series_ip = series_out
+            elif cell_out["key"] == prepared.anchor_key:
+                anchor_series_ip = series_out
+                cell_out["crossover_age_vs_anchor"] = None
+                ready_ip.append(cell_out)
+            elif anchor_series_ip is None:
+                buffered_ip.append((cell_out, series_out))
+            else:
+                cell_out["crossover_age_vs_anchor"] = compute_crossover_age_vs_anchor(
+                    series_out, anchor_series_ip, is_anchor=False
+                )
+                ready_ip.append(cell_out)
+
+            if anchor_series_ip is not None and buffered_ip:
+                for buf_cell, buf_series in buffered_ip:
+                    buf_cell["crossover_age_vs_anchor"] = compute_crossover_age_vs_anchor(
+                        buf_series,
+                        anchor_series_ip,
+                        is_anchor=(buf_cell["key"] == prepared.anchor_key),
+                    )
+                    ready_ip.append(buf_cell)
+                buffered_ip.clear()
+
+            for emit_cell in ready_ip:
+                cells_so_far[emit_cell["key"]] = emit_cell
+                new_cells_since_ckpt_ip += 1
+                best_r, _, _ = _rank_cells(
+                    cells_so_far, mode_key="real", anchor_key=prepared.anchor_key
+                )
+                best_n, _, _ = _rank_cells(
+                    cells_so_far, mode_key="nominal", anchor_key=prepared.anchor_key
+                )
+                comp_cnt = len(cells_so_far)
+                if (
+                    persist
+                    and comp_cnt < prepared.eligible_count
+                    and (comp_cnt == 1 or new_cells_since_ckpt_ip >= max(1, int(checkpoint_every)))
+                ):
+                    _save_partial_checkpoint(bump_rev=False)
+                    new_cells_since_ckpt_ip = 0
+                yield (
+                    "cell",
+                    {
+                        "optimization_goal": prepared.optimization_goal,
+                        "key": emit_cell["key"],
+                        "cell": emit_cell,
+                        "completed_count": comp_cnt,
+                        "eligible_count": prepared.eligible_count,
+                        "percent": round(
+                            (comp_cnt / float(max(1, prepared.eligible_count))) * 100.0, 1
+                        ),
+                        "best_cell_real": best_r,
+                        "best_cell_nominal": best_n,
+                    },
+                )
+                if _is_cancelled():
+                    was_cancelled_ip = True
+                    break
+            if was_cancelled_ip:
+                break
+
+        if was_cancelled_ip or _is_cancelled():
+            hydrated_part = _save_partial_checkpoint(bump_rev=True)
+            rev_now = int(get_system_state(db_path=prepared.resolved_db)["state_revision"])
+            yield (
+                "cancelled",
+                {
+                    "cancelled": True,
+                    "optimization_goal": prepared.optimization_goal,
+                    "completed_count": len(cells_so_far),
+                    "eligible_count": prepared.eligible_count,
+                    "partial": hydrated_part,
+                    "state_revision": rev_now,
+                },
+            )
+            return
+    elif work_schedule:
         mp_ctx = multiprocessing.get_context("spawn")
         mp_cancel_event = mp_ctx.Event()
         if local_cancel_event is not None and local_cancel_event.is_set():
@@ -2006,7 +2129,7 @@ def iter_ss_claiming_sweep_events(
             max_workers=workers,
             mp_context=mp_ctx,
             initializer=_init_ss_sweep_worker,
-            initargs=(mp_cancel_event,),
+            initargs=(mp_cancel_event, bool(is_mcp_readonly_mode())),
         )
         pending: Dict[Future[Any], Tuple[Tuple[int, Optional[int]], bool]] = {}
         sched_idx = 0
@@ -2152,11 +2275,12 @@ def iter_ss_claiming_sweep_events(
             )
             return
 
+    final_status = "complete" if len(cells_so_far) >= prepared.eligible_count else "partial"
     computed_ts = utc_now_iso()
     if persist:
         saved_complete = upsert_ss_sweep_record(
             optimization_goal=prepared.optimization_goal,
-            status="complete",
+            status=final_status,
             anchor_c1=prepared.anchor_c1,
             anchor_c2=prepared.anchor_c2,
             has_partner=prepared.has_partner,
@@ -2175,7 +2299,7 @@ def iter_ss_claiming_sweep_events(
     else:
         saved_complete = {
             "optimization_goal": prepared.optimization_goal,
-            "status": "complete",
+            "status": final_status,
             "anchor_c1": prepared.anchor_c1,
             "anchor_c2": prepared.anchor_c2,
             "has_partner": prepared.has_partner,
@@ -2215,13 +2339,15 @@ def run_ss_claiming_sweep_sync(
     dp_precision: str = DP_PRECISION_STANDARD,
     persist: bool = True,
     max_workers: Optional[int] = None,
+    max_cells: Optional[int] = None,
+    in_process: bool = False,
     profile_overrides: Optional[Mapping[str, Any]] = None,
     resume: bool = True,
     now_utc: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     """
     Synchronous Social Security Claiming Age Optimization Sweep entrypoint for
-    `scripts/build_static_demo.py` and direct Python callers.
+    `scripts/build_static_demo.py`, MCP tools, and direct Python callers.
     """
     prepared = prepare_ss_claiming_sweep_execution(
         db_path=db_path,
@@ -2239,6 +2365,8 @@ def run_ss_claiming_sweep_sync(
         prepared,
         persist=persist,
         max_workers=max_workers,
+        max_cells=max_cells,
+        in_process=in_process,
     ):
         if ev_type == "done":
             done_result = ev_payload

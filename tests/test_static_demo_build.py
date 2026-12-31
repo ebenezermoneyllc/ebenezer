@@ -281,6 +281,7 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
     demo_html = (bundle_dir / "demo" / "index.html").read_text(encoding="utf-8")
     guides_index_html = (bundle_dir / "guides" / "index.html").read_text(encoding="utf-8")
     arch_html = (bundle_dir / "architecture" / "index.html").read_text(encoding="utf-8")
+    mcp_html = (bundle_dir / "mcp" / "index.html").read_text(encoding="utf-8")
     not_found_html = (bundle_dir / "404.html").read_text(encoding="utf-8")
     redirects_txt = (bundle_dir / "_redirects").read_text(encoding="utf-8")
     llms_txt = (bundle_dir / "llms.txt").read_text(encoding="utf-8")
@@ -306,6 +307,7 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
         "https://ebenezermoney.com/compare/",
         "https://ebenezermoney.com/retirement-tax-planner/",
         "https://ebenezermoney.com/architecture/",
+        "https://ebenezermoney.com/mcp/",
         "https://ebenezermoney.com/fair-source/",
         "https://ebenezermoney.com/guides/feed.xml",
         "https://ebenezermoney.com/terms/",
@@ -324,6 +326,7 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
         "/self-hosted/#local-mcp-server",
         "/architecture/#fork-vs-vibe-code",
         "io.github.ebenezermoneyllc/ebenezer",
+        "https://glama.ai/mcp/servers/ebenezermoneyllc/ebenezer",
         "--mcp-redact-details",
         "mcp-server",
         "model-context-protocol",
@@ -393,6 +396,11 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
             f"Public discovery/demo page {public_doc_label} should not carry guide TDM reservation meta"
         )
     assert 'href="/fair-source/"' not in "<footer" + home_html.split("<footer", 1)[1]
+    assert 'href="/mcp/"' in "<footer" + home_html.split("<footer", 1)[1]
+    assert 'rel="canonical" href="https://ebenezermoney.com/mcp/"' in mcp_html
+    assert 'href="https://glama.ai/mcp/servers/ebenezermoneyllc/ebenezer"' in mcp_html
+    assert 'href="https://glama.ai/mcp/servers/ebenezermoneyllc/ebenezer"' in self_hosted_html
+    assert 'href="/mcp/"' in home_html and 'href="/mcp/"' in self_hosted_html and 'href="/mcp/"' in compare_html
     assert 'href="https://www.linkedin.com/in/paulfdunn/"' in about_html
     assert "Principal Software Engineer" in about_html and "Zendesk" in about_html and "mid-1990s" in about_html
     assert 'rel="canonical" href="https://ebenezermoney.com/demo/"' in demo_html
@@ -503,6 +511,7 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
         ("compare/index.html", compare_html),
         ("retirement-tax-planner/index.html", retirement_tax_html),
         ("architecture/index.html", arch_html),
+        ("mcp/index.html", mcp_html),
         ("guides/index.html", guides_index_html),
         ("404.html", not_found_html),
     ):
@@ -563,6 +572,7 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
         ("demo/index.html", demo_html, True),
         ("guides/index.html", guides_index_html, False),
         ("architecture/index.html", arch_html, False),
+        ("mcp/index.html", mcp_html, False),
     ):
         csp_parser = _VisibleTextAndControlExtractor()
         csp_parser.feed(html_doc)
@@ -627,6 +637,10 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
             sw_node = next(node for node in ld_graph if isinstance(node, dict) and node.get("@type") == "SoftwareApplication")
             assert sw_node["isAccessibleForFree"] is True
             assert sw_node["codeRepository"] == GITHUB_REPO_URL
+            assert sw_node["sameAs"] == [
+                GITHUB_REPO_URL,
+                "https://glama.ai/mcp/servers/ebenezermoneyllc/ebenezer",
+            ]
             assert sw_node["offers"]["price"] == "0"
             assert sw_node["offers"]["url"] == GITHUB_REPO_URL
             assert sw_node["offers"]["availability"] == "https://schema.org/InStock"
@@ -778,6 +792,7 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
         ("retirement-tax-planner/index.html", retirement_tax_html),
         ("guides/index.html", guides_index_html),
         ("architecture/index.html", arch_html),
+        ("mcp/index.html", mcp_html),
     ):
         assert doc_html.index('id="static-demo-banner"') < doc_html.index('<header class="static-doc-header">'), (
             f"#static-demo-banner must render above <header class='static-doc-header'> in {doc_label}"
@@ -847,6 +862,7 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
         ("retirement-tax-planner/index.html", retirement_tax_html),
         ("guides/index.html", guides_index_html),
         ("architecture/index.html", arch_html),
+        ("mcp/index.html", mcp_html),
         ("404.html", not_found_html),
     ):
         if page_label != "static-demo-banner":
@@ -1221,7 +1237,7 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
 
     # Bundle-wide zero-leak & GitHub-routing gate across ALL rendered HTML pages and text assets.
     html_pages = sorted(bundle_dir.rglob("*.html"))
-    assert len(html_pages) == 13 + len(expected_guides)
+    assert len(html_pages) == 14 + len(expected_guides)
     for html_path in html_pages:
         rel_html = html_path.relative_to(bundle_dir).as_posix()
         html_src = html_path.read_text(encoding="utf-8")

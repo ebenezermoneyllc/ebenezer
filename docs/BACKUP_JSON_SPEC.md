@@ -56,6 +56,18 @@ I designed `ebenezer_backup_v1` as the open, lossless JSON format behind **Expor
 * **`exported_at`**: Optional UTC ISO-8601 timestamp (`YYYY-MM-DDTHH:MM:SSZ`).
 * **`spot_prices`**: Optional list of `[ticker, "YYYY-MM-DD", adj_close_price]` triples inserted with `source = 'archive_spot'` (`INSERT OR IGNORE`) to seed prices for custom or pre-history tickers without overwriting authoritative `'eod'` market bars.
 * **`tables`**: Object mapping the `12` exported table names to lists of row objects. `system_state`, `user_profile`, `portfolios`, `transaction_splits`, `capex_items`, `portfolio_sleeves`, `saved_strategies`, `category_rules`, `payee_rules`, and `report_configs` may be omitted on custom imports (defaulting cleanly to `[]`); `import_backup_dict()` initializes default `system_state`, `user_profile`, and `"Primary Portfolio"` (`id="primary"`) rows automatically when absent.
+* **MCP Provenance Isolation (`system_state.created_via_mcp`)**: `export_backup_dict()` strips `created_via_mcp` from `system_state` so JSON archives never carry or grant AI-write permissions. `import_backup_dict()` preserves the target database's existing `created_via_mcp` flag (`0` on `my_household.db` and user files) regardless of any smuggled `"created_via_mcp": 1` in external payloads, and Web UI imports via `POST /api/backup/import` force `created_via_mcp = 0` (`mcp_writable: false`) upon completion.
+* **Compressed Envelope (`ebenezer_backup_v1_gzip_b64`)**: Large `ebenezer_backup_v1` backups (including Tier-2 payloads emitted by MCP `export_mcp_datafile_backup` to fit inside the `< 32 KB` stdio MCP budget without truncating rows) may be wrapped in an `ebenezer_backup_v1_gzip_b64` envelope:
+
+```json
+{
+  "format": "ebenezer_backup_v1_gzip_b64",
+  "sha256": "<64-char-hex-sha256-of-gzip-bytes>",
+  "gzip_b64": "<base64-encoded-gzip-compact-ebenezer_backup_v1-json>"
+}
+```
+
+  `unwrap_compressed_backup_envelope()` validates the `64`-character lowercase/uppercase hex `sha256` digest against the decoded `gzip` bytes and streams decompression (`65,536`-byte chunks) up to the `<= 256 MiB` (`BACKUP_DEFAULT_MAX_UPLOAD_MB`) safety cap across `migrate_backup_dict`, `preview_backup_import_dict`, `POST /api/backup/preview-import`, `POST /api/backup/import`, and MCP `validate_import_file`. Multi-part Tier-3 chunks (`"format": "ebenezer_backup_v1_gzip_b64_part"`) are rejected with an explicit instruction to concatenate all `gzip_b64_chunk` parts (`0 .. total_parts - 1`) into a single `ebenezer_backup_v1_gzip_b64` JSON file before uploading.
 
 ---
 

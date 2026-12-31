@@ -15,7 +15,10 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+import base64
 import copy
+import gzip
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -40,25 +43,28 @@ from ebenezer.database import (
     get_system_state,
     import_backup_dict,
     init_database,
+    list_accounts,
     list_report_configs,
     upsert_report_config,
     validate_backup_report_config_row,
 )
-from ebenezer.datafile_manager import import_sqlite_datafile
+from ebenezer.datafile_manager import import_sqlite_datafile, set_datafile_created_via_mcp
+from ebenezer.db.backup_validators import unwrap_compressed_backup_envelope
 import ebenezer.db.connection as db_conn
 from ebenezer.main import app
 
 
 def test_version_010_baseline_schema_wal_pragmas_and_migrations_constant(tmp_path: Path) -> None:
     assert ebenezer.__version__ == APP_VERSION
-    assert parse_semver(APP_VERSION) >= (0, 13, 0)
-    assert [ver for ver, _ in DB_SCHEMA_MIGRATIONS] == ["0.13.0"]
+    assert parse_semver(APP_VERSION) >= (0, 14, 0)
+    assert [ver for ver, _ in DB_SCHEMA_MIGRATIONS] == ["0.13.0", "0.14.0"]
 
     db_path = tmp_path / "wal_schema.db"
     init_database(db_path=db_path)
 
     sys_state = get_system_state(db_path=db_path)
     assert sys_state["app_version"] == APP_VERSION
+    assert int(sys_state["created_via_mcp"]) == 0
 
     with get_db_connection(db_path=db_path, write=False) as conn:
         jm = str(conn.execute("PRAGMA journal_mode;").fetchone()[0]).lower()
@@ -497,3 +503,252 @@ def test_import_sqlite_datafile_preserves_report_configs_and_rejects_extra_table
                 filename=f"bad_{bad_tbl}.db",
                 data_dir=target_data_dir,
             )
+
+
+def _make_gzip_backup_envelope(
+    backup_doc: dict,
+    *,
+    sha256_override: str | None = None,
+) -> dict:
+    raw_bytes = json.dumps(backup_doc, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    gz_bytes = gzip.compress(raw_bytes, compresslevel=9, mtime=0)
+    gz_b64 = base64.b64encode(gz_bytes).decode("ascii")
+    sha_hex = sha256_override or hashlib.sha256(gz_bytes).hexdigest()
+    return {
+        "format": "ebenezer_backup_v1_gzip_b64",
+        "sha256": sha_hex,
+        "gzip_b64": gz_b64,
+    }
+
+
+def test_v0134_to_v0140_migration_creates_bak_adds_created_via_mcp_and_sets_app_version(
+    tmp_path: Path,
+) -> None:
+    """
+    Verifies atomic `0.13.4 -> 0.14.0` migration creates `.bak.0.13.4` (without `created_via_mcp`),
+    adds `system_state.created_via_mcp = 0`, preserves register data, and sets `app_version == APP_VERSION`.
+    """
+    db_path = tmp_path / "legacy_0134.db"
+    init_database(db_path=db_path)
+    acct = create_account(name="Legacy Checking", account_type="checking", db_path=db_path)
+    create_transaction(
+        account_id=acct["id"],
+        posted_date="2026-04-02",
+        tx_type="opening_cash",
+        payee="Opening Cash",
+        amount=7500.0,
+        category="opening",
+        reconciled=True,
+        db_path=db_path,
+    )
+
+    with closing(sqlite3.connect(str(db_path))) as raw_conn:
+        raw_conn.execute(
+            """
+            CREATE TABLE system_state_0134 (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                state_revision INTEGER NOT NULL DEFAULT 1,
+                last_mutation_type TEXT NOT NULL DEFAULT 'init',
+                last_mutation_at TEXT NOT NULL,
+                last_market_poll_at TEXT NOT NULL,
+                last_projection_poll_at TEXT NOT NULL,
+                app_version TEXT NOT NULL DEFAULT '0.13.4',
+                migrated_at TEXT NOT NULL DEFAULT ''
+            )
+            """
+        )
+        raw_conn.execute(
+            """
+            INSERT INTO system_state_0134 (
+                id, state_revision, last_mutation_type, last_mutation_at,
+                last_market_poll_at, last_projection_poll_at, app_version, migrated_at
+            )
+            SELECT id, state_revision, last_mutation_type, last_mutation_at,
+                   last_market_poll_at, last_projection_poll_at, '0.13.4', ''
+            FROM system_state WHERE id = 1
+            """
+        )
+        raw_conn.execute("DROP TABLE system_state")
+        raw_conn.execute("ALTER TABLE system_state_0134 RENAME TO system_state")
+        raw_conn.commit()
+
+    init_database(db_path=db_path)
+
+    bak_path = tmp_path / "legacy_0134.db.bak.0.13.4"
+    assert bak_path.is_file()
+    with closing(sqlite3.connect(str(bak_path))) as bconn:
+        assert bconn.execute("SELECT app_version FROM system_state WHERE id = 1").fetchone()[0] == "0.13.4"
+        bak_cols = {str(r[1]) for r in bconn.execute("PRAGMA table_info(system_state)").fetchall()}
+        assert "created_via_mcp" not in bak_cols
+
+    sys_after = get_system_state(db_path=db_path)
+    assert sys_after["app_version"] == APP_VERSION
+    assert int(sys_after["created_via_mcp"]) == 0
+    assert str(sys_after["migrated_at"]).strip() != ""
+    assert len(list_accounts(db_path=db_path)) == 1
+
+
+def test_backup_v1_four_mode_omits_created_via_mcp_and_rejects_smuggled_flag(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Verifies 4-mode `ebenezer_backup_v1` round-trips (`replace`, `new_file`, `merge`, `replace_accounts`)
+    omit `created_via_mcp` on export, ignore smuggled `"created_via_mcp": 1` on import onto a
+    `created_via_mcp = 0` database, and preserve `1` on a `created_via_mcp = 1` database.
+    """
+    src_db = tmp_path / "src_mcp_flag.db"
+    init_database(db_path=src_db)
+    set_datafile_created_via_mcp(src_db, True)
+    src_acct = create_account(name="Primary Checking", account_type="checking", db_path=src_db)
+    create_transaction(
+        account_id=src_acct["id"],
+        posted_date="2026-04-05",
+        tx_type="opening_cash",
+        payee="Opening Balance",
+        amount=5500.0,
+        category="opening",
+        reconciled=True,
+        db_path=src_db,
+    )
+
+    exported = export_backup_dict(db_path=src_db)
+    assert "created_via_mcp" not in exported["tables"]["system_state"][0]
+
+    smuggled = copy.deepcopy(exported)
+    smuggled["tables"]["system_state"][0]["created_via_mcp"] = 1
+
+    # Mode 1, 3, 4 on created_via_mcp=0 target DBs -> created_via_mcp remains 0
+    for mode in ("replace", "merge", "replace_accounts"):
+        dst_zero = tmp_path / f"dst_zero_{mode}.db"
+        init_database(db_path=dst_zero)
+        assert int(get_system_state(db_path=dst_zero)["created_via_mcp"]) == 0
+        import_backup_dict(smuggled, db_path=dst_zero, import_mode=mode)
+        assert int(get_system_state(db_path=dst_zero)["created_via_mcp"]) == 0
+        assert len(list_accounts(db_path=dst_zero)) == 1
+
+    # Preserves created_via_mcp=1 when importing directly into a created_via_mcp=1 DB
+    for mode in ("replace", "merge", "replace_accounts"):
+        dst_one = tmp_path / f"dst_one_{mode}.db"
+        init_database(db_path=dst_one)
+        set_datafile_created_via_mcp(dst_one, True)
+        import_backup_dict(exported, db_path=dst_one, import_mode=mode)
+        assert int(get_system_state(db_path=dst_one)["created_via_mcp"]) == 1
+
+    # Mode 2: new_file via Web POST /api/backup/import strips smuggled created_via_mcp=1 -> 0
+    data_dir = tmp_path / "web_nf_smuggle"
+    monkeypatch.setenv("EBENEZER_DATA_DIR", str(data_dir))
+    monkeypatch.setenv("EBENEZER_DB_PATH", str(data_dir / "unused.db"))
+    monkeypatch.setenv("EBENEZER_MULTI_FILE_ENABLED", "1")
+    monkeypatch.setenv("EBENEZER_OFFLINE_MARKET_DATA", "1")
+    monkeypatch.setenv("EBENEZER_DISABLE_BACKGROUND_POLLING", "1")
+    with TestClient(app) as client:
+        res = client.post(
+            "/api/backup/import",
+            json={
+                "import_mode": "new_file",
+                "new_datafile_name": "Smuggled Flag Test",
+                "payload": smuggled,
+            },
+        )
+        assert res.status_code == 200, res.text
+        body = res.json()
+        assert body["datafile"]["mcp_writable"] is False
+        assert int(get_system_state(db_path=Path(body["datafile"]["db_path"]))["created_via_mcp"]) == 0
+
+
+def test_compressed_backup_envelope_unwrap_and_web_import_security(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Verifies `unwrap_compressed_backup_envelope` and Web `POST /api/backup/import` with:
+      - valid `ebenezer_backup_v1_gzip_b64` envelope (direct helper + HTTP 200 import)
+      - SHA-256 mismatch rejection (`ValueError` + HTTP 400)
+      - `ebenezer_backup_v1_gzip_b64_part` rejection (`ValueError` + HTTP 400)
+      - `max_decompressed_bytes` decompression-bomb limit rejection (`ValueError` + HTTP 400)
+    """
+    src_db = tmp_path / "src_gz_backup.db"
+    init_database(db_path=src_db)
+    acct = create_account(name="Compressed Test Checking", account_type="checking", db_path=src_db)
+    create_transaction(
+        account_id=acct["id"],
+        posted_date="2026-04-12",
+        tx_type="opening_cash",
+        payee="Opening Deposit",
+        amount=12345.67,
+        category="opening",
+        reconciled=True,
+        db_path=src_db,
+    )
+    backup_doc = export_backup_dict(db_path=src_db)
+    valid_env = _make_gzip_backup_envelope(backup_doc)
+
+    # 1. Helper validation
+    unwrapped = unwrap_compressed_backup_envelope(valid_env)
+    assert unwrapped["schema"] == "ebenezer_backup_v1"
+    assert unwrapped["tables"]["accounts"][0]["name"] == "Compressed Test Checking"
+
+    bad_sha_env = _make_gzip_backup_envelope(backup_doc, sha256_override="0" * 64)
+    with pytest.raises(ValueError, match="SHA-256"):
+        unwrap_compressed_backup_envelope(bad_sha_env)
+
+    part_env = {
+        "format": "ebenezer_backup_v1_gzip_b64_part",
+        "part_index": 0,
+        "total_parts": 2,
+        "sha256": valid_env["sha256"],
+        "gzip_b64_chunk": valid_env["gzip_b64"][:100],
+    }
+    with pytest.raises(ValueError, match="ebenezer_backup_v1_gzip_b64_part"):
+        unwrap_compressed_backup_envelope(part_env)
+
+    bomb_doc = copy.deepcopy(backup_doc)
+    bomb_doc["tables"]["accounts"][0]["notes"] = "A" * 50_000
+    bomb_env = _make_gzip_backup_envelope(bomb_doc)
+    with pytest.raises(ValueError, match="safety limit"):
+        unwrap_compressed_backup_envelope(bomb_env, max_decompressed_bytes=1024)
+
+    # 2. Web UI POST /api/backup/import validation & decompression-bomb rejection
+    data_dir = tmp_path / "web_gz_data"
+    monkeypatch.setenv("EBENEZER_DATA_DIR", str(data_dir))
+    monkeypatch.setenv("EBENEZER_DB_PATH", str(data_dir / "unused.db"))
+    monkeypatch.setenv("EBENEZER_MULTI_FILE_ENABLED", "1")
+    monkeypatch.setenv("EBENEZER_OFFLINE_MARKET_DATA", "1")
+    monkeypatch.setenv("EBENEZER_DISABLE_BACKGROUND_POLLING", "1")
+    with TestClient(app) as client:
+        r_ok = client.post(
+            "/api/backup/import",
+            json={
+                "import_mode": "new_file",
+                "new_datafile_name": "Compressed Envelope Import",
+                "payload": valid_env,
+            },
+        )
+        assert r_ok.status_code == 200, r_ok.text
+        ok_body = r_ok.json()
+        assert ok_body["row_counts"]["accounts"] == 1
+        assert list_accounts(db_path=Path(ok_body["datafile"]["db_path"]))[0]["name"] == "Compressed Test Checking"
+
+        r_bad_sha = client.post(
+            "/api/backup/import",
+            json={"import_mode": "replace", "payload": bad_sha_env},
+        )
+        assert r_bad_sha.status_code == 400
+        assert "sha-256" in r_bad_sha.json()["detail"].lower()
+
+        r_part = client.post(
+            "/api/backup/import",
+            json={"import_mode": "replace", "payload": part_env},
+        )
+        assert r_part.status_code == 400
+        assert "ebenezer_backup_v1_gzip_b64_part" in r_part.json()["detail"]
+
+        # Bomb payload: compressed HTTP body ~4 KB (< 10,485 bytes at 0.01 MiB), decompressed > 50 KB -> HTTP 400
+        monkeypatch.setenv("EBENEZER_MAX_UPLOAD_MB", "0.01")
+        r_bomb = client.post(
+            "/api/backup/import",
+            json={"import_mode": "replace", "payload": bomb_env},
+        )
+        assert r_bomb.status_code == 400
+        assert "safety limit" in r_bomb.json()["detail"].lower()

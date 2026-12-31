@@ -36,6 +36,7 @@ from ebenezer.db.connection import (
     get_active_user_timezone,
     get_db_connection,
     get_external_source_flags,
+    is_mcp_readonly_mode,
     normalize_statement_date_str,
     utc_now_iso,
 )
@@ -861,6 +862,13 @@ def _sync_simplefin_transactions_impl(
                     clear_positions_when_none=False, bump_revision=False, db_path=db_path, conn=conn,
                 ):
                     did_mutate = True
+
+        if not is_mcp_readonly_mode():
+            lock_cur = conn.execute(
+                "UPDATE system_state SET created_via_mcp = 0 WHERE id = 1 AND COALESCE(created_via_mcp, 0) != 0"
+            )
+            if lock_cur.rowcount:
+                did_mutate = True
 
         if did_mutate:
             bump_state_revision("sync_simplefin_batch", db_path=db_path, conn=conn)
