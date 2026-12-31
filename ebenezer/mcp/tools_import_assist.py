@@ -78,10 +78,12 @@ IMPORT_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Inspect an external bank/brokerage export file (CSV, TSV, OFX/QFX, Quicken CSV, JSON, or "
-            ".xls/.xlsx/.pdf up to 64 MiB) and return a zero-PII structural summary (format, encoding, "
-            "headers, date/amount shapes) without touching SQLite. Blocks symlinks, '..', dot-directories, "
-            "sensitive extensions, and Ebenezer data files."
+            "Inspect an external bank or brokerage export file (CSV, TSV, OFX/QFX, Quicken CSV, JSON, or "
+            "magic-byte .xls/.xlsx/.pdf <= 64 MiB) returning a zero-PII structural summary (format, encoding, "
+            "headers, date/amount shapes, conversion notes) with zero SQLite access. Use this to map unfamiliar "
+            "headers or troubleshoot unrecognized files without exposing PII; do not use this for row-by-row "
+            "parsing and duplicate checks (use validate_import_file instead) or account reconciliation (use "
+            "preview_account_reconcile). Raises PermissionError on symlinks, '..', dot-dirs, or data_dir paths."
         ),
         "inputSchema": {
             "type": "object",
@@ -90,7 +92,7 @@ IMPORT_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "properties": {
                 "file_path": {
                     "type": "string",
-                    "description": "External statement file path (<= 64 MiB) outside dot-dirs and Ebenezer data_dir.",
+                    "description": "External statement file path (<= 64 MiB) outside dot-directories and Ebenezer data_dir.",
                 },
             },
         },
@@ -107,8 +109,11 @@ IMPORT_TOOL_SCHEMAS: List[Dict[str, Any]] = [
         },
         "description": (
             "Dry-run parse and validate an external CSV, TSV, OFX/QFX, Quicken CSV, Moneydance JSON, or "
-            "ebenezer_backup_v1 JSON file with zero SQLite writes, returning valid, parsed_row_count, "
-            "date_range, tx_type_counts, warnings, and parser errors. Rejects QIF/QTX and enforces the 64 MiB path sandbox."
+            "ebenezer_backup_v1 / ebenezer_backup_v1_gzip_b64 JSON file with zero SQLite writes, returning "
+            "valid, parsed_row_count, date_range, tx_type_counts, warnings, and line-level errors. Use this to "
+            "verify an export or backup parses cleanly before Web UI import; do not use this for zero-PII "
+            "header-only checks or .xls/.xlsx/.pdf triage (use diagnose_statement_file instead) or imported "
+            "account diffs (use preview_account_reconcile). Rejects QIF/QTX and enforces the 64 MiB sandbox."
         ),
         "inputSchema": {
             "type": "object",
@@ -117,26 +122,26 @@ IMPORT_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "properties": {
                 "file_path": {
                     "type": "string",
-                    "description": "External CSV, TSV, OFX/QFX, Quicken, Moneydance, or backup file path (<= 64 MiB).",
+                    "description": "External CSV, TSV, OFX/QFX, Quicken, Moneydance, or backup JSON path (<= 64 MiB).",
                 },
                 "datafile_slug": {
                     "type": "string",
-                    "description": "Optional datafile slug for account/duplicate lookup (omit for active).",
+                    "description": "Optional datafile slug for read-only account lookup and duplicate-fingerprint preview.",
                 },
                 "account_id": {
                     "type": "integer",
                     "minimum": 1,
-                    "description": "Optional target account_id for single-account CSV/OFX dry-run.",
+                    "description": "Optional target account_id from list_accounts for single-account CSV/OFX dry-run.",
                 },
                 "format_hint": {
                     "type": "string",
                     "enum": list(_VALID_FORMAT_HINTS),
                     "default": "auto",
-                    "description": "Parser format override ('auto' infers from magic bytes and headers).",
+                    "description": "Parser format override ('auto' infers format from magic bytes, headers, and extension).",
                 },
                 "column_mapping": {
                     "type": "object",
-                    "description": "Optional CSV/TSV column mapping (e.g. {'date':'Post Date','amount':'Amount'}).",
+                    "description": "Optional explicit CSV/TSV column map (e.g. {'date':'Post Date','amount':'Amount','payee':'Description'}).",
                 },
             },
         },

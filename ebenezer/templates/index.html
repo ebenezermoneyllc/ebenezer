@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
   <link rel="manifest" href="/static/brand/site.webmanifest">
   <meta name="theme-color" content="{{ theme_color }}">{% if static_demo_csp_meta %}
-  <meta name="description" content="Try the zero-signup browser demo of Ebenezer Money across 6 local-first Python &amp; SQLite households, portfolio backtests &amp; 2026 Roth tax projections.">
+  <meta name="description" content="Try the zero-signup browser demo of Ebenezer Money across 6 local-first Python &amp; SQLite households, portfolio backtests &amp; Roth tax projections.">
   <meta name="author" content="Paul Dunn">{% if static_canonical_url %}
   <link rel="canonical" href="{{ static_canonical_url }}">
   <meta property="og:url" content="{{ static_canonical_url }}">{% endif %}
@@ -19,14 +19,14 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Live Demo: 6 Local Finance &amp; Tax Scenarios — Ebenezer Money">
-  <meta property="og:description" content="Explore six household scenarios across cash flow, portfolio trend backtesting, Monte Carlo projection cones, and 2026 Roth conversion simulations—zero signup.">
+  <meta property="og:description" content="Explore six household scenarios across cash flow, portfolio trend backtesting, Monte Carlo projection cones, and Roth conversion simulations—zero signup.">
   <meta property="og:image" content="{{ static_og_image_url or '/static/brand/og-image.png' }}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Ebenezer Money — Self-Hosted, Local-First Personal Finance in Free Fair Source Python and SQLite">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Live Demo: 6 Local Finance &amp; Tax Scenarios — Ebenezer Money">
-  <meta name="twitter:description" content="Explore six household scenarios across cash flow, portfolio trend backtesting, Monte Carlo projection cones, and 2026 Roth conversion simulations—zero signup.">
+  <meta name="twitter:description" content="Explore six household scenarios across cash flow, portfolio trend backtesting, Monte Carlo projection cones, and Roth conversion simulations—zero signup.">
   <meta name="twitter:image" content="{{ static_og_image_url or '/static/brand/og-image.png' }}">{% if static_json_ld_json %}
   <script type="application/ld+json">{{ static_json_ld_json | safe }}</script>{% endif %}{% endif %}
   <style id="eb-viz-tokens">{{ (viz_css_vars or "") | safe }}</style>
@@ -2515,7 +2515,7 @@
       <p id="datafile-manage-hint" class="field-hint">Creates an isolated local SQLite household file that carries over your current Profile settings and closing market quotes while keeping SimpleFIN and snapshot sync separate—switch between files anytime in the top App Bar.</p>
       <div class="form-field" style="margin-top:0.65rem;">
         <label for="datafile-manage-name-input">Data file name</label>
-        <input type="text" id="datafile-manage-name-input" data-bound="datafile_name" name="display_name" required autofocus placeholder="e.g., My Household, Parents Plan, 2026 Test">
+        <input type="text" id="datafile-manage-name-input" data-bound="datafile_name" name="display_name" required autofocus placeholder="e.g., My Household, Parents Plan, Roth Scenario">
       </div>
       <div class="dialog-footer-actions">
         <button type="button" class="btn" id="btn-cancel-datafile-manage" data-close-dialog>Cancel</button>

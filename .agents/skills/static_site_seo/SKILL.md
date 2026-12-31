@@ -39,7 +39,7 @@ I follow this checklist whenever building, refactoring, or auditing `ebenezermon
      * `/` — Local-first, self-hosted personal finance (brand + primary category, unified 3-screenshot showcase, proof strip, quick answers, and download)
      * `/self-hosted/` — Self-hosted native desktop launcher, Docker, Tailscale, `git pull` upgrades, offline SQLite, SimpleFIN & OFX/QFX, and open exports
      * `/compare/` — Dated (`As of <Month Year>`) high-level architectural comparisons & migrations (Quicken, Moneydance, GnuCash, Boldin, ProjectionLab, Actual Budget, Firefly III, Beancount, hledger, Monarch, YNAB, Bogleheads RPM), keeping algorithmic contrasts vendor-neutral
-     * `/retirement-tax-planner/` — 2026 OBBBA retirement tax, Roth conversions, ACA 400% FPL cliff, 2-year Medicare IRMAA, Bellman DP, SECURE 2.0 RMDs, Rule 72(t) SEPP, 10-year Inherited IRAs, and local portfolio backtesting
+     * `/retirement-tax-planner/` — OBBBA retirement tax, Roth conversions, ACA 400% FPL cliff, 2-year Medicare IRMAA, Bellman DP, SECURE 2.0 RMDs, Rule 72(t) SEPP, 10-year Inherited IRAs, and local portfolio backtesting
      * `/architecture/` — Python & SQLite architecture, 64-bit NumPy solver internals, GitHub Actions CI, code test coverage matrix, Fair Source (`FSL-1.1-ALv2` -> Apache 2.0 after 2 years) overview, `.agents/AGENTS.md` AI coding guides, and declarative built-in reports
      * `/guides/` (+ 27 guides) — 4-track catalog and plain-English quantitative financial guides
      * `/demo/` — Zero-signup 6-household live interactive demo
@@ -103,6 +103,10 @@ I follow this checklist whenever building, refactoring, or auditing `ebenezermon
    - Never use domain-colliding engineering labels on public stat cards (write **`Code Test Coverage`**, not `"Statement Coverage"` which reads like bank statements on a personal finance site).
 3. **Standard Footer Reading Order**:
    - Stack static-page footers in strict order: **(1) Navigation links → (2) Educational/legal disclosure → (3) Copyright notice**.
+4. **Evergreen General Site Copy (Single-Source Tax-Schedule Vintage Badges, Zero Scattered Years in Prose)**:
+   - Never embed rolling calendar or statutory tax years (`"2026 U.S. retirement tax simulator"`, `"2026 OBBBA brackets"`, `"2026 Roth tax projections"`) in general marketing body prose, headings, `<title>`, `<meta name="description">`, `og:description`, `twitter:description`, `SoftwareApplication` JSON-LD, or `llms.txt` capability summaries.
+   - Always preserve the two single-source statutory tax-model vintage readouts wired to `STATUTORY_TAX_MODEL_YEAR` from `ebenezer/config.py`: (1) the top-left `.brand-tax-subtitle` under the logo (`{STATUTORY_TAX_MODEL_YEAR} Tax Rules · Public Beta v...` on static pages and `<YEAR> Tax Rules` on `/demo/`), and (2) the `"Tax schedules"` row (`<YEAR> IRS / SSA / CMS`) inside the App Bar `"Data status"` popover on `/demo/`.
+   - Outside those single-source tax-model indicators, restrict calendar years on `ebenezermoney.com` strictly to four durable or factual contexts: (a) legal copyright notices and policy effective dates (`Copyright © 2026 Ebenezer Money LLC`, `Effective Date: December 2026`); (b) explicit `"As of <Month Year>"` competitor-comparison datestamps on `/compare/` and dated founder announcement badges (`/fair-source/`); (c) guide/article publication metadata (`Updated YYYY-MM-DD`, ISO `datePublished`/`dateModified`, RSS `<pubDate>`) and empirical historical market data windows (`1928–2026`, `1953–2026`); and (d) permanent statutory enactment or sunset years fixed in legislation (`P.L. 119-21` `post-2028` / `post-2029` sunsets, `pre-2020` inherited IRAs), enforced in `tests/test_static_demo_build.py`.
 
 ---
 

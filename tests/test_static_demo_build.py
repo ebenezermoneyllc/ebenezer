@@ -512,12 +512,72 @@ def test_static_demo_bundle_hygiene_csp_endpoints_and_register_cash_parity(
         ("retirement-tax-planner/index.html", retirement_tax_html),
         ("architecture/index.html", arch_html),
         ("mcp/index.html", mcp_html),
+        ("fair-source/index.html", fair_source_html),
         ("guides/index.html", guides_index_html),
         ("404.html", not_found_html),
     ):
         assert not legacy_commercial_re.search(page_src), (
             f"Legacy partnership/white-label/acquisition copy leaked into {page_name}"
         )
+
+    # Evergreen general site copy rule: keep the top-left `.brand-tax-subtitle` badge wired to single-source
+    # `STATUTORY_TAX_MODEL_YEAR` (`"{STATUTORY_TAX_MODEL_YEAR} Tax Rules · Public Beta v..."`), while prohibiting
+    # rolling calendar/tax-year qualifiers in general product body prose, headings, <meta> descriptions, and llms.txt.
+    from ebenezer.config import STATUTORY_TAX_MODEL_YEAR
+
+    static_pages_py_src = (REPO_ROOT / "scripts" / "static_site_pages.py").read_text(encoding="utf-8")
+    assert static_pages_py_src.count("STATUTORY_TAX_MODEL_YEAR") == 2, (
+        "STATUTORY_TAX_MODEL_YEAR in scripts/static_site_pages.py must appear strictly twice: import + top-left .brand-tax-subtitle"
+    )
+    rolling_year_product_re = re.compile(
+        r"\b20[2-9]\d\s+(?:"
+        r"u\.?s\.?\s+(?:retirement|tax|federal)|"
+        r"tax\s+(?:rules|simulator|calculator|planner|projections?|optimization)|"
+        r"obbba|roth\s+(?:tax|conversion)|progressive(?:\s+federal)?\s+brackets"
+        r")\b|tax-rules-20[2-9]\d|\b20[2-9]\d\s+Test\b",
+        re.IGNORECASE,
+    )
+    brand_subtitle_tag = f'<span class="brand-tax-subtitle">{STATUTORY_TAX_MODEL_YEAR} Tax Rules'
+    for evergreen_name, evergreen_src in (
+        ("index.html", home_html),
+        ("about/index.html", about_html),
+        ("privacy/index.html", privacy_html),
+        ("terms/index.html", terms_html),
+        ("disclaimer/index.html", disclaimer_html),
+        ("self-hosted/index.html", self_hosted_html),
+        ("compare/index.html", compare_html),
+        ("retirement-tax-planner/index.html", retirement_tax_html),
+        ("architecture/index.html", arch_html),
+        ("mcp/index.html", mcp_html),
+        ("fair-source/index.html", fair_source_html),
+        ("404.html", not_found_html),
+    ):
+        assert brand_subtitle_tag in evergreen_src, (
+            f"Expected top-left statutory tax model badge in {evergreen_name}"
+        )
+        src_without_badge = re.sub(
+            r'<span class="brand-tax-subtitle">[^<]*</span>',
+            "",
+            evergreen_src,
+        )
+        yr_hit = rolling_year_product_re.search(src_without_badge)
+        assert yr_hit is None, (
+            f"Rolling calendar/tax year {yr_hit.group(0)!r} in general static-site copy ({evergreen_name})"
+        )
+    for meta_or_llms_name, meta_or_llms_src in (
+        ("llms.txt", llms_txt),
+        ("demo/index.html <head>", demo_html.split("</head>", 1)[0]),
+    ):
+        yr_hit = rolling_year_product_re.search(meta_or_llms_src)
+        assert yr_hit is None, (
+            f"Rolling calendar/tax year {yr_hit.group(0)!r} in {meta_or_llms_name}"
+        )
+    assert f'id="brand-tax-year-subtitle">{STATUTORY_TAX_MODEL_YEAR} Tax Rules</span>' in demo_html
+    assert (
+        f'<span>Tax schedules</span><span id="freshness-tax-year">{STATUTORY_TAX_MODEL_YEAR} IRS / SSA / CMS</span>'
+        in demo_html
+    )
+    assert 'placeholder="e.g., My Household, Parents Plan, 2026 Test"' not in demo_html
     robots_txt = (bundle_dir / "robots.txt").read_text(encoding="utf-8")
     assert robots_txt == build_static_demo_robots_txt("")
     assert set(ALLOWED_SEARCH_AND_PREVIEW_ROBOTS).isdisjoint(AI_TRAINING_ROBOTS)

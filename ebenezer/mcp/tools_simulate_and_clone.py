@@ -137,10 +137,12 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Evaluate portfolios returning actual TWR and Personal Return (XIRR), Buy & Hold vs. Next-Day "
-            "Open (t+1) MA/SMA/MMA backtests over the common overlap, allocation_drift, 30-day IRC Section "
-            "1091 wash_sale_exposure, and optional recent_trades (supports stateless hypothetical_sleeves). "
-            "Zero SQLite writes; raises LookupError on unknown portfolio_id."
+            "Evaluate portfolios returning actual TWR and XIRR, Buy & Hold vs. Next-Day Open (t+1) MA/SMA/MMA "
+            "backtests over the common historical overlap, allocation_drift, 30-day IRC Section 1091 wash-sale "
+            "exposure, and optional recent_trades. Use this for portfolio returns, stateless hypothetical_sleeves "
+            "backtests, and wash-sale checks; do not use this for multi-year retirement tax/cone impacts (use "
+            "run_what_if_scenario instead) or raw trade rows (use query_transactions). Zero SQLite writes; "
+            "raises LookupError on unknown portfolio_id."
         ),
         "inputSchema": {
             "type": "object",
@@ -148,20 +150,20 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "properties": {
                 "datafile_slug": {
                     "type": "string",
-                    "description": "Datafile slug from list_datafiles (omit for active datafile).",
+                    "description": "Datafile or demo_* slug from list_datafiles (omit for active datafile).",
                 },
                 "portfolio_id": {
                     "type": "string",
-                    "description": "Single portfolio_id (e.g. 'primary'); omit for all portfolios.",
+                    "description": "Single portfolio_id (e.g. 'primary'); omit to evaluate all portfolios.",
                 },
                 "include_recent_trades": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Attach simulated trend-rule signals and recent trade history.",
+                    "description": "Attach simulated trend-rule signals and recent trade history (up to 60 rows).",
                 },
                 "hypothetical_sleeves": {
                     "type": "array",
-                    "description": "Stateless sleeves [{ticker, target_weight_pct, trend_rule, defensive_ticker}] summing to 100.0.",
+                    "description": "Stateless sleeves [{ticker, target_weight_pct, trend_rule:'none'|'ma'|'sma'|'mma', defensive_ticker}] summing to 100.0.",
                     "items": {"type": "object"},
                 },
             },
@@ -178,9 +180,12 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Run a stateless in-memory retirement, tax, and spending What-If comparison returning baseline vs. "
-            "scenario metrics, dollar/tax deltas, optional Monte Carlo survival percentiles, and optional "
-            "yearly trajectory rows with zero SQLite writes. Rejects unknown/out-of-bounds keys with ValueError."
+            "Evaluate a stateless in-memory retirement, tax, and spending What-If comparison returning baseline "
+            "vs. scenario metrics, dollar/tax deltas, optional Monte Carlo survival percentiles, and optional "
+            "yearly rows with zero SQLite writes. Use this for ephemeral retirement age, spending, relocation, "
+            "Roth goal, sleeve, or capex_updates tests; do not use this to sweep 62-70 Social Security ages "
+            "(use analyze_social_security_claiming instead), clone on disk (use create_scenario_datafile), or "
+            "edit an MCP sandbox (use update_mcp_datafile). Raises ValueError on out-of-bounds keys."
         ),
         "inputSchema": {
             "type": "object",
@@ -188,11 +193,11 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "properties": {
                 "datafile_slug": {
                     "type": "string",
-                    "description": "Baseline datafile slug from list_datafiles (omit for active).",
+                    "description": "Baseline datafile or demo_* slug from list_datafiles (omit for active).",
                 },
                 "profile_updates": {
                     "type": "object",
-                    "description": "In-memory user_profile overrides (retirement_age, state, filing_status, spending, etc.).",
+                    "description": "In-memory user_profile overrides (see get_user_input_bounds_and_tax_rules for valid keys/bounds).",
                 },
                 "portfolio_sleeves": {
                     "type": "array",
@@ -202,27 +207,27 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 "portfolio_id": {
                     "type": "string",
                     "default": PRIMARY_PORTFOLIO_ID,
-                    "description": "Target portfolio_id for portfolio_sleeves ('primary' default).",
+                    "description": "Target portfolio_id when portfolio_sleeves is supplied ('primary' default).",
                 },
                 "capex_updates": {
                     "type": "object",
-                    "description": "Ephemeral CapEx/QCD overrides (add_items, defer_items, exclude_item_ids, one_time_event).",
+                    "description": "Ephemeral big-purchase/QCD overrides ({add_items, defer_items, exclude_item_ids, one_time_event}).",
                 },
                 "run_monte_carlo": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Run Monte Carlo wealth cones alongside the Bellman DP tax solver.",
+                    "description": "Set true to evaluate Monte Carlo survival cones alongside Bellman DP tax math.",
                 },
                 "mc_runs": {
                     "type": "integer",
                     "minimum": CALC_MIN_MC_RUNS,
                     "maximum": CALC_MAX_MC_RUNS,
-                    "description": "Monte Carlo path count when run_monte_carlo=true (50 to 2000).",
+                    "description": "Monte Carlo path count (50 to 2000; applies only when run_monte_carlo=true).",
                 },
                 "include_yearly_table": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Attach year-by-year real-dollar trajectory rows.",
+                    "description": "Attach year-by-year real-USD trajectory rows comparing baseline and scenario.",
                 },
             },
         },
@@ -238,9 +243,12 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Clone an existing household SQLite datafile into an isolated scenario datafile and optionally write "
-            "validated profile_updates or portfolio_sleeves to the clone only. Never modifies the source, "
-            "clears gdrive_sync_path, and rolls back atomically on validation failure."
+            "Clone an existing household SQLite datafile into a new isolated scenario file on disk "
+            "(created_via_mcp=1) with optional profile_updates or portfolio_sleeves applied to the clone only. "
+            "Use this when asked to save a persistent clone of an existing datafile; do not use this for "
+            "in-memory comparisons (use run_what_if_scenario instead), bundled samples (use load_demo_datafile), "
+            "or adding accounts/transactions to an MCP sandbox (use update_mcp_datafile). Never alters the "
+            "source, clears gdrive_sync_path, and rolls back atomically on validation errors."
         ),
         "inputSchema": {
             "type": "object",
@@ -249,21 +257,21 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "properties": {
                 "datafile_slug": {
                     "type": "string",
-                    "description": "Source datafile slug to clone (omit for active datafile).",
+                    "description": "Source datafile slug to clone (omit to clone the active datafile).",
                 },
                 "source_slug": {
                     "type": "string",
-                    "description": "Optional alias for datafile_slug specifying source datafile.",
+                    "description": "Optional alias for datafile_slug (raises ValueError if conflicting).",
                 },
                 "new_name": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64,
-                    "description": "Display name (1 to 64 characters) for the new clone.",
+                    "description": "Display name (1 to 64 characters) for the newly created scenario clone.",
                 },
                 "profile_updates": {
                     "type": "object",
-                    "description": "Validated user_profile overrides written only to the clone.",
+                    "description": "Validated user_profile overrides persisted strictly to the new clone.",
                 },
                 "portfolio_sleeves": {
                     "type": "array",
@@ -278,7 +286,7 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 "switch_active": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Switch active_datafile.json to the new clone (false default).",
+                    "description": "Switch active_datafile.json to the new clone on success (false default).",
                 },
             },
         },
@@ -294,9 +302,12 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Evaluate single-filer (1x9) or couple (9x9) Social Security claiming ages (62-70) with Two-Stage "
-            "Bellman DP Roth conversions, ACA cliffs, 2-year Medicare IRMAA, spousal top-ups, and survivor "
-            "brackets in memory with zero SQLite writes."
+            "Evaluate single-filer (1x9) or couple (9x9) Social Security claiming ages (62-70) coupled with "
+            "Two-Stage Bellman DP Roth conversions, ACA cliffs, 2-year Medicare IRMAA, 50% spousal top-ups, and "
+            "Single survivor brackets with zero SQLite writes. Use this to compare claiming ages or read saved "
+            "sweeps (mode='saved_only'); do not use this for spending, relocation, or retirement-age overrides "
+            "at fixed claiming ages (use run_what_if_scenario instead) or baseline trajectories (use "
+            "get_retirement_and_lifecycle_detail). Raises ValueError on invalid ages or missing EOD quotes."
         ),
         "inputSchema": {
             "type": "object",
@@ -304,30 +315,30 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "properties": {
                 "datafile_slug": {
                     "type": "string",
-                    "description": "Datafile or demo_* slug (omit for active datafile).",
+                    "description": "Datafile or demo_* slug from list_datafiles (omit for active datafile).",
                 },
                 "mode": {
                     "type": "string",
                     "enum": list(_VALID_SS_SWEEP_MODES),
                     "default": "key_ages",
-                    "description": "Sweep mode ('saved_only', 'key_ages' up to 13 pairs, or 'full_grid').",
+                    "description": "Sweep scope ('saved_only' persisted results, 'key_ages' up to 13 pairs, or 'full_grid' all 9/81 cells).",
                 },
                 "optimization_goal": {
                     "type": "string",
                     "enum": list(VALID_SS_SWEEP_GOALS),
-                    "description": "Optional objective override ('heirs', 'self', or 'roth_bequest').",
+                    "description": "Objective override ('heirs' ending estate, 'self' retiree spendable, or 'roth_bequest').",
                 },
                 "anchor_ss_claim_age": {
                     "type": "integer",
                     "minimum": 62,
                     "maximum": 70,
-                    "description": "Optional Person 1 reference claiming age (62 to 70).",
+                    "description": "Optional Person 1 baseline claiming age (62 to 70) for crossover comparison.",
                 },
                 "anchor_spouse_ss_claim_age": {
                     "type": "integer",
                     "minimum": 62,
                     "maximum": 70,
-                    "description": "Optional Person 2 reference claiming age (62 to 70, MFJ only).",
+                    "description": "Optional Person 2 baseline claiming age (62 to 70; applies on MFJ plans only).",
                 },
             },
         },
@@ -343,9 +354,11 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Materialize or refresh one of 6 bundled Stage 1-5 sample households as an isolated demo_* SQLite "
-            "datafile (date-shifted to today, EOD-seeded) without modifying 'my_household'. Passing a demo_* "
-            "slug to read/simulation tools also auto-loads it on demand."
+            "Materialize or refresh one of the 6 bundled Stage 1-5 sample households into an isolated demo_* "
+            "SQLite datafile (created_via_mcp=1, date-shifted and EOD-seeded) without modifying 'my_household'. "
+            "Use this to initialize or reset a pre-built sample household; do not use this merely to list "
+            "datafile slugs (use list_datafiles instead) or to build a custom household from user-supplied "
+            "balances (use update_mcp_datafile). Leaves active_datafile.json unchanged unless switch_active=true."
         ),
         "inputSchema": {
             "type": "object",
@@ -355,12 +368,12 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
                     "type": "string",
                     "enum": list(BUNDLED_SAMPLE_NAMES),
                     "default": "demo_data",
-                    "description": "Bundled sample scenario name ('demo_data' -> 'demo_household').",
+                    "description": "Bundled Stage 1-5 scenario name ('demo_data' materializes slug 'demo_household').",
                 },
                 "switch_active": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Switch active_datafile.json to this demo (false default).",
+                    "description": "Switch active_datafile.json to this demo datafile (false default).",
                 },
             },
         },
@@ -376,10 +389,12 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Create or iteratively populate an isolated MCP-created SQLite datafile (created_via_mcp=1) with "
-            "profile_updates, Day-0 accounts/positions (shares or EOD market_value), transactions, capex_items, "
-            "and portfolio_sleeves. When datafile_slug and new_name are omitted, reuses active MCP file or "
-            "creates 'mcp_sandbox'. Refuses my_household and created_via_mcp=0 files with PermissionError."
+            "Create or iteratively populate an isolated MCP-owned SQLite sandbox (created_via_mcp=1) with "
+            "profile_updates, Day-0 accounts/holdings (shares or EOD market_value + cost_basis), transactions, "
+            "capex_items, and portfolio_sleeves. Use this across turns to build or refine a custom test "
+            "household; do not use this for stateless comparisons (use run_what_if_scenario instead), cloning "
+            "user files (use create_scenario_datafile), or loading samples (use load_demo_datafile). Defaults to "
+            "'mcp_sandbox' and refuses my_household or created_via_mcp=0 files with PermissionError."
         ),
         "inputSchema": {
             "type": "object",
@@ -387,46 +402,46 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "properties": {
                 "datafile_slug": {
                     "type": "string",
-                    "description": "MCP-created or demo_* datafile slug (omit for active MCP file or 'mcp_sandbox').",
+                    "description": "Existing created_via_mcp=1 or demo_* slug (mutually exclusive with new_name; omit for active MCP file or 'mcp_sandbox').",
                 },
                 "new_name": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64,
-                    "description": "Display name (1-64 chars) for a new MCP datafile (mutually exclusive with datafile_slug).",
+                    "description": "Display name (1-64 chars) to create a new MCP sandbox (mutually exclusive with datafile_slug).",
                 },
                 "switch_active": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Switch active_datafile.json to target MCP datafile on success.",
+                    "description": "Switch active_datafile.json to the target MCP datafile on success.",
                 },
                 "reset": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Wipe accounts, transactions, CapEx, sleeves, and profile before applying updates.",
+                    "description": "Reinitialize the target created_via_mcp=1 sandbox to an empty baseline before applying updates.",
                 },
                 "profile_updates": {
                     "type": "object",
-                    "description": "Validated user_profile fields (birth_year, filing_status, state, spending, SS, tax).",
+                    "description": "Validated user_profile fields (birth_year, filing_status, state, spending, Social Security, tax).",
                 },
                 "accounts": {
                     "type": "array",
-                    "description": "Accounts [{name, account_type, owner, cash_balance, positions:[{ticker, shares|market_value, cost_basis}]}].",
+                    "description": "Upsert accounts by name [{name, account_type, owner, cash_balance, is_inherited, positions:[{ticker, shares|market_value, cost_basis}]}].",
                     "items": {"type": "object"},
                 },
                 "transactions": {
                     "type": "array",
-                    "description": "Transactions [{account_name|account_id, posted_date, tx_type, payee, amount, category, ticker, shares_delta, splits}].",
+                    "description": "Append register rows [{account_name|account_id, posted_date:'YYYY-MM-DD', tx_type, payee, amount, category, ticker, shares_delta, splits}].",
                     "items": {"type": "object"},
                 },
                 "capex_items": {
                     "type": "array",
-                    "description": "Big-purchase or QCD items [{name, cost, start_year, target_date, recurrence_years, funding_source, funding_account_name}].",
+                    "description": "Append big-purchase or QCD items [{name, cost, start_year, target_date, recurrence_years, funding_source, funding_account_name}].",
                     "items": {"type": "object"},
                 },
                 "portfolio_sleeves": {
                     "type": "array",
-                    "description": "Target sleeves [{ticker, target_weight_pct, trend_rule, defensive_ticker}] summing to 100.0.",
+                    "description": "Target sleeves [{ticker, target_weight_pct, trend_rule, defensive_ticker}] summing to 100.0 (defaults empty plans to Classic 60/40).",
                     "items": {"type": "object"},
                 },
                 "portfolio_id": {
@@ -448,10 +463,12 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Export a lossless ebenezer_backup_v1 JSON archive for an MCP-created datafile (created_via_mcp=1) "
-            "with 3-tier < 32 KB serialization (Tier 1 plain JSON, Tier 2 ebenezer_backup_v1_gzip_b64 Web UI "
-            "upload, Tier 3 22,000-char chunks via part_index + sha256) and restore-safe --mcp-redact-details. "
-            "Refuses my_household and created_via_mcp=0 files with PermissionError."
+            "Export a lossless, SHA-256-verified ebenezer_backup_v1 JSON archive from an MCP-created datafile "
+            "(created_via_mcp=1) using 3-tier < 32 KB framing (Tier 1 plain JSON <= 22 KB, Tier 2 "
+            "ebenezer_backup_v1_gzip_b64 for Web UI Import Backup, Tier 3 22,000-char chunks via part_index). "
+            "Use this to export an MCP or Glama sandbox locally; do not use this on my_household or "
+            "created_via_mcp=0 user files (raises PermissionError) or to validate external files on disk (use "
+            "validate_import_file instead; list slugs via list_datafiles). Preserves $0.01 parity when redacted."
         ),
         "inputSchema": {
             "type": "object",
@@ -459,18 +476,18 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "properties": {
                 "datafile_slug": {
                     "type": "string",
-                    "description": "MCP-created datafile slug from list_datafiles (omit for active).",
+                    "description": "Target created_via_mcp=1 datafile slug from list_datafiles (omit for active MCP file).",
                 },
                 "part_index": {
                     "type": "integer",
                     "minimum": 0,
                     "default": 0,
-                    "description": "Zero-based chunk index for Tier-3 exports (0 for Tier 1/2).",
+                    "description": "Zero-based chunk index for Tier-3 multi-part exports (must be 0 for Tier 1 and Tier 2).",
                 },
                 "include_default_category_rules": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Retain untouched default starter category_rules rows (false default).",
+                    "description": "Include unmodified starter category_rules rows (false omits untouched defaults for compact size).",
                 },
             },
         },

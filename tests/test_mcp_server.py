@@ -494,6 +494,29 @@ def test_mcp_subprocess_stdio_framing_protocol_counts_and_errors(
             assert isinstance(p_desc, str) and len(p_desc.strip()) >= 12, (
                 f"Tool {t_name}.{p_key} missing substantive parameter description"
             )
+        # TDQS Tier-A Usage Guidelines & Sibling Disambiguation invariants:
+        # Every tool description must state when to use the tool, when NOT to use it, and name >= 2 sibling tools,
+        # without procedural execution-ordering anti-patterns.
+        t_desc = t_def.get("description")
+        assert isinstance(t_desc, str) and len(t_desc) >= 400, (
+            f"Tool {t_name} description too terse for TDQS completeness ({len(str(t_desc))} chars)"
+        )
+        assert "Use this " in t_desc, f"Tool {t_name} missing explicit 'Use this ...' usage trigger"
+        assert "do not use this " in t_desc, f"Tool {t_name} missing explicit 'do not use this ...' negative boundary"
+        assert "instead" in t_desc, f"Tool {t_name} missing 'instead' sibling routing cue"
+        named_siblings = [
+            other
+            for other in EXPECTED_MCP_TOOLS
+            if other != t_name and re.search(rf"\b{re.escape(other)}\b", t_desc)
+        ]
+        assert len(named_siblings) >= 2, (
+            f"Tool {t_name} must name >= 2 sibling tools for TDQS Usage Guidelines/Disambiguation, got {named_siblings}"
+        )
+        assert not re.search(
+            r"\b(?:always\s+call\s+this\s+first|must\s+call\s+this\s+first|do\s+not\s+compute\s+this\s+yourself)\b",
+            t_desc,
+            re.IGNORECASE,
+        ), f"Tool {t_name} contains TDQS-penalized procedural ordering mandate"
 
     # Exact 31 resources (4 core + 27 guides) + template + catalog
     resources = by_id[13]["result"]["resources"]

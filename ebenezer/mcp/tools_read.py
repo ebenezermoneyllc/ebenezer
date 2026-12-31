@@ -92,9 +92,11 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "List local SQLite datafiles (active_slug, count, slug, display_name, is_active, mcp_writable, "
-            "size_bytes; paths stripped) plus all 6 bundled_demos (auto-loaded on first read when passed as "
-            "datafile_slug)."
+            "Enumerate on-disk household SQLite datafiles (active_slug, count, slug, display_name, is_active, "
+            "mcp_writable, size_bytes) plus the 6 bundled_demos sample catalog entries. Use this to discover "
+            "valid datafile_slug identifiers; do not use this to inspect balances or profile settings (use "
+            "get_household_summary or list_accounts instead) or to materialize a demo file on disk (use "
+            "load_demo_datafile). Strips host filesystem paths and performs zero SQLite writes."
         ),
         "inputSchema": {
             "type": "object",
@@ -113,10 +115,12 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Retrieve a household snapshot returning net worth tax buckets, 12-month cash-flow run rates, "
-            "5-stage lifecycle status, user_profile assumptions, CapEx reserves, market_price_freshness, and "
-            "optional retirement projections. Under --mcp-redact-details, names normalize to 'Person 1'/'Person 2' "
-            "with $0.01 numeric parity."
+            "Retrieve a single-call household snapshot of net worth tax buckets, 12-month cash-flow run rates, "
+            "5-stage lifecycle status, user_profile settings, big-purchase reserves, market_price_freshness, and "
+            "optional headline projections. Use this for top-level status; do not use this for per-account "
+            "balances (use list_accounts instead), full yearly trajectories or cones (use "
+            "get_retirement_and_lifecycle_detail), or parameter overrides (use run_what_if_scenario). Masks "
+            "names with $0.01 parity under --mcp-redact-details; raises FileNotFoundError on unknown slug."
         ),
         "inputSchema": {
             "type": "object",
@@ -124,12 +128,12 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "properties": {
                 "datafile_slug": {
                     "type": "string",
-                    "description": "Datafile slug from list_datafiles (omit for active datafile).",
+                    "description": "Datafile or demo_* slug from list_datafiles (omit for active datafile).",
                 },
                 "include_projections": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Set true to include retirement_summary, 3-year trajectory_preview, and portfolios_comparison.",
+                    "description": "Set true to attach headline retirement_summary, 3-year trajectory_preview, and portfolios_comparison.",
                 },
             },
         },
@@ -145,9 +149,11 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "List household accounts returning id, name, account_type, owner, tax bucket, cash_balance, "
-            "invested_value, total_balance, ending_total_balance, balance_after_capex, positions, and "
-            "last reconciliation date. Masks 4+-digit account numbers to '••••' under --mcp-redact-details."
+            "List household accounts with id, type, owner, tax bucket, cash and invested balances, CapEx-adjusted "
+            "balance, holdings positions, and last reconciliation date. Use this to resolve account_id values or "
+            "inspect per-account balances; do not use this for household-wide net worth and profile settings "
+            "(use get_household_summary instead) or register entries (use query_transactions). Includes closed "
+            "accounts unless include_closed=false and masks 4+-digit numbers to '••••' under --mcp-redact-details."
         ),
         "inputSchema": {
             "type": "object",
@@ -155,12 +161,12 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "properties": {
                 "datafile_slug": {
                     "type": "string",
-                    "description": "Datafile slug from list_datafiles (omit for active datafile).",
+                    "description": "Datafile or demo_* slug from list_datafiles (omit for active datafile).",
                 },
                 "include_closed": {
                     "type": "boolean",
                     "default": True,
-                    "description": "Include closed accounts (set false for open accounts only).",
+                    "description": "Include closed accounts in results (set false for open accounts only).",
                 },
             },
         },
@@ -178,8 +184,10 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
         "description": (
             "Filter, sort, and paginate register rows returning transactions (with running_cash and optional "
             "splits) plus untruncated SQL counts (total_count, superseded_transaction_count, "
-            "hidden_after_end_count). Returns up to 250 rows per call; --mcp-redact-details omits payee, memo, "
-            "and external_id while keeping exact dollar amounts."
+            "hidden_after_end_count). Use this for row-level search and pagination; do not use this for "
+            "category, payee, cash-flow, or capital-gains rollups (use run_built_in_report or "
+            "get_categories_and_cashflow_breakdown instead) or account balances (use list_accounts). Caps pages "
+            "at 250 rows (< 32 KB) and omits payee/memo/external_id under --mcp-redact-details."
         ),
         "inputSchema": {
             "type": "object",
@@ -187,7 +195,7 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "properties": {
                 "datafile_slug": {
                     "type": "string",
-                    "description": "Datafile slug from list_datafiles (omit for active datafile).",
+                    "description": "Datafile or demo_* slug from list_datafiles (omit for active datafile).",
                 },
                 "account_id": {
                     "type": "integer",
@@ -196,11 +204,11 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 },
                 "start_date": {
                     "type": "string",
-                    "description": "Inclusive ISO YYYY-MM-DD start date.",
+                    "description": "Inclusive ISO YYYY-MM-DD start date filter.",
                 },
                 "end_date": {
                     "type": "string",
-                    "description": "Inclusive ISO YYYY-MM-DD end date.",
+                    "description": "Inclusive ISO YYYY-MM-DD end date filter.",
                 },
                 "category": {
                     "type": "string",
@@ -213,7 +221,7 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 },
                 "search": {
                     "type": "string",
-                    "description": "Tokenized search across payee, category, memo, ticker, or amount.",
+                    "description": "Tokenized search across payee, category, memo, ticker, or USD amount.",
                 },
                 "include_superseded": {
                     "type": "boolean",
@@ -235,7 +243,7 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
                     "type": "string",
                     "enum": ["asc", "desc"],
                     "default": "desc",
-                    "description": "Sort direction ('desc' or 'asc').",
+                    "description": "Sort direction ('desc' newest-first or 'asc' oldest-first).",
                 },
                 "offset": {
                     "type": "integer",
@@ -248,12 +256,12 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
                     "minimum": 1,
                     "maximum": 250,
                     "default": 100,
-                    "description": "Max rows per page (1 to 250; total_count stays exact).",
+                    "description": "Max rows per page (1 to 250; total_count stays untruncated).",
                 },
                 "include_splits": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Attach transaction_splits arrays to split parent rows.",
+                    "description": "Attach transaction_splits leg arrays to split parent rows.",
                 },
             },
         },
@@ -269,9 +277,11 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "List planned big purchases, recurring replacements, and windfalls with cost, start_year, "
-            "recurrence_years, funding_account_id, sinking-fund reserves, monthly saving pace, and amortized "
-            "run-rate impact. Under --mcp-redact-details, notes are stripped and 4+-digit numbers mask to '••••'."
+            "List planned big purchases, recurring replacements, and windfalls with cost, schedule, funding "
+            "account, sinking-fund reserves, monthly saving pace, and amortized annual run-rate impact. Use "
+            "this for item-level purchase schedules and reserve coverage; do not use this for household net "
+            "worth (use get_household_summary instead) or ephemeral purchase overrides (use run_what_if_scenario "
+            "with capex_updates). Strips notes and masks 4+-digit numbers to '••••' under --mcp-redact-details."
         ),
         "inputSchema": {
             "type": "object",
@@ -279,12 +289,12 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "properties": {
                 "datafile_slug": {
                     "type": "string",
-                    "description": "Datafile slug from list_datafiles (omit for active datafile).",
+                    "description": "Datafile or demo_* slug from list_datafiles (omit for active datafile).",
                 },
                 "include_completed": {
                     "type": "boolean",
                     "default": True,
-                    "description": "Include completed historical purchase items.",
+                    "description": "Include completed historical purchase items (false for active/upcoming only).",
                 },
             },
         },
@@ -300,9 +310,11 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Compute a read-only Statement-as-Truth reconciliation preview for one account returning "
-            "opening_balance_diff, projected_register_cash, ending_balance_diff, matched rows, downloaded_only, "
-            "user_entered_only, and planned_adjustments without modifying SQLite. Raises LookupError if account_id is missing."
+            "Compute a read-only Statement-as-Truth reconciliation preview for one account returning opening and "
+            "ending balance diffs, matched/downloaded_only/user_entered_only rows, and planned_adjustments with "
+            "zero SQLite writes. Use this to audit statement discrepancies on an existing account; do not use "
+            "this to validate unimported CSV/OFX files on disk (use validate_import_file instead) or browse "
+            "register rows (use query_transactions). Raises LookupError on an unknown account_id."
         ),
         "inputSchema": {
             "type": "object",
@@ -311,16 +323,16 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "properties": {
                 "datafile_slug": {
                     "type": "string",
-                    "description": "Datafile slug from list_datafiles (omit for active datafile).",
+                    "description": "Datafile or demo_* slug from list_datafiles (omit for active datafile).",
                 },
                 "account_id": {
                     "type": "integer",
                     "minimum": 1,
-                    "description": "Target account_id from list_accounts.",
+                    "description": "Target account_id from list_accounts to reconcile.",
                 },
                 "window_start": {
                     "type": "string",
-                    "description": "Optional ISO YYYY-MM-DD statement start date.",
+                    "description": "Optional ISO YYYY-MM-DD statement period start date.",
                 },
                 "window_end": {
                     "type": "string",
@@ -332,11 +344,11 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 },
                 "statement_opening_balance": {
                     "type": "number",
-                    "description": "Optional statement opening cash balance (USD).",
+                    "description": "Optional statement opening cash balance in USD.",
                 },
                 "target_cash_balance": {
                     "type": "number",
-                    "description": "Optional statement ending cash balance (USD).",
+                    "description": "Optional statement ending cash balance in USD.",
                 },
             },
         },
@@ -353,7 +365,10 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
         },
         "description": (
             "Execute a deterministic built-in or plugin report by report_id returning summary totals, subtotals, "
-            "total_row_count, and up to limit rows (charts omitted). Raises ValueError on an unknown report_id."
+            "total_row_count, and up to limit detail rows (charts omitted). Use this for tabular category "
+            "spending, period cash flows, payee rollups, tax deductions, or capital gains; do not use this for "
+            "raw register rows (use query_transactions instead) or Sankey and debt-payoff views (use "
+            "get_categories_and_cashflow_breakdown). Raises ValueError listing valid IDs if report_id is unknown."
         ),
         "inputSchema": {
             "type": "object",
@@ -362,7 +377,7 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "properties": {
                 "datafile_slug": {
                     "type": "string",
-                    "description": "Datafile slug from list_datafiles (omit for active datafile).",
+                    "description": "Datafile or demo_* slug from list_datafiles (omit for active datafile).",
                 },
                 "report_id": {
                     "type": "string",
@@ -370,31 +385,34 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 },
                 "filters": {
                     "type": "object",
-                    "description": "Optional report filters (start_date, end_date, account_id, cost_basis_method, granularity).",
+                    "description": "Optional report filters ({start_date, end_date, account_id, cost_basis_method, granularity}).",
                 },
                 "limit": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 250,
                     "default": 100,
-                    "description": "Max detail rows returned (1 to 250; totals stay exact).",
+                    "description": "Max detail rows returned (1 to 250; summary totals stay exact).",
                 },
             },
         },
     },
     {
         "name": "get_user_input_bounds_and_tax_rules",
-        "title": "Get Profile Input Bounds, Model Portfolios & 2026 Tax Rules",
+        "title": "Get Profile Input Bounds, Model Portfolios & Statutory Tax Rules",
         "annotations": {
-            "title": "Get Profile Input Bounds, Model Portfolios & 2026 Tax Rules",
+            "title": "Get Profile Input Bounds, Model Portfolios & Statutory Tax Rules",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,
             "openWorldHint": False,
         },
         "description": (
-            "Return user_input_bounds (min/max/enum constraints for user_profile fields), 2026 OBBBA federal tax "
-            "brackets/deductions/ACA/IRMAA/RMD thresholds, model_portfolios, and optional 50-state tax defaults."
+            "Return user_input_bounds (min/max/enum rules for user_profile fields), OBBBA federal tax "
+            "brackets/deductions/ACA/IRMAA/RMD thresholds, model_portfolios, and optional 50-state tax defaults. "
+            "Use this to inspect valid bounds and tax thresholds before passing profile_updates; do not use this "
+            "for file-format or engine specs (use get_methodology_and_specs instead) or tax simulations (use "
+            "run_what_if_scenario). Performs zero SQLite writes."
         ),
         "inputSchema": {
             "type": "object",
@@ -403,7 +421,7 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 "include_50_state_summary": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Set true to include state_tax_defaults_by_code and exempt states.",
+                    "description": "Set true to attach state_tax_defaults_by_code (50 states + DC) and retirement-exempt states.",
                 },
             },
         },
@@ -419,9 +437,11 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Search or retrieve metadata for the 27 bundled plain-English financial guides (slug, title, track, "
-            "reading_minutes, summary, and ebenezer://guides/<slug> URI for full Markdown retrieval via "
-            "resources/read)."
+            "Search or retrieve metadata for the 27 bundled plain-English financial guides (slug, title, "
+            "track_id, reading_minutes, summary, and ebenezer://guides/<slug> URI for full Markdown via "
+            "resources/read). Use this for financial concepts like Safe Withdrawal Rates, sequence risk, Roth "
+            "conversions, ACA cliffs, TIPS ladders, and trend rules; do not use this for software specs (use "
+            "get_methodology_and_specs instead) or household figures (use get_household_summary)."
         ),
         "inputSchema": {
             "type": "object",
@@ -429,15 +449,15 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "properties": {
                 "query": {
                     "type": "string",
-                    "description": "Keyword or phrase matched against guide titles, summaries, and tags.",
+                    "description": "Case-insensitive keyword or phrase matched against guide titles, summaries, and tags.",
                 },
                 "track": {
                     "type": "string",
-                    "description": "Optional track filter (e.g. 'saving_and_compounding' or 'taxes_roth_and_healthcare').",
+                    "description": "Optional track_id filter (e.g. 'saving_and_compounding' or 'taxes_roth_and_healthcare').",
                 },
                 "slug": {
                     "type": "string",
-                    "description": "Exact guide slug for single-guide lookup.",
+                    "description": "Exact guide slug (e.g. 'why-spreadsheets-fail-at-roth-conversions') for single-guide lookup.",
                 },
             },
         },
@@ -453,9 +473,11 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Retrieve technical specification excerpts and methodology contracts for CSV/TSV imports, "
-            "ebenezer_backup_v1 JSON backups, custom Python report plugins, 2026 tax optimization, or "
-            "Next-Day Open (t+1) portfolio trend rules."
+            "Retrieve canonical specification excerpts and methodology contracts for CSV/TSV imports, "
+            "ebenezer_backup_v1 JSON backups, custom report plugins, Bellman DP tax rules, or Next-Day Open "
+            "(t+1) trend rules. Use this for file-format schemas and calculation formulas; do not use this for "
+            "plain-English financial articles (use search_financial_guides instead) or numeric user_profile "
+            "bounds (use get_user_input_bounds_and_tax_rules). Raises ValueError on an unknown topic."
         ),
         "inputSchema": {
             "type": "object",
@@ -481,10 +503,12 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Retrieve detailed 5-stage lifecycle and baseline retirement outputs: active_stage_telemetry "
-            "(Time-to-FI, Coast-FI, 2026 contribution room), ytd_tax_action_tracker, SWR readiness matrix, "
-            "year-by-year trajectory, Monte Carlo retirement_wealth_cone, SORR crash tests, and Inherited IRA "
-            "beneficiary_account_schedules in real or nominal USD."
+            "Retrieve read-only 5-stage lifecycle and baseline retirement outputs: Time-to-FI/Coast-FI telemetry, "
+            "YTD tax tracker, 25-45 yr SWR matrix, yearly trajectory, Monte Carlo wealth cones, SORR crash "
+            "tests, and Inherited IRA schedules. Use this for deep baseline retirement detail; do not use this "
+            "for top-level status (use get_household_summary instead), parameter overrides (use "
+            "run_what_if_scenario), or Social Security age sweeps (use analyze_social_security_claiming). Slice "
+            "via section or start_age/end_age (< 32 KB)."
         ),
         "inputSchema": {
             "type": "object",
@@ -492,36 +516,36 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "properties": {
                 "datafile_slug": {
                     "type": "string",
-                    "description": "Datafile or demo_* slug (omit for active datafile).",
+                    "description": "Datafile or demo_* slug from list_datafiles (omit for active datafile).",
                 },
                 "section": {
                     "type": "string",
                     "enum": list(_VALID_LIFECYCLE_SECTIONS),
                     "default": "all",
-                    "description": "Detail slice ('all', 'stage_and_tax_tracker', 'time_to_fi_and_swr', 'trajectory', 'cones_and_sorr', or 'beneficiary_schedules').",
+                    "description": "Output slice ('all', 'stage_and_tax_tracker', 'time_to_fi_and_swr', 'trajectory', 'cones_and_sorr', or 'beneficiary_schedules').",
                 },
                 "dollars_mode": {
                     "type": "string",
                     "enum": list(_VALID_DOLLARS_MODES),
                     "default": "real",
-                    "description": "Purchasing-power basis ('real' or 'nominal').",
+                    "description": "USD purchasing-power basis ('real' today's dollars or 'nominal' future dollars).",
                 },
                 "include_naive_baseline": {
                     "type": "boolean",
                     "default": False,
-                    "description": "Attach unoptimized naive_trajectory and naive_retirement_wealth_cone.",
+                    "description": "Attach no-conversion baseline naive_trajectory and naive_retirement_wealth_cone.",
                 },
                 "start_age": {
                     "type": "integer",
                     "minimum": 18,
                     "maximum": 120,
-                    "description": "Optional inclusive Person 1 start age filter.",
+                    "description": "Optional inclusive Person 1 start age filter (must be <= end_age).",
                 },
                 "end_age": {
                     "type": "integer",
                     "minimum": 18,
                     "maximum": 120,
-                    "description": "Optional inclusive Person 1 end age filter.",
+                    "description": "Optional inclusive Person 1 end age filter (must be >= start_age).",
                 },
             },
         },
@@ -537,9 +561,11 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Retrieve category_rules (flow_group, annual_max_dollars, 13 IRS tax_group mappings), conserved "
-            "Cash-Flow Sankey flows, 12-month category_summary, Schedule A deductions, checking_cushion, "
-            "liability_summary debt payoff timelines, net_worth_history, and saved_strategies."
+            "Retrieve category_rules (flow_group, caps, 13 IRS tax_group mappings), conserved Cash-Flow Sankey "
+            "flows, 12-month category_summary, Schedule A deductions, checking_cushion, debt payoff timelines, "
+            "net_worth_history, and saved_strategies. Use this for IRS category mappings, Sankey flows, debt "
+            "payoff, and net worth history; do not use this for custom date/capital-gains reports (use "
+            "run_built_in_report instead) or raw register rows (use query_transactions). Zero row sampling."
         ),
         "inputSchema": {
             "type": "object",
@@ -547,23 +573,23 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "properties": {
                 "datafile_slug": {
                     "type": "string",
-                    "description": "Datafile or demo_* slug (omit for active datafile).",
+                    "description": "Datafile or demo_* slug from list_datafiles (omit for active datafile).",
                 },
                 "sankey_period": {
                     "type": "string",
                     "enum": list(_VALID_SANKEY_PERIODS),
                     "default": "last_12m",
-                    "description": "Sankey period ('last_12m', 'ytd', 'last_calendar_year', 'last_quarter', 'last_month', or 'none').",
+                    "description": "Cash-flow Sankey window ('last_12m', 'ytd', 'last_calendar_year', 'last_quarter', 'last_month', or 'none').",
                 },
                 "include_net_worth_history": {
                     "type": "boolean",
                     "default": True,
-                    "description": "Include chronological net_worth_history snapshots.",
+                    "description": "Include chronological net_worth_history time-series snapshots.",
                 },
                 "include_saved_strategies": {
                     "type": "boolean",
                     "default": True,
-                    "description": "Include user-defined saved_strategies presets.",
+                    "description": "Include user-defined saved_strategies portfolio presets.",
                 },
             },
         },
