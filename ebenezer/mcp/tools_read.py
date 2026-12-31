@@ -115,12 +115,11 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Retrieve a single-call household snapshot of net worth tax buckets, 12-month cash-flow run rates, "
-            "5-stage lifecycle status, user_profile settings, big-purchase reserves, market_price_freshness, and "
-            "optional headline projections. Use this for top-level status; do not use this for per-account "
-            "balances (use list_accounts instead), full yearly trajectories or cones (use "
-            "get_retirement_and_lifecycle_detail), or parameter overrides (use run_what_if_scenario). Masks "
-            "names with $0.01 parity under --mcp-redact-details; raises FileNotFoundError on unknown slug."
+            "Retrieve a household snapshot of net worth tax buckets, 12-month cash-flow run rates, 5-stage "
+            "lifecycle status, user_profile, reserves, and market_price_freshness. Use this for top-level status; "
+            "do not use this for per-account balances (use list_accounts instead), yearly trajectories/cones (use "
+            "get_retirement_and_lifecycle_detail), or overrides (use run_what_if_scenario). include_projections=false "
+            "skips Bellman DP (< 32 KB); --mcp-redact-details masks names ($0.01 exact), and unknown slugs raise FileNotFoundError."
         ),
         "inputSchema": {
             "type": "object",
@@ -149,11 +148,11 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "List household accounts with id, type, owner, tax bucket, cash and invested balances, CapEx-adjusted "
-            "balance, holdings positions, and last reconciliation date. Use this to resolve account_id values or "
-            "inspect per-account balances; do not use this for household-wide net worth and profile settings "
-            "(use get_household_summary instead) or register entries (use query_transactions). Includes closed "
-            "accounts unless include_closed=false and masks 4+-digit numbers to '••••' under --mcp-redact-details."
+            "List all accounts unpaginated in display order, returning count and accounts[] (id, type, owner, tax "
+            "bucket, cash/invested/CapEx balances, positions, reconcile date). Use this to resolve account_id or "
+            "inspect account balances; do not use this for household net worth/profile (use get_household_summary "
+            "instead) or register rows (use query_transactions). include_closed=false filters accounts[] and count "
+            "without altering rollover history; --mcp-redact-details masks 4+-digit numbers to '••••' (< 32 KB)."
         ),
         "inputSchema": {
             "type": "object",
@@ -277,11 +276,11 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "List planned big purchases, recurring replacements, and windfalls with cost, schedule, funding "
-            "account, sinking-fund reserves, monthly saving pace, and amortized annual run-rate impact. Use "
-            "this for item-level purchase schedules and reserve coverage; do not use this for household net "
-            "worth (use get_household_summary instead) or ephemeral purchase overrides (use run_what_if_scenario "
-            "with capex_updates). Strips notes and masks 4+-digit numbers to '••••' under --mcp-redact-details."
+            "List big purchases, replacements, and windfalls unpaginated in date order, returning count, "
+            "total_count, items[], and sinking-fund telemetry. Use this for item schedules and reserve coverage; "
+            "do not use this for household net worth (use get_household_summary instead) or ephemeral purchase "
+            "tests (use run_what_if_scenario). include_completed=false filters items[] and count while keeping "
+            "total_count intact (< 32 KB); --mcp-redact-details strips notes and masks 4+-digit numbers to '••••'."
         ),
         "inputSchema": {
             "type": "object",
@@ -310,11 +309,11 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Compute a read-only Statement-as-Truth reconciliation preview for one account returning opening and "
-            "ending balance diffs, matched/downloaded_only/user_entered_only rows, and planned_adjustments with "
-            "zero SQLite writes. Use this to audit statement discrepancies on an existing account; do not use "
-            "this to validate unimported CSV/OFX files on disk (use validate_import_file instead) or browse "
-            "register rows (use query_transactions). Raises LookupError on an unknown account_id."
+            "Compute a Statement-as-Truth reconciliation preview returning opening/ending diffs, "
+            "matched/downloaded_only/user_entered_only rows, and planned_adjustments (commits are Web-UI-only). "
+            "Use this to audit statement diffs on an account; do not use this to validate unimported CSV/OFX "
+            "files (use validate_import_file instead) or browse rows (use query_transactions). Omitted "
+            "window_start/end or target_cash_balance fall back to stored watermarks (< 32 KB; LookupError if missing)."
         ),
         "inputSchema": {
             "type": "object",
@@ -364,11 +363,11 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Execute a deterministic built-in or plugin report by report_id returning summary totals, subtotals, "
-            "total_row_count, and up to limit detail rows (charts omitted). Use this for tabular category "
-            "spending, period cash flows, payee rollups, tax deductions, or capital gains; do not use this for "
-            "raw register rows (use query_transactions instead) or Sankey and debt-payoff views (use "
-            "get_categories_and_cashflow_breakdown). Raises ValueError listing valid IDs if report_id is unknown."
+            "Execute a deterministic built-in or plugin report returning summary, subtotals, total_row_count, and "
+            "up to limit rows[] (charts omitted, < 32 KB). Use this for tabular category, cash-flow, payee, "
+            "deduction, or capital-gains rollups; do not use this for raw rows (use query_transactions instead) "
+            "or Sankey/debt views (use get_categories_and_cashflow_breakdown). Valid filters keys depend on "
+            "report_id while limit caps rows[] only; raises ValueError listing valid IDs if unknown."
         ),
         "inputSchema": {
             "type": "object",
@@ -408,11 +407,11 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Return user_input_bounds (min/max/enum rules for user_profile fields), OBBBA federal tax "
-            "brackets/deductions/ACA/IRMAA/RMD thresholds, model_portfolios, and optional 50-state tax defaults. "
-            "Use this to inspect valid bounds and tax thresholds before passing profile_updates; do not use this "
-            "for file-format or engine specs (use get_methodology_and_specs instead) or tax simulations (use "
-            "run_what_if_scenario). Performs zero SQLite writes."
+            "Return in-memory user_input_bounds, tax_assumptions_reference (OBBBA brackets, deductions, ACA, "
+            "IRMAA, RMDs), and model_portfolios from static config with zero DB or network I/O. Use this to "
+            "check bounds and tax thresholds before building profile_updates; do not use this for file/formula "
+            "specs (use get_methodology_and_specs instead) or tax runs (use run_what_if_scenario). "
+            "include_50_state_summary=false omits the 51-jurisdiction state map (< 12 KB vs. < 32 KB when true)."
         ),
         "inputSchema": {
             "type": "object",
@@ -437,11 +436,11 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Search or retrieve metadata for the 27 bundled plain-English financial guides (slug, title, "
-            "track_id, reading_minutes, summary, and ebenezer://guides/<slug> URI for full Markdown via "
-            "resources/read). Use this for financial concepts like Safe Withdrawal Rates, sequence risk, Roth "
-            "conversions, ACA cliffs, TIPS ladders, and trend rules; do not use this for software specs (use "
-            "get_methodology_and_specs instead) or household figures (use get_household_summary)."
+            "Search the 27 plain-English financial guides in curriculum order, returning count and guides[] "
+            "(slug, title, track_id, reading_minutes, summary, ebenezer://guides/<slug> URI) in < 12 KB with zero "
+            "DB I/O. Use this for SWR, sequence risk, Roth, ACA, TIPS, and trend concepts; do not use this for "
+            "software specs (use get_methodology_and_specs instead) or household figures (use "
+            "get_household_summary). slug short-circuits query/track; otherwise query and track combine via AND."
         ),
         "inputSchema": {
             "type": "object",
@@ -473,11 +472,11 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Retrieve canonical specification excerpts and methodology contracts for CSV/TSV imports, "
-            "ebenezer_backup_v1 JSON backups, custom report plugins, Bellman DP tax rules, or Next-Day Open "
-            "(t+1) trend rules. Use this for file-format schemas and calculation formulas; do not use this for "
-            "plain-English financial articles (use search_financial_guides instead) or numeric user_profile "
-            "bounds (use get_user_input_bounds_and_tax_rules). Raises ValueError on an unknown topic."
+            "Retrieve a single-call spec ({topic, summary, excerpt}) from bundled docs for CSV imports, "
+            "ebenezer_backup_v1 JSON, custom reports, Bellman DP taxes, or Next-Day Open (t+1) trend rules. Use "
+            "this for file schemas and engine formulas; do not use this for financial articles (use "
+            "search_financial_guides instead) or user_profile bounds (use get_user_input_bounds_and_tax_rules). "
+            "Returns a self-contained <= 18 KB Markdown excerpt with zero DB I/O; unknown topic raises ValueError."
         ),
         "inputSchema": {
             "type": "object",
@@ -503,12 +502,12 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Retrieve read-only 5-stage lifecycle and baseline retirement outputs: Time-to-FI/Coast-FI telemetry, "
-            "YTD tax tracker, 25-45 yr SWR matrix, yearly trajectory, Monte Carlo wealth cones, SORR crash "
-            "tests, and Inherited IRA schedules. Use this for deep baseline retirement detail; do not use this "
-            "for top-level status (use get_household_summary instead), parameter overrides (use "
-            "run_what_if_scenario), or Social Security age sweeps (use analyze_social_security_claiming). Slice "
-            "via section or start_age/end_age (< 32 KB)."
+            "Retrieve solved_retirement_plan and 5-stage lifecycle detail (active_stage_telemetry, "
+            "ytd_tax_action_tracker, swr_readiness_matrix, trajectory, retirement_wealth_cone, sorr_scenarios, "
+            "beneficiary_account_schedules). Use this for baseline retirement detail; do not use this for "
+            "top-level status (use get_household_summary instead), overrides (use run_what_if_scenario), or "
+            "Social Security sweeps (use analyze_social_security_claiming). Omitted ages span to 95 (ValueError "
+            "if start_age > end_age; slice via section + ages for < 32 KB)."
         ),
         "inputSchema": {
             "type": "object",
@@ -561,11 +560,12 @@ READ_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Retrieve category_rules (flow_group, caps, 13 IRS tax_group mappings), conserved Cash-Flow Sankey "
-            "flows, 12-month category_summary, Schedule A deductions, checking_cushion, debt payoff timelines, "
-            "net_worth_history, and saved_strategies. Use this for IRS category mappings, Sankey flows, debt "
-            "payoff, and net worth history; do not use this for custom date/capital-gains reports (use "
-            "run_built_in_report instead) or raw register rows (use query_transactions). Zero row sampling."
+            "Retrieve category_rules (flow_group, caps, 13 IRS tax_group mappings), conserved Sankey flows, "
+            "12-month category_summary, Schedule A deductions, checking_cushion, liability_summary, "
+            "net_worth_history, and saved_strategies. Use this for IRS mappings, Sankey flows, debt payoff, and "
+            "net worth history; do not use this for custom date/capital-gains reports (use run_built_in_report "
+            "instead) or raw rows (use query_transactions). sankey_period='none' + include_*=false isolates "
+            "category_rules (< 32 KB, zero row sampling)."
         ),
         "inputSchema": {
             "type": "object",

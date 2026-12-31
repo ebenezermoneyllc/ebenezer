@@ -148,7 +148,7 @@ docker exec -i ebenezer python -m ebenezer --mcp --mcp-redact-details
 
 # 3. Standalone OCI container mounting the named ebenezer_data volume
 docker run -i --rm -v ebenezer_data:/data -e EBENEZER_DATA_DIR=/data \
-  ghcr.io/ebenezermoneyllc/ebenezer:0.14.1 python -m ebenezer --mcp --mcp-redact-details
+  ghcr.io/ebenezermoneyllc/ebenezer:0.14.2 python -m ebenezer --mcp --mcp-redact-details
 ```
 
 * **SQLite Provenance Guard (`created_via_mcp`) & Privacy**: `--mcp` checks `system_state.created_via_mcp` via `is_mcp_writable_db_file` read-only URI probing (`PRAGMA query_only=ON` on `my_household.db` and all `created_via_mcp = 0` user files; writes permitted strictly on `created_via_mcp = 1` sandboxes/clones/demos via `update_mcp_datafile`, `create_scenario_datafile`, `load_demo_datafile`, or empty-dir startup initialization, while Web UI `CSV`/`OFX`/`SimpleFIN`/backup/SQLite imports automatically lock datafiles to `created_via_mcp = 0`), skips intraday warmup threads, and exposes zero delete tools or `secrets.json` access. `export_mcp_datafile_backup` exports lossless 3-tier `< 32 KB` backups strictly from `created_via_mcp = 1` datafiles (`ebenezer_backup_v1` or `ebenezer_backup_v1_gzip_b64`). Passing `--mcp-redact-details` masks `person_1_name`/`person_2_name`, `capex_items.notes`, `payee_rules`, `gdrive_sync_path`, host `db_path`, `payee`, `memo`, `external_id`, and `4+`-digit account numbers to `"••••"` while preserving `$0.01` numeric parity (including restore-safe backup normalization).

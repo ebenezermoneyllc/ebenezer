@@ -137,12 +137,12 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Evaluate portfolios returning actual TWR and XIRR, Buy & Hold vs. Next-Day Open (t+1) MA/SMA/MMA "
-            "backtests over the common historical overlap, allocation_drift, 30-day IRC Section 1091 wash-sale "
-            "exposure, and optional recent_trades. Use this for portfolio returns, stateless hypothetical_sleeves "
-            "backtests, and wash-sale checks; do not use this for multi-year retirement tax/cone impacts (use "
-            "run_what_if_scenario instead) or raw trade rows (use query_transactions). Zero SQLite writes; "
-            "raises LookupError on unknown portfolio_id."
+            "Evaluate portfolios returning portfolios_comparison, portfolios_data (TWR, XIRR, Buy & Hold vs. t+1 "
+            "MA/SMA/MMA over shared EOD overlap, allocation_drift), wash_sales_by_portfolio, and optional "
+            "recent_trades (curves stripped, < 32 KB). Use this for returns, hypothetical_sleeves backtests, and "
+            "wash-sale checks; do not use this for retirement tax/cone impacts (use run_what_if_scenario instead) "
+            "or raw trade rows (use query_transactions). hypothetical_sleeves overrides backtests while "
+            "recent_trades caps saved trades at 60; unknown portfolio_id raises LookupError."
         ),
         "inputSchema": {
             "type": "object",
@@ -180,12 +180,12 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Evaluate a stateless in-memory retirement, tax, and spending What-If comparison returning baseline "
-            "vs. scenario metrics, dollar/tax deltas, optional Monte Carlo survival percentiles, and optional "
-            "yearly rows with zero SQLite writes. Use this for ephemeral retirement age, spending, relocation, "
-            "Roth goal, sleeve, or capex_updates tests; do not use this to sweep 62-70 Social Security ages "
-            "(use analyze_social_security_claiming instead), clone on disk (use create_scenario_datafile), or "
-            "edit an MCP sandbox (use update_mcp_datafile). Raises ValueError on out-of-bounds keys."
+            "Evaluate an in-memory retirement, tax, and spending comparison returning baseline, scenario, deltas, "
+            "optional Monte Carlo percentiles, and optional yearly_rows (< 32 KB). Use this for ephemeral "
+            "retirement age, spending, relocation, Roth, sleeve, or capex_updates tests; do not use this for "
+            "62-70 Social Security sweeps (use analyze_social_security_claiming instead), disk clones (use "
+            "create_scenario_datafile), or sandbox edits (use update_mcp_datafile). Combines all overrides in one "
+            "pass (mc_runs ignored unless run_monte_carlo=true); invalid bounds raise ValueError."
         ),
         "inputSchema": {
             "type": "object",
@@ -243,12 +243,12 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Clone an existing household SQLite datafile into a new isolated scenario file on disk "
-            "(created_via_mcp=1) with optional profile_updates or portfolio_sleeves applied to the clone only. "
-            "Use this when asked to save a persistent clone of an existing datafile; do not use this for "
-            "in-memory comparisons (use run_what_if_scenario instead), bundled samples (use load_demo_datafile), "
-            "or adding accounts/transactions to an MCP sandbox (use update_mcp_datafile). Never alters the "
-            "source, clears gdrive_sync_path, and rolls back atomically on validation errors."
+            "Clone an existing household SQLite datafile into an isolated scenario file on disk "
+            "(created_via_mcp=1), returning source_slug, unique new_slug, new_name, and applied override counts. "
+            "Use this to save a persistent clone; do not use this for in-memory comparisons (use "
+            "run_what_if_scenario instead), bundled samples (use load_demo_datafile), or adding sandbox "
+            "accounts/transactions (use update_mcp_datafile). Rejects conflicting datafile_slug/source_slug with "
+            "ValueError, clears gdrive_sync_path, and rolls back atomically on error."
         ),
         "inputSchema": {
             "type": "object",
@@ -302,12 +302,13 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Evaluate single-filer (1x9) or couple (9x9) Social Security claiming ages (62-70) coupled with "
-            "Two-Stage Bellman DP Roth conversions, ACA cliffs, 2-year Medicare IRMAA, 50% spousal top-ups, and "
-            "Single survivor brackets with zero SQLite writes. Use this to compare claiming ages or read saved "
-            "sweeps (mode='saved_only'); do not use this for spending, relocation, or retirement-age overrides "
-            "at fixed claiming ages (use run_what_if_scenario instead) or baseline trajectories (use "
-            "get_retirement_and_lifecycle_detail). Raises ValueError on invalid ages or missing EOD quotes."
+            "Evaluate single (1x9) or couple (9x9) Social Security claiming ages (62-70) with Bellman DP Roth "
+            "conversions and ACA/IRMAA/survivor cliffs, returning anchor_cell, best_cell_real, deltas, "
+            "crossover_age_vs_anchor, top_cells, and evaluated_cells (< 32 KB). Use this to compare claiming "
+            "ages; do not use this for fixed-age overrides (use run_what_if_scenario instead) or baseline "
+            "trajectories (use get_retirement_and_lifecycle_detail). mode='saved_only' reads saved sweeps "
+            "instantly while 'key_ages'/'full_grid' solve against anchor_* (spouse anchor ignored on single plans; "
+            "missing EOD raises ValueError)."
         ),
         "inputSchema": {
             "type": "object",
@@ -354,11 +355,12 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Materialize or refresh one of the 6 bundled Stage 1-5 sample households into an isolated demo_* "
-            "SQLite datafile (created_via_mcp=1, date-shifted and EOD-seeded) without modifying 'my_household'. "
-            "Use this to initialize or reset a pre-built sample household; do not use this merely to list "
-            "datafile slugs (use list_datafiles instead) or to build a custom household from user-supplied "
-            "balances (use update_mcp_datafile). Leaves active_datafile.json unchanged unless switch_active=true."
+            "Materialize or refresh one of 6 bundled Stage 1-5 sample households into an isolated demo_* SQLite "
+            "file (created_via_mcp=1, date-shifted, EOD-seeded), returning datafile_slug, datafile metadata, "
+            "row_counts, and market_price_freshness. Use this to initialize or reset a sample household; do not "
+            "use this to list slugs (use list_datafiles instead) or enter custom balances (use "
+            "update_mcp_datafile). Maps 'demo_data' to 'demo_household' ('demo_<sample_name>' otherwise) without "
+            "touching 'my_household' or switching active unless switch_active=true."
         ),
         "inputSchema": {
             "type": "object",
@@ -389,12 +391,12 @@ SIMULATE_TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "openWorldHint": False,
         },
         "description": (
-            "Create or iteratively populate an isolated MCP-owned SQLite sandbox (created_via_mcp=1) with "
-            "profile_updates, Day-0 accounts/holdings (shares or EOD market_value + cost_basis), transactions, "
-            "capex_items, and portfolio_sleeves. Use this across turns to build or refine a custom test "
-            "household; do not use this for stateless comparisons (use run_what_if_scenario instead), cloning "
-            "user files (use create_scenario_datafile), or loading samples (use load_demo_datafile). Defaults to "
-            "'mcp_sandbox' and refuses my_household or created_via_mcp=0 files with PermissionError."
+            "Create or update an isolated MCP-owned SQLite sandbox (created_via_mcp=1) with profile_updates, "
+            "Day-0 accounts/holdings, transactions, capex_items, and portfolio_sleeves, returning datafile_slug, "
+            "counts, total_net_worth, and liquid_net_worth. Use this across turns to build a custom test "
+            "household; do not use this for stateless comparisons (use run_what_if_scenario instead), disk "
+            "clones (use create_scenario_datafile), or bundled samples (use load_demo_datafile). Non-destructive "
+            "(refuses my_household/created_via_mcp=0 with PermissionError; reset=true clears only the sandbox in place)."
         ),
         "inputSchema": {
             "type": "object",

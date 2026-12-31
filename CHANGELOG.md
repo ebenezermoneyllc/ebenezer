@@ -6,6 +6,12 @@ I record notable user-facing changes for each public Ebenezer Money release in t
 
 ---
 
+## v0.14.2 — TDQS Cross-Parameter Semantics, Return-Shape Completeness & Annotation Non-Redundancy
+
+* **Targeted TDQS Upgrade Across 16 MCP Tools (`ebenezer/mcp/tools_read.py`, `ebenezer/mcp/tools_simulate_and_clone.py`, `tests/test_mcp_server.py`, [`server.json`](server.json))**: Leaving the 5 highest-scoring `4.7–4.9` tools byte-identical so cached evaluations carry forward unchanged, I refined the remaining 16 tool definitions inside the `< 32 KB` `tools/list` budget (`32,651` bytes) to replace redundant `"zero SQLite writes"` claims on `readOnlyHint=true` tools (except dry-run external file validator `validate_import_file`) with concrete ordering, zero-DB/network-I/O, `< 12 KB`/`< 32 KB` payload-sizing, and `reset=true` vs. `destructiveHint=false` disclosures, added cross-parameter interaction semantics, and documented top-level return keys.
+
+---
+
 ## v0.14.1 — MCP Tool Definition Quality Score (TDQS) Usage Guidelines & Evergreen Static-Site Copy
 
 * **TDQS Tier-A Usage Guidelines, Sibling Disambiguation & Parameter Semantics (`ebenezer/mcp/tools_read.py`, `ebenezer/mcp/tools_simulate_and_clone.py`, `ebenezer/mcp/tools_import_assist.py`, `tests/test_mcp_server.py`, [`server.json`](server.json))**: I upgraded all `21` MCP tool descriptions and parameter schemas to include explicit `"Use this ...; do not use this for ... (use <sibling> instead)"` boundaries naming `>= 2` sibling tools, clear provenance/redaction/exception disclosures aligned with each tool's inline `annotations`, and cross-parameter constraint semantics inside the `< 32 KB` `tools/list` JSON-RPC budget (`32,431` bytes), backed by automated TDQS assertions in `tests/test_mcp_server.py`.

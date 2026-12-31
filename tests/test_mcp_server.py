@@ -517,6 +517,10 @@ def test_mcp_subprocess_stdio_framing_protocol_counts_and_errors(
             t_desc,
             re.IGNORECASE,
         ), f"Tool {t_name} contains TDQS-penalized procedural ordering mandate"
+        if expected_ro and t_name not in ("validate_import_file", "list_datafiles"):
+            assert "zero sqlite writes" not in t_desc.lower(), (
+                f"Read-only tool {t_name} must not redundantly restate readOnlyHint=true as 'zero SQLite writes'"
+            )
 
     # Exact 31 resources (4 core + 27 guides) + template + catalog
     resources = by_id[13]["result"]["resources"]
